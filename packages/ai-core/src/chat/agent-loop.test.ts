@@ -1168,7 +1168,7 @@ describe('agent-loop', () => {
   describe('tool call reminder', () => {
     const toolRegistry = {
       test_tool: {
-        definition: { name: 'test_tool', description: 'Test', parameters: {} },
+        definition: { name: 'test_tool', description: 'Test', parameters: toolParameters({}) },
         handler: async () => ({ value: 'tool result' }),
       },
     };
