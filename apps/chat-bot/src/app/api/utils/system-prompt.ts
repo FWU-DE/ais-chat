@@ -7,8 +7,6 @@ import {
 import { SUPPORTED_DOCUMENTS_EXTENSIONS, SUPPORTED_IMAGE_EXTENSIONS } from '@/const';
 import { TOOL_NAMES, type ToolName } from '@/types/tool-names';
 
-import { constructGenerateDocumentGuidelines } from './generate-document-guidelines';
-
 export const LANGUAGE_GUIDELINES = `
 ## Sprachliche Richtlinien
 - Verwende eine Sprache, Tonalität und Inhalte, die für den Einsatz in der Schule geeignet sind.
@@ -19,6 +17,11 @@ export const LANGUAGE_GUIDELINES = `
 function hasTool(activeTools: ToolDefinition[], toolName: ToolName) {
   return activeTools.some((tool) => tool.name === toolName);
 }
+
+// Not part of the generate_document_description.ts: the model decides whether to ask before it picks the
+// tool. With the rule in the description, models (esp. Claude) guessed a format instead of asking.
+export const DOCUMENT_FORMAT_RULE =
+  '- Wenn die Nutzerin oder der Nutzer eine Datei möchte, aber das Format (DOCX, PDF, HTML oder PPTX) nicht nennt, frage zuerst nach dem Format. Rate es nicht und erstelle die Datei erst nach der Antwort.';
 
 export function constructToolGuidelines(activeTools: ToolDefinition[]) {
   const sections = ['\n## Fähigkeiten und Einschränkungen'];
@@ -82,7 +85,7 @@ export function constructToolGuidelines(activeTools: ToolDefinition[]) {
   }
 
   if (hasTool(activeTools, TOOL_NAMES.generateDocument)) {
-    sections.push(constructGenerateDocumentGuidelines());
+    sections.push(DOCUMENT_FORMAT_RULE);
   }
 
   if (activeTools.length > 0) {

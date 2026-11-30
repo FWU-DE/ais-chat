@@ -19,6 +19,10 @@ const HTML = `- Für **HTML**: Verwende ein vollständiges HTML-Dokument, das mi
 
 const IMAGES_AND_RESULT = `- Verwende für hochgeladene Bilder exakt die Referenz aus dem jeweiligen \`<attachment ref="...">\`-Attribut: für DOCX, PDF und PPTX als Markdown-Bildziel, z. B. \`![Beschreibung](attachment://...)\`, und für HTML als \`src\` eines \`<img>\`-Elements, z. B. \`<img src="attachment://..." alt="Beschreibung">\`; verwende nicht den Dateinamen als Bildziel. Das Ergebnis des Tools enthält den Dateinamen der erstellten Datei. Der Download-Button wird in der Oberfläche automatisch direkt unter deiner Antwort angezeigt. Erzeuge daher KEINEN Download-Link und keinen Platzhalter-Link in deiner Antwort; verweise höchstens kurz auf die bereitgestellte Datei unter Nennung des Dateinamens. Schlägt der Aufruf fehl, korrigiere die Eingabe oder erkläre kurz, was nicht geklappt hat. Erwähne die Technik dahinter niemals. Andere Dateiformate (Excel, Bilder etc.) kannst du nicht erstellen und bietest sie nicht an.`;
 
-export function constructGenerateDocumentGuidelines() {
-  return [OVERVIEW, DOCX_AND_PDF, PPTX, HTML, IMAGES_AND_RESULT].join('\n');
-}
+export const GENERATE_DOCUMENT_GUIDELINES = [
+  OVERVIEW,
+  DOCX_AND_PDF,
+  PPTX,
+  HTML,
+  IMAGES_AND_RESULT,
+].join('\n');

@@ -12,6 +12,7 @@ import {
   PPTX_DESIGNS,
 } from '@/utils/files/generated-document-format';
 
+import { GENERATE_DOCUMENT_GUIDELINES } from './generate-document-description';
 import { parseGenericPersistedToolResult } from './parse-persisted-tool-result';
 import type { ToolActivity, ToolDefinition, ToolRegistration } from './types';
 
@@ -19,6 +20,12 @@ const MAX_DOCUMENT_CONTENT_LENGTH = 100_000;
 const FALLBACK_FILE_NAME = 'Dokument';
 const COMPLETE_HTML_DOCUMENT_PATTERN =
   /^\s*<!doctype\s+html\b[\s\S]*<html[\s>][\s\S]*<\/html>\s*$/i;
+
+// FORMAT_GUIDELINES in the system prompt ask for horizontal rules, which contradicts this for pdf.
+// Placed at the start of the description and the content parameter, otherwise models follow the
+// system prompt
+export const NO_HORIZONTAL_RULES_IN_PDF =
+  'Never use horizontal rules (---) in the content of a pdf, even though other answers use them.';
 
 export const generateDocumentArgsSchema = z
   .object({
@@ -72,7 +79,7 @@ export const generateDocumentActivity: ToolActivity<GenerateDocumentToolResult> 
 export function buildGenerateDocumentTool(): ToolRegistration<GenerateDocumentToolResult> {
   const definition: ToolDefinition = {
     name: TOOL_NAMES.generateDocument,
-    description: `Creates a downloadable ${GENERATED_DOCUMENT_FORMATS.join(', ')} file from Markdown or a complete HTML document. Supports tables, LaTeX formulas, uploaded images and jsxgraph-json plots.`,
+    description: `Creates a downloadable ${GENERATED_DOCUMENT_FORMATS.join(', ')} file from Markdown or a complete HTML document. Supports tables, LaTeX formulas, uploaded images and jsxgraph-json plots. ${NO_HORIZONTAL_RULES_IN_PDF}\n\n${GENERATE_DOCUMENT_GUIDELINES}`,
     parameters: toolParameters({
       format: {
         type: 'string',
@@ -87,8 +94,7 @@ export function buildGenerateDocumentTool(): ToolRegistration<GenerateDocumentTo
       },
       content: {
         type: 'string',
-        description:
-          'For docx and pdf, provide the complete document as Markdown. For pptx, provide the slides as Markdown: each `#` or `##` heading and each `---` starts a new slide, and a heading becomes the slide title. For html, provide a complete HTML document starting with <!doctype html>, including an <html> root element and inline JavaScript where needed.',
+        description: `For docx and pdf, provide the complete document as Markdown. ${NO_HORIZONTAL_RULES_IN_PDF} For pptx, provide the slides as Markdown: each "#" or "##" heading and each "---" starts a new slide, and a heading becomes the slide title. For html, provide a complete HTML document starting with <!doctype html>, including an <html> root element and inline JavaScript where needed.`,
         minLength: 1,
         maxLength: MAX_DOCUMENT_CONTENT_LENGTH,
       },
