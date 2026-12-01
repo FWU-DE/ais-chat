@@ -1,4 +1,4 @@
-import type { SensitiveLlmModel } from '@ais-chat/api-database';
+import type { LlmModelWithSecrets } from '@ais-chat/api-database';
 import { z } from 'zod';
 
 import type { ToolParameters } from './tool-parameters';
@@ -170,4 +170,4 @@ export type TextStreamFn = (
 export type AgenticStreamFn = (args: TextGenerationArgs) => AsyncGenerator<StreamEvent>;
 
 // TODO: Just an alias for now, since the llmModel table needs renaming (it has image and embedding models too)
-export type AiModel = SensitiveLlmModel;
+export type AiModel = LlmModelWithSecrets;
