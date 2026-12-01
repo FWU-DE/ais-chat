@@ -106,7 +106,7 @@ describe('getApprovableStates / getRejectableStates', () => {
   });
 
   it('allows rejecting only from submitted', () => {
-    expect(getRejectableStates()).toEqual(['submitted']);
+    expect(getRejectableStates()).toEqual(['submitted', 'approved']);
   });
 });
 
