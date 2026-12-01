@@ -98,10 +98,10 @@ export type SharedChatViewProps = {
   speechOnly: boolean;
   generateSpeechStreamFn: GenerateSpeechStreamFn;
   /**
-   * Opening messages specified by the user in the entity. They are not stored with the conversation,
-   * so they are put in front of the restored history.
+   * Opening message specified by the user in the entity. It is not stored with the conversation,
+   * so it is put in front of the restored history.
    */
-  initialMessages?: ChatMessage[];
+  initialMessage?: ChatMessage;
 };
 
 /**
@@ -128,7 +128,7 @@ export default function GenericSharedChat({
   isSpeechModelEnabled,
   speechOnly,
   generateSpeechStreamFn,
-  initialMessages = [],
+  initialMessage,
 }: SharedChatViewProps) {
   const tCommon = useTranslations('common');
   const tCustomChat = useTranslations('custom-chat.shared');
@@ -276,7 +276,7 @@ export default function GenericSharedChat({
         }
 
         if (result.value.messages.length > 0) {
-          setMessages([...initialMessages, ...result.value.messages]);
+          setMessages([...(initialMessage ? [initialMessage] : []), ...result.value.messages]);
           recoverInterruptedResponse.current = true;
         }
 

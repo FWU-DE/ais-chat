@@ -95,11 +95,6 @@ export function enrichMessagesWithImageData(
   return messagesWithImages;
 }
 
-export function getMostRecentUserMessage(messages: Array<ChatMessage>) {
-  const userMessages = messages.filter((message) => message.role === 'user');
-  return userMessages.at(-1);
-}
-
 export function consolidateMessages(messages: Array<ChatMessage>): Array<ChatMessage> {
   const consolidatedMessages: Array<ChatMessage> = [];
 

@@ -34,7 +34,6 @@ import { prepareAgentMessages } from '../chat/prepare-agent-messages';
 import {
   annotateMessageAttachmentNames,
   convertToAiCoreMessages,
-  getMostRecentUserMessage,
   limitChatHistory,
 } from '../chat/utils';
 import { isWebSearchEnabledForEntity } from '../chat/websearch';
@@ -53,13 +52,13 @@ import { constructLearningScenarioSystemPrompt } from './system-prompt';
 export async function sendLearningScenarioMessage({
   learningScenarioId,
   inviteCode,
-  messages,
+  userMessage,
   fileIds,
   sharedSessionId,
 }: {
   learningScenarioId: string;
   inviteCode: string;
-  messages: ChatMessage[];
+  userMessage: ChatMessage;
   fileIds?: string[];
   sharedSessionId?: string;
 }): Promise<SendMessageResult> {
@@ -130,7 +129,7 @@ export async function sendLearningScenarioMessage({
     inviteCode,
     entityType: 'learningScenario',
     entityId: learningScenario.id,
-    clientMessages: messages,
+    userMessage,
     fileIds,
   });
 
@@ -139,7 +138,7 @@ export async function sendLearningScenarioMessage({
     relatedFileEntities: await dbGetRelatedLearningScenarioFiles(learningScenario.id),
     fileIds: sharedChatConversation.fileIds ?? fileIds,
     sharedSessionId,
-    userMessageId: getMostRecentUserMessage(messages)?.id,
+    userMessageId: userMessage.id,
   });
   const urls = extractUrls({
     learningScenario,
