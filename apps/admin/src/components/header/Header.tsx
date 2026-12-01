@@ -10,11 +10,11 @@ export async function Header() {
   const session = await auth();
 
   return (
-    <header className="flex gap-6 items-center">
+    <header className="flex flex-wrap gap-x-6 gap-y-3 items-center">
       <Button variant="link" className="flex-none text-xl font-bold" asChild>
         <Link href={ROUTES.home}>AIS.chat-admin</Link>
       </Button>
-      <div className="flex-1 flex flex-row gap-4">
+      <div className="flex-1 flex flex-row flex-wrap gap-4">
         {session?.adminRole === 'Admin' && (
           <Button variant="link" asChild>
             <Link href={ROUTES.api.llms}>AIS.chat-api</Link>
