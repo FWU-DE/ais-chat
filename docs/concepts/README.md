@@ -18,4 +18,4 @@ implementing related features; open the linked doc for full details.
 | [code-block-download.md](code-block-download.md) | Changing how code blocks are downloaded as files (file name resolution, extension lookup, name sanitizing) |
 | [container-images.md](container-images.md) | Changing a Dockerfile base image or runtime stage |
 | [mermaid-diagrams.md](mermaid-diagrams.md) | Adding or editing diagrams in `docs/` (Mermaid syntax, GitHub and VS Code preview) |
-| [adr-file-generation.md](adr-file-generation.md) | DOCX, PDF and HTML document generation, renderer variants and security decisions |
+| [file-generation.md](file-generation.md) | Changing `generate_document` or the DOCX, PDF, HTML and PPTX renderers (flow, prompt, shared-chat PDF route, Gotenberg, PPTX layout and formulas); decisions and alternatives are in [adrs/adr-file-generation.md](../adrs/adr-file-generation.md) |
