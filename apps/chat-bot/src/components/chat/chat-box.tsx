@@ -258,8 +258,8 @@ export function ChatBox({
     step.kind === 'tool' &&
     step.tool === TOOL_NAMES.generateDocument &&
     step.failed !== true &&
-    step.document !== undefined
-      ? [{ id: step.id, document: step.document }]
+    step.document?.fileName !== undefined
+      ? [{ id: step.id, document: { ...step.document, fileName: step.document.fileName } }]
       : [],
   );
   const isStreamingThisMessage = isLastNonUser && status === 'streaming';

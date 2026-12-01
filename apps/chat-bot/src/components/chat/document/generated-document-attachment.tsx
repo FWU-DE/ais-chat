@@ -69,7 +69,7 @@ export function GeneratedDocumentAttachment({
   sharedChat,
 }: {
   toolCallId: string;
-  document: AiActivityDocument;
+  document: AiActivityDocument & { fileName: string };
   fileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>;
   messageFileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>;
   sharedChat?: SharedChatDocumentContext;

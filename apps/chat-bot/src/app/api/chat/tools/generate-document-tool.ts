@@ -4,10 +4,9 @@ import { z } from 'zod';
 
 import { TOOL_NAMES } from '@/types/tool-names';
 import { parseJsonRecord } from '@/utils/chat/tool-result-parsing';
+import { createFileName } from '@/utils/files/file-name';
 import {
-  createGeneratedDocumentFileName,
   GENERATED_DOCUMENT_FORMATS,
-  type GeneratedDocumentFormat,
   MAX_FILE_NAME_LENGTH,
 } from '@/utils/files/generated-document-format';
 
@@ -45,7 +44,6 @@ export const generateDocumentArgsSchema = z
 export type GenerateDocumentToolResult = {
   status: 'created';
   fileName: string;
-  format: GeneratedDocumentFormat;
 };
 
 export const generateDocumentActivity: ToolActivity<GenerateDocumentToolResult> = {
@@ -56,15 +54,21 @@ export const generateDocumentActivity: ToolActivity<GenerateDocumentToolResult> 
     }
 
     const { format, title, content } = parsed.data;
-    const fileName = createGeneratedDocumentFileName(title, format, FALLBACK_FILE_NAME);
     return {
       kind: 'tool',
       id: toolCall.id,
       tool: TOOL_NAMES.generateDocument,
-      detail: fileName,
-      document: { fileName, title, format, content },
+      document: { title, format, content },
     };
   },
+  applyResult: (step, result) =>
+    step.document === undefined
+      ? step
+      : {
+          ...step,
+          detail: result.fileName,
+          document: { ...step.document, fileName: result.fileName },
+        },
   parsePersistedResult: (raw) => parseGenericPersistedToolResult<GenerateDocumentToolResult>(raw),
 };
 
@@ -112,8 +116,11 @@ export function buildGenerateDocumentTool({
     const { format, title } = parsed.data;
     return {
       status: 'created',
-      fileName: createGeneratedDocumentFileName(title, format, FALLBACK_FILE_NAME),
-      format,
+      fileName: createFileName({
+        title,
+        extension: `.${format}`,
+        fallbackName: FALLBACK_FILE_NAME,
+      }),
     };
   };
 
