@@ -18,29 +18,23 @@ import React from 'react';
 import { getTokenVolumeAction } from '@/app/(authed)/(chat-bot)/actions';
 import TokenPointsProgressBar from '@/components/token-points-progress-bar';
 
-type TokenVolume = {
-  usedBudgetInCent: number;
-  maxBudgetInCent: number;
-  daysUntilRenewal: number;
-};
-
 export function TokenVolumeDialog({
   open,
   onOpenChange,
   restoreFocusRef,
-  initialDaysUntilRenewal,
+  daysUntilRenewal,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   restoreFocusRef?: React.RefObject<HTMLElement | null>;
-  initialDaysUntilRenewal: number;
+  daysUntilRenewal: number;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {open && (
         <TokenVolumeDialogContent
           restoreFocusRef={restoreFocusRef}
-          initialDaysUntilRenewal={initialDaysUntilRenewal}
+          daysUntilRenewal={daysUntilRenewal}
         />
       )}
     </Dialog>
@@ -49,15 +43,15 @@ export function TokenVolumeDialog({
 
 function TokenVolumeDialogContent({
   restoreFocusRef,
-  initialDaysUntilRenewal,
+  daysUntilRenewal,
 }: {
   restoreFocusRef?: React.RefObject<HTMLElement | null>;
-  initialDaysUntilRenewal: number;
+  daysUntilRenewal: number;
 }) {
   const t = useTranslations('token-volume');
   const tCommon = useTranslations('common');
   const {
-    data: tokenVolume,
+    data: percentage,
     isPending,
     isFetching,
     isError,
@@ -104,7 +98,7 @@ function TokenVolumeDialogContent({
               <span className="sr-only" role="status">
                 {t('loading')}
               </span>
-              <TokenVolumeContent value={null} />
+              <TokenVolumeContent percentage={null} />
             </div>
           )}
           {!isLoading && isError && (
@@ -117,12 +111,12 @@ function TokenVolumeDialogContent({
               </div>
             </div>
           )}
-          {!isLoading && !isError && tokenVolume && <TokenVolumeContent value={tokenVolume} />}
+          {!isLoading && !isError && percentage !== undefined && (
+            <TokenVolumeContent percentage={percentage} />
+          )}
         </div>
         <p className="mt-2 text-center text-xs leading-6 text-foreground/70">
-          {t('renewal-info', {
-            days: tokenVolume?.daysUntilRenewal ?? initialDaysUntilRenewal,
-          })}
+          {t('renewal-info', { days: daysUntilRenewal })}
         </p>
       </div>
       <DialogFooter className="mt-auto pt-8">
@@ -136,30 +130,23 @@ function TokenVolumeDialogContent({
   );
 }
 
-function TokenVolumeContent({ value }: { value: TokenVolume | null }) {
+function TokenVolumeContent({ percentage }: { percentage: number | null }) {
   const t = useTranslations('token-volume');
-  const remainingPercentage =
-    value !== null && value.maxBudgetInCent > 0
-      ? 100 - (value.usedBudgetInCent / value.maxBudgetInCent) * 100
-      : 0;
-  const displayedPercentage = Number.isFinite(remainingPercentage)
-    ? Math.min(Math.max(Math.floor(remainingPercentage), 0), 100)
-    : 0;
 
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-col gap-0.5">
-        {value === null ? (
+        {percentage === null ? (
           <Skeleton className="h-4.5 w-10 rounded-xs" aria-hidden="true" />
         ) : (
-          <span className="text-lg leading-4.5 font-semibold">{displayedPercentage}%</span>
+          <span className="text-lg leading-4.5 font-semibold">{percentage}%</span>
         )}
         <span className="text-xs leading-4.5 text-foreground/70">{t('remaining')}</span>
       </div>
-      {value === null ? (
+      {percentage === null ? (
         <Skeleton className="h-2.25 w-full rounded-xs" aria-hidden="true" />
       ) : (
-        <TokenPointsProgressBar percentage={displayedPercentage} ariaLabel={t('remaining')} />
+        <TokenPointsProgressBar percentage={percentage} ariaLabel={t('remaining')} />
       )}
     </div>
   );

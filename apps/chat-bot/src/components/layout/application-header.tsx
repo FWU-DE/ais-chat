@@ -30,10 +30,10 @@ export type HeaderActionConfig = {
 
 export function ApplicationHeader({
   userAndContext,
-  initialDaysUntilRenewal,
+  daysUntilRenewal,
 }: {
   userAndContext?: UserAndContext;
-  initialDaysUntilRenewal: number;
+  daysUntilRenewal: number;
 }) {
   const { setHeaderMountNode, compactMenuItems } = useHeaderExtension();
   const { isBelow } = useBreakpoints();
@@ -87,7 +87,7 @@ export function ApplicationHeader({
             restoreFocusRef={profileMenuTriggerRef}
           />
           <TokenVolumeDialog
-            initialDaysUntilRenewal={initialDaysUntilRenewal}
+            daysUntilRenewal={daysUntilRenewal}
             open={isTokenVolumeOpen}
             onOpenChange={setIsTokenVolumeOpen}
             restoreFocusRef={profileMenuTriggerRef}

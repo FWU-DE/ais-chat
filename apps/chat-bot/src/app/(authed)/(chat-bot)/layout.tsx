@@ -87,7 +87,7 @@ export default async function ChatLayout({ children }: { children: React.ReactNo
               <ApplicationLayout
                 userAndContext={userAndContext}
                 infoBanners={activeBanners}
-                initialDaysUntilRenewal={getBudgetRenewal().daysUntilRenewal}
+                daysUntilRenewal={getBudgetRenewal().daysUntilRenewal}
               >
                 {children}
               </ApplicationLayout>
