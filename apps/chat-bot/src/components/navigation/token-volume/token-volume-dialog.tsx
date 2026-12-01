@@ -77,7 +77,7 @@ function TokenVolumeDialogContent({
 
   return (
     <DialogContent
-      className="inset-x-4 mx-auto min-h-68 w-auto max-w-100 translate-x-0 gap-0 overflow-y-auto rounded-2xl px-6 py-8 sm:px-10 sm:py-8"
+      className="inset-x-4 mx-auto min-h-68 w-auto max-w-100 translate-x-0 gap-0 overflow-y-auto px-6 py-8 sm:px-10 sm:py-8"
       // Opened programmatically, so Radix has no trigger to restore focus to.
       onCloseAutoFocus={(event) => {
         if (!restoreFocusRef?.current) {
