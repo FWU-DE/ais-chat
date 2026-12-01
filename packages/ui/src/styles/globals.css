@@ -54,6 +54,7 @@
 
     --muted: #f1f5f9ff;
     --muted-foreground: #64748bff;
+    --token-volume-track: #d9d9d9;
 
     --accent: #f1f5f9ff;
     --accent-foreground: #0f172aff;
@@ -99,6 +100,7 @@
 
     --muted: #1e293bff;
     --muted-foreground: #94a3b8ff;
+    --token-volume-track: var(--border);
 
     --accent: #1e293bff;
     --accent-foreground: #f8fafcff;
@@ -186,6 +188,7 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-token-volume-track: var(--token-volume-track);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);

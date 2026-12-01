@@ -1,7 +1,7 @@
 'use client';
 
 import { CoinsIcon, SignOutIcon } from '@phosphor-icons/react';
-import { DropdownMenuItem } from '@ui/components/dropdown-menu';
+import { DropdownMenuItem, DropdownMenuSeparator } from '@ui/components/dropdown-menu';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
@@ -48,20 +48,20 @@ export function ProfileMenuContent({
             <SignOutIcon />
             {tCommon('logout')}
           </DropdownMenuItem>
-          <hr className="border-gray-200 mx-2" />
+          <DropdownMenuSeparator className="mx-2 my-0" />
         </>
       )}
-      <DropdownMenuItem asChild className="px-2 py-0.5 text-xs text-gray-600">
+      <DropdownMenuItem asChild className="px-2 py-0.5 text-xs text-foreground/70">
         <Link href={PRIVACY_POLICY_URL} prefetch={false} target="_blank" rel="noopener noreferrer">
           {tLegal('privacy-policy')}
         </Link>
       </DropdownMenuItem>
-      <DropdownMenuItem asChild className="px-2 py-0.5 text-xs text-gray-600">
+      <DropdownMenuItem asChild className="px-2 py-0.5 text-xs text-foreground/70">
         <Link href={IMPRESSUM_URL} prefetch={false} target="_blank" rel="noopener noreferrer">
           {tLegal('imprint')}
         </Link>
       </DropdownMenuItem>
-      <DropdownMenuItem asChild className="px-2 py-0.5 text-xs text-gray-600">
+      <DropdownMenuItem asChild className="px-2 py-0.5 text-xs text-foreground/70">
         <Link href={TERMS_OF_USE_URL} prefetch={false} target="_blank" rel="noopener noreferrer">
           {tLegal('terms-of-use')}
         </Link>

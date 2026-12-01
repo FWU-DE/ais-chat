@@ -1,5 +1,6 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@ui/components/button';
 import {
   Dialog,
@@ -22,9 +23,6 @@ type TokenVolume = {
   maxBudgetInCent: number;
   daysUntilRenewal: number;
 };
-
-type TokenVolumeState =
-  { status: 'loading' } | { status: 'error' } | { status: 'loaded'; value: TokenVolume };
 
 export function TokenVolumeDialog({
   open,
@@ -58,33 +56,30 @@ function TokenVolumeDialogContent({
 }) {
   const t = useTranslations('token-volume');
   const tCommon = useTranslations('common');
-  const [state, setState] = React.useState<TokenVolumeState>({ status: 'loading' });
-  const [attempt, setAttempt] = React.useState(0);
-
-  React.useEffect(() => {
-    let cancelled = false;
-
-    getTokenVolumeAction()
-      .then((result) => {
-        if (cancelled) {
-          return;
-        }
-        if (result.success) {
-          setState({ status: 'loaded', value: result.value });
-          return;
-        }
-        setState({ status: 'error' });
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setState({ status: 'error' });
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [attempt]);
+  const {
+    data: tokenVolume,
+    isPending,
+    isFetching,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: ['token-volume'],
+    queryFn: async () => {
+      const result = await getTokenVolumeAction();
+      if (!result.success) {
+        throw new Error(result.error.message);
+      }
+      return result.value;
+    },
+    // Do not retain a balance across openings; each opening loads current usage.
+    gcTime: 0,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+  });
+  const isLoading = isPending || isFetching;
 
   return (
     <DialogContent
@@ -103,8 +98,8 @@ function TokenVolumeDialogContent({
         <DialogDescription className="sr-only">{t('description')}</DialogDescription>
       </DialogHeader>
       <div className="w-full max-w-[304px]">
-        <div aria-busy={state.status === 'loading'}>
-          {state.status === 'loading' && (
+        <div aria-busy={isLoading}>
+          {isLoading && (
             <div data-testid="token-volume-skeleton">
               <span className="sr-only" role="status">
                 {t('loading')}
@@ -112,29 +107,21 @@ function TokenVolumeDialogContent({
               <TokenVolumeContent value={null} />
             </div>
           )}
-          {state.status === 'error' && (
+          {!isLoading && isError && (
             <div className="flex flex-col gap-3" role="alert">
               <p className="text-base">{t('load-error')}</p>
               <div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setState({ status: 'loading' });
-                    setAttempt((count) => count + 1);
-                  }}
-                >
+                <Button type="button" variant="outline" onClick={() => void refetch()}>
                   {t('retry')}
                 </Button>
               </div>
             </div>
           )}
-          {state.status === 'loaded' && <TokenVolumeContent value={state.value} />}
+          {!isLoading && !isError && tokenVolume && <TokenVolumeContent value={tokenVolume} />}
         </div>
         <p className="mt-[7px] text-center text-xs leading-[23px] text-foreground/70">
           {t('renewal-info', {
-            days:
-              state.status === 'loaded' ? state.value.daysUntilRenewal : initialDaysUntilRenewal,
+            days: tokenVolume?.daysUntilRenewal ?? initialDaysUntilRenewal,
           })}
         </p>
       </div>
