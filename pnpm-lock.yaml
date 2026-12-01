@@ -543,6 +543,9 @@ importers:
       markdown-it:
         specifier: 15.0.3
         version: 15.0.3
+      mathml2omml:
+        specifier: 0.5.0
+        version: 0.5.0
       nanoid:
         specifier: 6.0.2
         version: 6.0.2

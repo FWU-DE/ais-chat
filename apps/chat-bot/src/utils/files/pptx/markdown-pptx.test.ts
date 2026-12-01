@@ -43,8 +43,9 @@ vi.mock('pptxgenjs', () => ({
       mocks.slides.push(slide);
       return slide;
     }
-    write() {
-      return Promise.resolve(new Uint8Array([80, 75]).buffer);
+    async write() {
+      const { default: JSZip } = await import('jszip');
+      return new JSZip().generateAsync({ type: 'arraybuffer' });
     }
   },
 }));
@@ -120,8 +121,9 @@ describe('markdownToPptxBlob', () => {
     await markdownToPptxBlob('# Titel\n\nUntertitel');
 
     expect(slides()).toHaveLength(1);
+    expect(slides()[0]?.masterName).toBe('title');
     expect(slides()[0]?.texts.map(plainText)).toEqual(['Titel', 'Untertitel']);
-    expect(slides()[0]?.texts[0]?.options).toMatchObject({ align: 'center', fontSize: 44 });
+    expect(slides()[0]?.texts[0]?.options).toMatchObject({ placeholder: 'title' });
   });
 
   it('starts a new slide for level 1 and 2 headings and for thematic breaks', async () => {
@@ -141,7 +143,8 @@ describe('markdownToPptxBlob', () => {
     await markdownToPptxBlob('# Nur Titel');
 
     expect(slides()).toHaveLength(1);
-    expect(slides()[0]?.texts[0]?.options).toMatchObject({ align: 'center', fontSize: 44 });
+    expect(slides()[0]?.masterName).toBe('title');
+    expect(slides()[0]?.texts.map(plainText)).toEqual(['Nur Titel']);
   });
 
   it('renders nested and ordered lists as bullets', async () => {
@@ -155,7 +158,7 @@ describe('markdownToPptxBlob', () => {
     expect(runs[4]?.options).toMatchObject({ bullet: { type: 'number', numberStartAt: 4 } });
   });
 
-  it('keeps inline formatting, links and formulas as text runs', async () => {
+  it('keeps inline formatting and links as text runs and marks formulas', async () => {
     await markdownToPptxBlob('## S\n\n**fett** *kursiv* `code` [Link](https://example.com) $x^2$');
 
     const runs = runsOf(slides()[0]?.texts[1]);
@@ -168,20 +171,19 @@ describe('markdownToPptxBlob', () => {
       ' ',
       'Link',
       ' ',
-      'x^2',
+      '@@MATH0@@',
     ]);
     expect(runs[0]?.options).toMatchObject({ bold: true });
     expect(runs[2]?.options).toMatchObject({ italic: true });
     expect(runs[4]?.options).toMatchObject({ fontFace: 'Courier New' });
     expect(runs[6]?.options).toMatchObject({ hyperlink: { url: 'https://example.com' } });
-    expect(runs[8]?.options).toMatchObject({ italic: true });
   });
 
   it('renders display formulas and code blocks as text boxes', async () => {
     await markdownToPptxBlob('## S\n\n$$\na^2+b^2=c^2\n$$\n\n```ts\nconst a = 1;\n```');
 
-    expect(slides()[0]?.texts.slice(1).map(plainText)).toEqual(['a^2+b^2=c^2', 'const a = 1;']);
-    expect(slides()[0]?.texts[2]?.options).toMatchObject({ fill: { color: 'F3F4F6' } });
+    expect(slides()[0]?.texts.slice(1).map(plainText)).toEqual(['@@MATH0@@', 'const a = 1;']);
+    expect(slides()[0]?.texts[2]?.options).toMatchObject({ fill: { color: 'bg2' } });
   });
 
   it('renders GFM tables with a bold header row', async () => {
@@ -190,15 +192,15 @@ describe('markdownToPptxBlob', () => {
     const table = slides()[0]?.tables[0];
     expect(table?.rows).toEqual([
       [
-        { text: 'A', options: { color: 'FFFFFF', bold: true, fill: { color: '1E3A8A' } } },
+        { text: 'A', options: { color: 'bg1', bold: true, fill: { color: 'tx2' } } },
         {
           text: 'B',
-          options: { color: 'FFFFFF', bold: true, fill: { color: '1E3A8A' }, align: 'center' },
+          options: { color: 'bg1', bold: true, fill: { color: 'tx2' }, align: 'center' },
         },
       ],
       [
-        { text: '1', options: { color: '1F2937' } },
-        { text: '2', options: { color: '1F2937', align: 'center' } },
+        { text: '1', options: { color: 'tx1' } },
+        { text: '2', options: { color: 'tx1', align: 'center' } },
       ],
     ]);
   });

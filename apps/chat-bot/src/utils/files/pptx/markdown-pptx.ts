@@ -1,3 +1,4 @@
+import JSZip from 'jszip';
 import type { Definition, Heading, Root } from 'mdast';
 import PptxGenJS from 'pptxgenjs';
 import remarkGfm from 'remark-gfm';
@@ -10,12 +11,14 @@ import {
   arrayBufferToBase64,
   type DocumentImageReferences,
   loadDocumentImage,
+  type LoadedDocumentImage,
 } from '../document-images';
 import { getReferencedImageSources, renderDocumentPlots } from '../document-markdown';
+import { PPTX_IMAGE_SIZE } from '../generated-document-format';
 import { createBlockUnits } from './pptx-blocks';
 import { collectInline, type InlineResult, toPlainText } from './pptx-inline';
-import { BODY_HEIGHT } from './pptx-layout';
-import { applyThemeToPackage } from './pptx-theme-package';
+import { BODY_HEIGHT, paginate } from './pptx-layout';
+import { insertEquations } from './pptx-math';
 import {
   BODY_FONT,
   BODY_WIDTH,
@@ -29,7 +32,10 @@ import {
 import type { BuildContext, ImageSource, SlideDraft, Unit } from './pptx-types';
 
 const PPTX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
-const MAX_IMAGE_PIXELS = 1000;
+
+function toImageSource({ data, mimeType, width, height }: LoadedDocumentImage): ImageSource {
+  return { data: `${mimeType};base64,${arrayBufferToBase64(data)}`, width, height };
+}
 
 // `#` and `##` headings and `---` start a new slide; everything else belongs to the current slide.
 function splitIntoSlides(root: Root): SlideDraft[] {
@@ -100,13 +106,15 @@ function getCover(
   }
 
   const texts: string[] = [];
+  // Formulas would leak their marker text into the subtitle, so they keep the slide as normal content.
+  const probe: BuildContext = { ...context, equations: [] };
   for (const block of draft.blocks) {
     if (block.type !== 'paragraph') {
       return undefined;
     }
     const inline: InlineResult = { runs: [], images: [] };
-    collectInline(block.children, {}, context, inline);
-    if (inline.images.length > 0) {
+    collectInline(block.children, {}, probe, inline);
+    if (inline.images.length > 0 || probe.equations.length > 0) {
       return undefined;
     }
     const text = inline.runs
@@ -135,25 +143,18 @@ function addSlides(pptx: PptxGenJS, drafts: SlideDraft[], context: BuildContext)
     }
 
     // Content that does not fit moves to a continuation slide with the same title.
-    const pages: { unit: Unit; y: number }[][] = [[]];
-    let y = 0;
-    for (const unit of units) {
-      const page = pages[pages.length - 1] as { unit: Unit; y: number }[];
-      if (page.length > 0 && y + unit.height > BODY_HEIGHT) {
-        pages.push([{ unit, y: 0 }]);
-        y = unit.height + unit.gapAfter;
-      } else {
-        page.push({ unit, y });
-        y += unit.height + unit.gapAfter;
-      }
-    }
-
+    const pages = paginate(
+      units,
+      BODY_HEIGHT,
+      (unit: Unit) => unit.height,
+      (unit) => unit.gapAfter,
+    );
     for (const page of pages) {
       const slide = pptx.addSlide({ masterName: CONTENT_MASTER });
       if (draft.title !== undefined) {
         addTitle(slide, draft.title, false);
       }
-      page.forEach(({ unit, y: unitY }) => unit.render(slide, unitY));
+      page.forEach(({ item, y }) => item.render(slide, y));
     }
   }
 }
@@ -167,15 +168,8 @@ async function loadImages(
     [...imageReferences.entries()]
       .filter(([source]) => referencedSources.has(source))
       .map(async ([source, url]) => {
-        const image = await loadDocumentImage(url, MAX_IMAGE_PIXELS);
-        return [
-          source,
-          {
-            data: `${image.mimeType};base64,${arrayBufferToBase64(image.data)}`,
-            width: image.width,
-            height: image.height,
-          },
-        ] as const;
+        const image = await loadDocumentImage(url, PPTX_IMAGE_SIZE);
+        return [source, toImageSource(image)] as const;
       }),
   );
   return new Map(entries);
@@ -199,11 +193,7 @@ export async function markdownToPptxBlob(
   const plots = new Map(
     [...plotImages].map(([code, image]) => [
       code,
-      {
-        data: `image/png;base64,${arrayBufferToBase64(image.data)}`,
-        width: image.width,
-        height: image.height,
-      },
+      toImageSource({ ...image, mimeType: 'image/png' }),
     ]),
   );
   const definitions = new Map<string, string>();
@@ -215,8 +205,18 @@ export async function markdownToPptxBlob(
   pptx.layout = 'LAYOUT_WIDE';
   pptx.title = title;
   defineMasters(pptx);
-  addSlides(pptx, splitIntoSlides(root), { theme: PPTX_THEME, images, plots, definitions });
+  const context: BuildContext = { theme: PPTX_THEME, images, plots, definitions, equations: [] };
+  addSlides(pptx, splitIntoSlides(root), context);
 
-  const data = (await pptx.write({ outputType: 'arraybuffer' })) as ArrayBuffer;
-  return new Blob([await applyThemeToPackage(data, PPTX_THEME)], { type: PPTX_MIME_TYPE });
+  const written = (await pptx.write({
+    outputType: 'arraybuffer',
+    compression: true,
+  })) as ArrayBuffer;
+  if (context.equations.length === 0) {
+    return new Blob([written], { type: PPTX_MIME_TYPE });
+  }
+  const zip = await JSZip.loadAsync(written);
+  await insertEquations(zip, context.equations);
+  const data = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+  return new Blob([data], { type: PPTX_MIME_TYPE });
 }

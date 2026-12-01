@@ -22,6 +22,8 @@ export type Paragraph = {
   bullet?: PptxGenJS.TextPropsOptions['bullet'];
 };
 
+export type Equation = { latex: string; display: boolean };
+
 export type ImageSource = { data: string; width: number; height: number };
 
 // A block laid out on a slide; `render` places it at the given distance from the slide's body top.
@@ -38,4 +40,5 @@ export type BuildContext = {
   images: ReadonlyMap<string, ImageSource>;
   plots: ReadonlyMap<string, ImageSource>;
   definitions: ReadonlyMap<string, string>;
+  equations: Equation[];
 };

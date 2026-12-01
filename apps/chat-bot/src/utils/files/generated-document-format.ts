@@ -4,6 +4,9 @@ export type GeneratedDocumentFormat = (typeof GENERATED_DOCUMENT_FORMATS)[number
 
 export const MAX_FILE_NAME_LENGTH = 80;
 
+// Slides show images much larger than pages do, so they need a higher resolution.
+export const PPTX_IMAGE_SIZE = 1000;
+
 export function createGeneratedDocumentFileName(
   title: string | undefined,
   format: GeneratedDocumentFormat,

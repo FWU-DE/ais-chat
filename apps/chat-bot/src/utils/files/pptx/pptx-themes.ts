@@ -16,29 +16,10 @@ export const TITLE_MASTER = 'title';
 
 type SchemeColor = PptxGenJS.ThemeColor;
 
-// Slots of the PowerPoint color scheme (Design > Variants > Colors), as hex values without '#'.
-export type PptxPalette = {
-  dk1: string;
-  lt1: string;
-  dk2: string;
-  lt2: string;
-  accent1: string;
-  accent2: string;
-  accent3: string;
-  accent4: string;
-  accent5: string;
-  accent6: string;
-  hlink: string;
-  folHlink: string;
-};
-
 // Colors name scheme slots instead of hex values, so swapping the palette in PowerPoint recolors the deck.
 // The design is light (bg1 = lt1), so Design > Variants > Background Styles can switch it to dark.
+// Slots resolve via the default Office theme PptxGenJS writes
 export type PptxTheme = {
-  name: string;
-  headingFont: string;
-  bodyFont: string;
-  palette: PptxPalette;
   text: SchemeColor;
   heading: SchemeColor;
   muted: SchemeColor;
@@ -50,25 +31,7 @@ export type PptxTheme = {
   titleSlide: { background: SchemeColor; title: SchemeColor; subtitle: SchemeColor };
 };
 
-// Master - Design: Palette and fonts of the PowerPoint design "Office 2013 - 2022".
 export const PPTX_THEME: PptxTheme = {
-  name: 'Office 2013 - 2022',
-  headingFont: 'Calibri Light',
-  bodyFont: 'Calibri',
-  palette: {
-    dk1: '000000',
-    lt1: 'FFFFFF',
-    dk2: '44546A',
-    lt2: 'E7E6E6',
-    accent1: '4472C4',
-    accent2: 'ED7D31',
-    accent3: 'A5A5A5',
-    accent4: 'FFC000',
-    accent5: '5B9BD5',
-    accent6: '70AD47',
-    hlink: '0563C1',
-    folHlink: '954F72',
-  },
   text: 'tx1',
   heading: 'tx2',
   muted: 'tx2',
@@ -82,7 +45,6 @@ export const PPTX_THEME: PptxTheme = {
 
 // Titles are placeholders, so PowerPoint's slide master view, outline and screen readers know them.
 export function defineMasters(pptx: PptxGenJS) {
-  pptx.theme = { headFontFace: PPTX_THEME.headingFont, bodyFontFace: PPTX_THEME.bodyFont };
   pptx.defineSlideMaster({
     title: CONTENT_MASTER,
     background: { color: 'bg1' },

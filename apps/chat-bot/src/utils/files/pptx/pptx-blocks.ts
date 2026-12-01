@@ -18,11 +18,12 @@ import {
   estimateLines,
   HEADING_FONT_SIZE,
   LINE_HEIGHT,
-  MATH_FONT,
+  paginate,
   PARAGRAPH_GAP,
   TABLE_FONT_SIZE,
 } from './pptx-layout';
 import { createListUnits } from './pptx-lists';
+import { registerEquation } from './pptx-math';
 import { BODY_FONT, BODY_WIDTH, HEADING_FONT, MARGIN_X, type PptxTheme } from './pptx-themes';
 import type { BuildContext, RunStyle, Unit } from './pptx-types';
 import { createImageUnit, createImageUnits, createTextUnit } from './pptx-units';
@@ -56,19 +57,11 @@ function createTableUnits(table: Table, theme: PptxTheme): Unit[] {
     return [];
   }
   // Long tables continue on following slides with a repeated header row.
-  const chunks: (typeof rows)[] = [];
-  let chunk = [header];
-  let chunkHeight = header.height;
-  for (const row of body) {
-    if (chunk.length > 1 && chunkHeight + row.height > BODY_HEIGHT) {
-      chunks.push(chunk);
-      chunk = [header];
-      chunkHeight = header.height;
-    }
-    chunk.push(row);
-    chunkHeight += row.height;
-  }
-  chunks.push(chunk);
+  const bodyPages = paginate(body, BODY_HEIGHT - header.height, (row) => row.height);
+  const chunks =
+    bodyPages.length === 0
+      ? [[header]]
+      : bodyPages.map((page) => [header, ...page.map(({ item }) => item)]);
 
   return chunks.map((chunkRows) => ({
     height: chunkRows.reduce((sum, row) => sum + row.height, 0),
@@ -125,7 +118,7 @@ export function createBlockUnits(
       ];
     }
     case 'list':
-      return createListUnits(block, context, quoteStyle);
+      return createListUnits(block, context, style);
     case 'table':
       return createTableUnits(block, context.theme);
     case 'blockquote':
@@ -149,12 +142,10 @@ export function createBlockUnits(
     }
     case 'math': {
       const inline: InlineResult = {
-        runs: [createRun(block.value, { italic: true })],
+        runs: [createRun(registerEquation(context.equations, block.value, true), {})],
         images: [],
       };
-      return [
-        createTextUnit([createParagraph(inline, BODY_FONT_SIZE)], context, { fontFace: MATH_FONT }),
-      ];
+      return [createTextUnit([createParagraph(inline, BODY_FONT_SIZE)], context)];
     }
     case 'html':
     case 'definition':

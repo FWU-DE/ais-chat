@@ -15,6 +15,7 @@ import {
   createGeneratedDocumentBlob,
   type SharedChatDocumentContext,
 } from '@/utils/files/generated-document';
+import { PPTX_IMAGE_SIZE } from '@/utils/files/generated-document-format';
 import { isImageFile } from '@/utils/files/generic';
 
 import DisplayFileAttachment from '../display-file-attachment';
@@ -25,8 +26,6 @@ type DocumentImageFile = {
   localUrl?: string;
 };
 
-// Slides show images much larger than pages do, so they need a higher resolution.
-const PPTX_IMAGE_SIZE = 1000;
 const DEFAULT_IMAGE_SIZE = 240;
 
 function createImageReferences(

@@ -1,7 +1,8 @@
 import type { PhrasingContent } from 'mdast';
 import type PptxGenJS from 'pptxgenjs';
 
-import { CODE_FONT, MATH_FONT } from './pptx-layout';
+import { CODE_FONT } from './pptx-layout';
+import { registerEquation } from './pptx-math';
 import type { BuildContext, Paragraph, RunStyle, TextRun } from './pptx-types';
 
 export function toPlainText(node: object): string {
@@ -79,10 +80,8 @@ export function collectInline(
         break;
       default:
         if ((node as { type: string }).type === 'inlineMath') {
-          result.runs.push({
-            text: (node as unknown as { value: string }).value,
-            options: { ...createRun('', style).options, italic: true, fontFace: MATH_FONT },
-          });
+          const { value } = node as unknown as { value: string };
+          result.runs.push(createRun(registerEquation(context.equations, value, false), style));
         } else if ('children' in node) {
           collectInline(node.children as PhrasingContent[], style, context, result);
         }

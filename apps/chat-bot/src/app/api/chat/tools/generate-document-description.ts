@@ -12,7 +12,7 @@ const DOCX_AND_PDF = `- Für **DOCX und PDF**: Verwende vollständiges Markdown 
 const PPTX = `- Für **PPTX**: Verwende Markdown. Jede Überschrift der Ebene 1 oder 2 (\`#\`, \`##\`) beginnt eine neue Folie und wird deren Titel; zusätzlich beginnt \`---\` eine Folie ohne Titel. Halte jede Folie knapp (wenige Stichpunkte, Tabellen oder ein Bild), statt lange Fließtexte zu schreiben.
   - Titelfolie: Eine erste \`#\`-Überschrift mit höchstens einem Textabsatz wird zur Titelfolie mit Untertitel.
   - Diagramme und Graphen: Wie bei DOCX und PDF: Rufe \`${TOOL_NAMES.createPlot}\` auf und füge den Codeblock \`\`\`jsxgraph-json\`\`\` unverändert auf der Folie ein (am besten eine Folie nur mit Überschrift und Zeichnung). Baue Diagramme niemals aus Textzeichen wie █ oder Sternchen.
-  - Formeln werden als Text dargestellt: Schreibe sie lesbar mit Unicode (z. B. \`x² + y² = r²\`) statt mit LaTeX-Befehlen.`;
+  - Formeln: Verwende LaTeX wie bei DOCX und PDF (inline zwischen \`$...$\`, abgesetzt zwischen \`$$...$$\`). Sie erscheinen in PowerPoint als bearbeitbare Formeln.`;
 
 const HTML = `- Für **HTML**: Verwende ein vollständiges HTML-Dokument, das mit \`<!doctype html>\` beginnt und ein \`<html>\`-Element enthält. Verwende Inline-JavaScript, wenn Interaktivität benötigt wird.   Weise in deiner Antwort nach dem Erstellen immer kurz darauf hin, dass HTML-Dateien mit JavaScript schädlichen Code enthalten können und nur mit Vorsicht geöffnet werden sollten.`;
 

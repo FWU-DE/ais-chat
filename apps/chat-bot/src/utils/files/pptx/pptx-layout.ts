@@ -18,7 +18,6 @@ export const NESTED_INDENT = 0.4;
 export const BOX_PADDING = 0.1;
 
 export const CODE_FONT = 'Courier New';
-export const MATH_FONT = 'Cambria Math';
 
 // PptxGenJS has no text flow, so we estimate the wrapped line count to know how much space a block needs.
 export function estimateLines(text: string, fontSize: number, width: number) {
@@ -45,6 +44,31 @@ export function estimateTextHeight(paragraphs: Paragraph[], width: number) {
     ) +
     2 * BOX_PADDING
   );
+}
+
+// PptxGenJS has no page flow: stacks items top to bottom and starts a new page when the next one does not fit.
+export function paginate<T>(
+  items: readonly T[],
+  maxHeight: number,
+  getHeight: (item: T) => number,
+  getGap: (item: T) => number = () => 0,
+): { item: T; y: number }[][] {
+  const pages: { item: T; y: number }[][] = [];
+  let page: { item: T; y: number }[] = [];
+  let y = 0;
+  for (const item of items) {
+    if (page.length > 0 && y + getHeight(item) > maxHeight) {
+      pages.push(page);
+      page = [];
+      y = 0;
+    }
+    page.push({ item, y });
+    y += getHeight(item) + getGap(item);
+  }
+  if (page.length > 0) {
+    pages.push(page);
+  }
+  return pages;
 }
 
 // PptxGenJS places images at fixed sizes, so we scale them proportionally into the body area ourselves.

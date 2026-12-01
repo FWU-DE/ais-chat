@@ -63,6 +63,7 @@
     "linguist-languages": "9.5.0",
     "linkup-sdk": "3.7.2",
     "markdown-it": "15.0.3",
+    "mathml2omml": "0.5.0",
     "nanoid": "6.0.2",
     "next": "16.4.6",
     "next-auth": "5.0.0-beta.32",
