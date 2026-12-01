@@ -10,8 +10,7 @@ const PLOT_HINT =
 const DOCX_AND_PDF = `- Für **DOCX und PDF**: Verwende vollständiges Markdown als Inhalt. Verwende LaTeX für mathematische Formeln in Markdown: Inline-Formeln zwischen \`$...$\` und abgesetzte Formeln zwischen \`$$...$$\`. Für PDF keine Trennlinien (\`---\`) oder Linien direkt vor Überschriften verwenden.${PLOT_HINT}`;
 
 const PPTX = `- Für **PPTX**: Verwende Markdown. Jede Überschrift der Ebene 1 oder 2 (\`#\`, \`##\`) beginnt eine neue Folie und wird deren Titel; zusätzlich beginnt \`---\` eine Folie ohne Titel. Halte jede Folie knapp (wenige Stichpunkte, Tabellen oder ein Bild), statt lange Fließtexte zu schreiben.
-  - Titelfolie: Eine erste \`#\`-Überschrift mit höchstens einem Textabsatz wird zur Titelfolie mit Untertitel. Soll ein hochgeladenes Bild den Hintergrund der Titelfolie bilden, setze es direkt unter die erste \`#\`-Überschrift (danach höchstens ein Untertitel-Absatz, sonst nichts); beginne erst danach mit \`##\`. Ein Bild an anderer Stelle erscheint als normales Bild auf der Folie.
-  - Design: Das Design (\`design\`) wählst du passend zur Anfrage: classic = blau/sachlich, dark = dunkel, ais = AIS.chat-Farben (Violett/Mint), minimal = schlicht schwarz-weiß. Nennt die Nutzerin oder der Nutzer einen Stil, richte dich danach; passt keiner, lass es leer.
+  - Titelfolie: Eine erste \`#\`-Überschrift mit höchstens einem Textabsatz wird zur Titelfolie mit Untertitel.
   - Diagramme und Graphen: Wie bei DOCX und PDF: Rufe \`${TOOL_NAMES.createPlot}\` auf und füge den Codeblock \`\`\`jsxgraph-json\`\`\` unverändert auf der Folie ein (am besten eine Folie nur mit Überschrift und Zeichnung). Baue Diagramme niemals aus Textzeichen wie █ oder Sternchen.
   - Formeln werden als Text dargestellt: Schreibe sie lesbar mit Unicode (z. B. \`x² + y² = r²\`) statt mit LaTeX-Befehlen.`;
 

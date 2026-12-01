@@ -8,7 +8,6 @@ type FakeSlide = {
   texts: TextCall[];
   images: ImageCall[];
   tables: TableCall[];
-  shapes: { type: unknown; options: Record<string, unknown> }[];
 };
 
 const mocks = vi.hoisted(() => ({
@@ -31,18 +30,15 @@ vi.mock('pptxgenjs', () => ({
     defineSlideMaster({ title }: { title: string }) {
       mocks.presentation.masters.push(title);
     }
-    ShapeType = { rect: 'rect' };
     addSlide({ masterName }: { masterName?: string } = {}) {
       const slide = {
         masterName,
         texts: [] as unknown[],
         images: [] as unknown[],
         tables: [] as unknown[],
-        shapes: [] as unknown[],
         addText: (text: unknown, options: unknown) => slide.texts.push({ text, options }),
         addImage: (options: unknown) => slide.images.push(options),
         addTable: (rows: unknown, options: unknown) => slide.tables.push({ rows, options }),
-        addShape: (type: unknown, options: unknown) => slide.shapes.push({ type, options }),
       };
       mocks.slides.push(slide);
       return slide;
@@ -52,15 +48,15 @@ vi.mock('pptxgenjs', () => ({
     }
   },
 }));
-vi.mock('./document-images', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./document-images')>()),
+vi.mock('../document-images', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../document-images')>()),
   loadDocumentImage: mocks.loadDocumentImage,
 }));
 vi.mock('@/components/chat/plot/live-plots', () => ({
   activateLivePlots: mocks.activateLivePlots,
 }));
 vi.mock('@/components/chat/plot/rendered-plots', () => ({ getPlotKey: () => 'plot-key' }));
-vi.mock('./plot-image', () => ({
+vi.mock('../plot-image', () => ({
   renderPlotImage: mocks.renderPlotImage,
   waitForPlotActivation: vi.fn().mockResolvedValue(undefined),
 }));
@@ -113,22 +109,11 @@ describe('markdownToPptxBlob', () => {
     expect(mocks.presentation).toMatchObject({ layout: 'LAYOUT_WIDE', title: 'Mein Titel' });
   });
 
-  it('applies the classic design by default and the requested design otherwise', async () => {
+  it('uses the title master for the opening slide and the content master otherwise', async () => {
     await markdownToPptxBlob('# Titel\n\nUntertitel\n\n## Inhalt\n\nText');
 
-    expect(mocks.presentation.masters).toEqual(['classic-content', 'classic-title']);
-    expect(slides().map(({ masterName }) => masterName)).toEqual([
-      'classic-title',
-      'classic-content',
-    ]);
-
-    mocks.slides.length = 0;
-    mocks.presentation.masters.length = 0;
-    await markdownToPptxBlob('## Inhalt\n\nText', undefined, 'Test', 'dark');
-
-    expect(mocks.presentation.masters).toEqual(['dark-content', 'dark-title']);
-    expect(slides()[0]?.masterName).toBe('dark-content');
-    expect(slides()[0]?.texts[0]?.options).toMatchObject({ color: 'FFFFFF' });
+    expect(mocks.presentation.masters).toEqual(['content', 'title']);
+    expect(slides().map(({ masterName }) => masterName)).toEqual(['title', 'content']);
   });
 
   it('uses the opening heading and its single paragraph as title slide with subtitle', async () => {
@@ -254,34 +239,13 @@ describe('markdownToPptxBlob', () => {
     expect(image.h).toBeLessThanOrEqual(4.5);
   });
 
-  it('uses an image below the opening heading as full-bleed cover background', async () => {
+  it('keeps an image below the opening heading as normal content instead of a cover', async () => {
     await markdownToPptxBlob(
-      '# Klimawandel\n\n![Erde](attachment://a)\n\nUntertitel\n\n## Ursachen\n\nText',
+      '# Titel\n\n![Erde](attachment://a)\n\nUntertitel',
       new Map([['attachment://a', '/files/a']]),
     );
 
-    expect(slides()).toHaveLength(2);
-    const cover = slides()[0];
-    expect(cover?.masterName).toBe('classic-title');
-    expect(cover?.images[0]).toMatchObject({
-      x: 0,
-      y: 0,
-      sizing: { type: 'cover', w: 13.33, h: 7.5 },
-    });
-    expect(cover?.shapes).toHaveLength(1);
-    expect(cover?.texts.map(plainText)).toEqual(['Klimawandel', 'Untertitel']);
-    expect(cover?.texts[0]?.options).toMatchObject({ color: 'FFFFFF' });
-    expect(slides()[1]?.images).toEqual([]);
-  });
-
-  it('keeps an image as normal content when the opening slide has more text', async () => {
-    await markdownToPptxBlob(
-      '# Titel\n\nEins\n\nZwei\n\n![Erde](attachment://a)',
-      new Map([['attachment://a', '/files/a']]),
-    );
-
-    expect(slides()[0]?.masterName).toBe('classic-content');
-    expect(slides().flatMap(({ shapes }) => shapes)).toEqual([]);
+    expect(slides()[0]?.masterName).toBe('content');
     expect(slides().flatMap(({ images }) => images)).toHaveLength(1);
   });
 

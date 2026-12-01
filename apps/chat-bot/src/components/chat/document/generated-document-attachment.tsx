@@ -83,7 +83,6 @@ export function GeneratedDocumentAttachment({
           ),
           {
             title: document.title,
-            design: document.design,
             sharedChat: sharedChat && { ...sharedChat, toolCallId },
           },
         ),
