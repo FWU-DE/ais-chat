@@ -29,7 +29,7 @@ export default function TokenPointsProgressBar({
           className="w-full h-[9px] relative rounded-[2px] overflow-hidden"
         >
           <div
-            className="bg-token-volume-track h-full transition-all duration-500 ease-in-out absolute left-0"
+            className="bg-border h-full transition-all duration-500 ease-in-out absolute left-0"
             style={{ width: '100%' }}
           ></div>
           <div
