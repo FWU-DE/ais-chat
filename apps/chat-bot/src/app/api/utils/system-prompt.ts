@@ -23,6 +23,12 @@ function hasTool(activeTools: ToolDefinition[], toolName: ToolName) {
 export const DOCUMENT_FORMAT_RULE =
   '- Wenn die Nutzerin oder der Nutzer eine Datei möchte, aber das Format (DOCX, PDF, HTML oder PPTX) nicht nennt, frage zuerst nach dem Format. Rate es nicht und erstelle die Datei erst nach der Antwort.';
 
+// Kept in the system prompt: the final agent iteration runs without tool definitions but still writes the answer.
+export const DOCUMENT_RESULT_RULE =
+  '- Nach dem Erstellen einer Datei mit `' +
+  TOOL_NAMES.generateDocument +
+  '`: Der Download-Button wird in der Oberfläche automatisch direkt unter deiner Antwort angezeigt. Erzeuge daher KEINEN Download-Link und keinen Platzhalter-Link in deiner Antwort; verweise höchstens kurz auf die bereitgestellte Datei unter Nennung des Dateinamens aus dem Tool-Ergebnis. Weise bei HTML-Dateien immer kurz darauf hin, dass HTML-Dateien mit JavaScript schädlichen Code enthalten können und nur mit Vorsicht geöffnet werden sollten. Schlägt der Aufruf fehl, korrigiere die Eingabe oder erkläre kurz, was nicht geklappt hat. Erwähne die Technik dahinter niemals.';
+
 export function constructToolGuidelines(activeTools: ToolDefinition[]) {
   const sections = ['\n## Fähigkeiten und Einschränkungen'];
 
@@ -85,7 +91,7 @@ export function constructToolGuidelines(activeTools: ToolDefinition[]) {
   }
 
   if (hasTool(activeTools, TOOL_NAMES.generateDocument)) {
-    sections.push(DOCUMENT_FORMAT_RULE);
+    sections.push(DOCUMENT_FORMAT_RULE, DOCUMENT_RESULT_RULE);
   }
 
   if (activeTools.length > 0) {

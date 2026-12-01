@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import type { Definition, Heading, Root } from 'mdast';
+import type { Definition, PhrasingContent, Root } from 'mdast';
 import PptxGenJS from 'pptxgenjs';
 import remarkGfm from 'remark-gfm';
 import RemarkMathPlugin from 'remark-math-extended';
@@ -16,7 +16,7 @@ import {
 import { getReferencedImageSources, renderDocumentPlots } from '../document-markdown';
 import { PPTX_IMAGE_SIZE } from '../generated-document-format';
 import { createBlockUnits } from './pptx-blocks';
-import { collectInline, type InlineResult, toPlainText } from './pptx-inline';
+import { collectInline, type InlineResult } from './pptx-inline';
 import { BODY_HEIGHT, paginate } from './pptx-layout';
 import { insertEquations } from './pptx-math';
 import {
@@ -47,9 +47,9 @@ function splitIntoSlides(root: Root): SlideDraft[] {
     }
   };
   for (const block of root.children) {
-    if (block.type === 'heading' && (block as Heading).depth <= 2) {
+    if (block.type === 'heading' && block.depth <= 2) {
       flush();
-      current = { title: toPlainText(block), depth: (block as Heading).depth, blocks: [] };
+      current = { title: block.children, depth: block.depth, blocks: [] };
     } else if (block.type === 'thematicBreak') {
       flush();
       current = { blocks: [] };
@@ -61,11 +61,19 @@ function splitIntoSlides(root: Root): SlideDraft[] {
   return slides;
 }
 
-// Font, color and position come from the title placeholder of the slide master.
-function addTitle(slide: PptxGenJS.Slide, title: string, isTitleSlide: boolean) {
-  slide.addText(title, {
+// Runs keep inline formatting and formulas; font, color and position come from the master's title placeholder.
+function addTitle(
+  slide: PptxGenJS.Slide,
+  title: PhrasingContent[],
+  isTitleSlide: boolean,
+  context: BuildContext,
+) {
+  const inline: InlineResult = { runs: [], images: [] };
+  collectInline(title, {}, context, inline);
+  const length = inline.runs.reduce((sum, run) => sum + String(run.text).length, 0);
+  slide.addText(inline.runs, {
     placeholder: 'title',
-    ...(!isTitleSlide && title.length > 60 ? { fontSize: 24 } : {}),
+    ...(!isTitleSlide && length > 60 ? { fontSize: 24 } : {}),
     fit: 'shrink',
   });
 }
@@ -137,7 +145,7 @@ function addSlides(pptx: PptxGenJS, drafts: SlideDraft[], context: BuildContext)
     const cover = getCover(draft, draftIndex === 0, units.length > 0, context);
     if (draft.title !== undefined && cover !== undefined) {
       const slide = pptx.addSlide({ masterName: TITLE_MASTER });
-      addTitle(slide, draft.title, true);
+      addTitle(slide, draft.title, true, context);
       if (cover.subtitle !== '') addSubtitle(slide, cover.subtitle, context.theme);
       continue;
     }
@@ -152,7 +160,7 @@ function addSlides(pptx: PptxGenJS, drafts: SlideDraft[], context: BuildContext)
     for (const page of pages) {
       const slide = pptx.addSlide({ masterName: CONTENT_MASTER });
       if (draft.title !== undefined) {
-        addTitle(slide, draft.title, false);
+        addTitle(slide, draft.title, false, context);
       }
       page.forEach(({ item, y }) => item.render(slide, y));
     }

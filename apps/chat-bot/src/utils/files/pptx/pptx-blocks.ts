@@ -2,13 +2,7 @@ import type { RootContent, Table } from 'mdast';
 
 import { PLOT_LANGUAGE } from '@/utils/code-blocks';
 
-import {
-  collectInline,
-  createParagraph,
-  createRun,
-  type InlineResult,
-  toPlainText,
-} from './pptx-inline';
+import { collectInline, createParagraph, createRun, type InlineResult } from './pptx-inline';
 import {
   BODY_FONT_SIZE,
   BODY_HEIGHT,
@@ -24,20 +18,24 @@ import {
 } from './pptx-layout';
 import { createListUnits } from './pptx-lists';
 import { registerEquation } from './pptx-math';
-import { BODY_FONT, BODY_WIDTH, HEADING_FONT, MARGIN_X, type PptxTheme } from './pptx-themes';
+import { BODY_FONT, BODY_WIDTH, HEADING_FONT, MARGIN_X } from './pptx-themes';
 import type { BuildContext, RunStyle, Unit } from './pptx-types';
 import { createImageUnit, createImageUnits, createTextUnit } from './pptx-units';
 
 // Maps GFM tables to addTable rows; split by estimated height because we paginate ourselves.
-function createTableUnits(table: Table, theme: PptxTheme): Unit[] {
+function createTableUnits(table: Table, context: BuildContext): Unit[] {
+  const { theme } = context;
   const columnCount = Math.max(1, ...table.children.map((row) => row.children.length));
   const columnWidth = BODY_WIDTH / columnCount;
   const rows = table.children.map((row, rowIndex) => {
     const cells = row.children.map((cell, columnIndex) => {
-      const text = toPlainText(cell);
+      // Runs keep inline formatting and formulas; PptxGenJS applies the cell options to each run.
+      const inline: InlineResult = { runs: [], images: [] };
+      collectInline(cell.children, {}, context, inline);
       const align = table.align?.[columnIndex] ?? undefined;
       return {
-        text,
+        text: inline.runs,
+        plainText: inline.runs.map((run) => String(run.text)).join(''),
         options: {
           color: rowIndex === 0 ? theme.tableHeaderText : theme.text,
           ...(rowIndex === 0 ? { bold: true, fill: { color: theme.tableHeaderFill } } : {}),
@@ -47,7 +45,7 @@ function createTableUnits(table: Table, theme: PptxTheme): Unit[] {
     });
     const lines = Math.max(
       1,
-      ...cells.map(({ text }) => estimateLines(text, TABLE_FONT_SIZE, columnWidth - 0.2)),
+      ...cells.map(({ plainText }) => estimateLines(plainText, TABLE_FONT_SIZE, columnWidth - 0.2)),
     );
     return { cells, height: (lines * TABLE_FONT_SIZE * LINE_HEIGHT) / 72 + 0.2 };
   });
@@ -68,7 +66,7 @@ function createTableUnits(table: Table, theme: PptxTheme): Unit[] {
     gapAfter: PARAGRAPH_GAP,
     render: (slide, y) => {
       slide.addTable(
-        chunkRows.map((row) => row.cells),
+        chunkRows.map((row) => row.cells.map(({ text, options }) => ({ text, options }))),
         {
           x: MARGIN_X,
           y: BODY_Y + y,
@@ -120,7 +118,7 @@ export function createBlockUnits(
     case 'list':
       return createListUnits(block, context, style);
     case 'table':
-      return createTableUnits(block, context.theme);
+      return createTableUnits(block, context);
     case 'blockquote':
       return block.children.flatMap((child) => createBlockUnits(child, context, true));
     case 'code': {

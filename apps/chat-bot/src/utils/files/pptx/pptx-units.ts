@@ -1,6 +1,13 @@
 import type PptxGenJS from 'pptxgenjs';
 
-import { BODY_Y, BOX_PADDING, estimateTextHeight, fitImage, PARAGRAPH_GAP } from './pptx-layout';
+import {
+  BODY_HEIGHT,
+  BODY_Y,
+  BOX_PADDING,
+  estimateTextHeight,
+  fitImage,
+  PARAGRAPH_GAP,
+} from './pptx-layout';
 import { BODY_FONT, BODY_WIDTH, MARGIN_X } from './pptx-themes';
 import type { BuildContext, ImageSource, Paragraph, TextRun, Unit } from './pptx-types';
 
@@ -14,7 +21,8 @@ export function createTextUnit(
     fontFace = BODY_FONT,
   }: { gapAfter?: number; fill?: PptxGenJS.ThemeColor; fontFace?: string } = {},
 ): Unit {
-  const height = estimateTextHeight(paragraphs, BODY_WIDTH);
+  // Capped so an oversized block stays on the slide; `fit: 'shrink'` then scales its text down.
+  const height = Math.min(estimateTextHeight(paragraphs, BODY_WIDTH), BODY_HEIGHT);
   const runs: TextRun[] = paragraphs.flatMap((paragraph, paragraphIndex) =>
     paragraph.runs.map((run, runIndex) => {
       const isFirst = runIndex === 0;

@@ -28,6 +28,17 @@ type DocumentImageFile = {
 
 const DEFAULT_IMAGE_SIZE = 240;
 
+// Blob URLs of local uploads are full size; server URLs (incl. shared chats) get the requested size.
+function withImageSize(url: string, size: number) {
+  if (!url.startsWith('/')) {
+    return url;
+  }
+  const parsed = new URL(url, window.location.origin);
+  parsed.searchParams.set('width', String(size));
+  parsed.searchParams.set('height', String(size));
+  return `${parsed.pathname}${parsed.search}`;
+}
+
 function createImageReferences(
   size: number,
   fileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>,
@@ -42,7 +53,7 @@ function createImageReferences(
         }
         imageReferences.set(
           getDocumentAttachmentReference(file.id),
-          file.localUrl ?? `/api/files/${file.id}/scaled-image?width=${size}&height=${size}`,
+          withImageSize(file.localUrl ?? `/api/files/${file.id}/scaled-image`, size),
         );
       }
     }

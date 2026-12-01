@@ -11,17 +11,11 @@ const DOCX_AND_PDF = `- Für **DOCX und PDF**: Verwende vollständiges Markdown 
 
 const PPTX = `- Für **PPTX**: Verwende Markdown. Jede Überschrift der Ebene 1 oder 2 (\`#\`, \`##\`) beginnt eine neue Folie und wird deren Titel; zusätzlich beginnt \`---\` eine Folie ohne Titel. Halte jede Folie knapp (wenige Stichpunkte, Tabellen oder ein Bild), statt lange Fließtexte zu schreiben.
   - Titelfolie: Eine erste \`#\`-Überschrift mit höchstens einem Textabsatz wird zur Titelfolie mit Untertitel.
-  - Diagramme und Graphen: Wie bei DOCX und PDF: Rufe \`${TOOL_NAMES.createPlot}\` auf und füge den Codeblock \`\`\`jsxgraph-json\`\`\` unverändert auf der Folie ein (am besten eine Folie nur mit Überschrift und Zeichnung). Baue Diagramme niemals aus Textzeichen wie █ oder Sternchen.
+  - Diagramme und Graphen: Wie bei DOCX und PDF: Rufe \`${TOOL_NAMES.createPlot}\` auf und füge den Codeblock \`\`\`jsxgraph-json\`\`\` unverändert auf der Folie ein (am besten eine Folie nur mit Überschrift und Zeichnung).
   - Formeln: Verwende LaTeX wie bei DOCX und PDF (inline zwischen \`$...$\`, abgesetzt zwischen \`$$...$$\`). Sie erscheinen in PowerPoint als bearbeitbare Formeln.`;
 
-const HTML = `- Für **HTML**: Verwende ein vollständiges HTML-Dokument, das mit \`<!doctype html>\` beginnt und ein \`<html>\`-Element enthält. Verwende Inline-JavaScript, wenn Interaktivität benötigt wird.   Weise in deiner Antwort nach dem Erstellen immer kurz darauf hin, dass HTML-Dateien mit JavaScript schädlichen Code enthalten können und nur mit Vorsicht geöffnet werden sollten.`;
+const HTML = `- Für **HTML**: Verwende ein vollständiges HTML-Dokument, das mit \`<!doctype html>\` beginnt und ein \`<html>\`-Element enthält. Verwende Inline-JavaScript, wenn Interaktivität benötigt wird.`;
 
-const IMAGES_AND_RESULT = `- Verwende für hochgeladene Bilder exakt die Referenz aus dem jeweiligen \`<attachment ref="...">\`-Attribut: für DOCX, PDF und PPTX als Markdown-Bildziel, z. B. \`![Beschreibung](attachment://...)\`, und für HTML als \`src\` eines \`<img>\`-Elements, z. B. \`<img src="attachment://..." alt="Beschreibung">\`; verwende nicht den Dateinamen als Bildziel. Das Ergebnis des Tools enthält den Dateinamen der erstellten Datei. Der Download-Button wird in der Oberfläche automatisch direkt unter deiner Antwort angezeigt. Erzeuge daher KEINEN Download-Link und keinen Platzhalter-Link in deiner Antwort; verweise höchstens kurz auf die bereitgestellte Datei unter Nennung des Dateinamens. Schlägt der Aufruf fehl, korrigiere die Eingabe oder erkläre kurz, was nicht geklappt hat. Erwähne die Technik dahinter niemals. Andere Dateiformate (Excel, Bilder etc.) kannst du nicht erstellen und bietest sie nicht an.`;
+const IMAGES = `- Verwende für hochgeladene Bilder exakt die Referenz aus dem jeweiligen \`<attachment ref="...">\`-Attribut: für DOCX, PDF und PPTX als Markdown-Bildziel, z. B. \`![Beschreibung](attachment://...)\`, und für HTML als \`src\` eines \`<img>\`-Elements, z. B. \`<img src="attachment://..." alt="Beschreibung">\`; verwende nicht den Dateinamen als Bildziel. Andere Dateiformate (Excel, Bilder etc.) kannst du nicht erstellen und bietest sie nicht an.`;
 
-export const GENERATE_DOCUMENT_GUIDELINES = [
-  OVERVIEW,
-  DOCX_AND_PDF,
-  PPTX,
-  HTML,
-  IMAGES_AND_RESULT,
-].join('\n');
+export const GENERATE_DOCUMENT_GUIDELINES = [OVERVIEW, DOCX_AND_PDF, PPTX, HTML, IMAGES].join('\n');

@@ -190,19 +190,36 @@ describe('markdownToPptxBlob', () => {
     await markdownToPptxBlob('## T\n\n| A | B |\n| --- | :-: |\n| 1 | 2 |');
 
     const table = slides()[0]?.tables[0];
-    expect(table?.rows).toEqual([
+    expect(table?.rows).toMatchObject([
       [
-        { text: 'A', options: { color: 'bg1', bold: true, fill: { color: 'tx2' } } },
+        { text: [{ text: 'A' }], options: { color: 'bg1', bold: true, fill: { color: 'tx2' } } },
         {
-          text: 'B',
+          text: [{ text: 'B' }],
           options: { color: 'bg1', bold: true, fill: { color: 'tx2' }, align: 'center' },
         },
       ],
       [
-        { text: '1', options: { color: 'tx1' } },
-        { text: '2', options: { color: 'tx1', align: 'center' } },
+        { text: [{ text: '1' }], options: { color: 'tx1' } },
+        { text: [{ text: '2' }], options: { color: 'tx1', align: 'center' } },
       ],
     ]);
+  });
+
+  it('marks formulas in table cells and slide titles as equations', async () => {
+    await markdownToPptxBlob('## Satz $a^2$\n\n| A |\n| --- |\n| $x^2$ |');
+
+    expect(plainText(slides()[0]?.texts[0])).toMatch(/^Satz @@MATH\d+@@$/);
+    expect(slides()[0]?.tables[0]?.rows[1]).toMatchObject([
+      { text: [{ text: expect.stringMatching(/^@@MATH\d+@@$/) }], options: { color: 'tx1' } },
+    ]);
+  });
+
+  it('caps an oversized text block at the body height', async () => {
+    const code = Array.from({ length: 60 }, (_, index) => `line ${index}`).join('\n');
+    await markdownToPptxBlob(`## Code\n\n\`\`\`ts\n${code}\n\`\`\``);
+
+    const options = slides()[0]?.texts[1]?.options as { y: number; h: number };
+    expect(options.y + options.h).toBeLessThanOrEqual(7.5);
   });
 
   it('continues long tables on a further slide with a repeated header', async () => {
@@ -212,7 +229,10 @@ describe('markdownToPptxBlob', () => {
     expect(slides().length).toBeGreaterThan(1);
     slides().forEach((slide) => {
       expect(plainText(slide.texts[0])).toBe('T');
-      expect(slide.tables[0]?.rows[0]).toMatchObject([{ text: 'A' }, { text: 'B' }]);
+      expect(slide.tables[0]?.rows[0]).toMatchObject([
+        { text: [{ text: 'A' }] },
+        { text: [{ text: 'B' }] },
+      ]);
     });
   });
 

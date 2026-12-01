@@ -1,4 +1,4 @@
-import type { RootContent } from 'mdast';
+import type { PhrasingContent, RootContent } from 'mdast';
 import type PptxGenJS from 'pptxgenjs';
 
 import type { PptxTheme } from './pptx-themes';
@@ -33,7 +33,7 @@ export type Unit = {
   render: (slide: PptxGenJS.Slide, y: number) => void;
 };
 
-export type SlideDraft = { title?: string; depth?: number; blocks: RootContent[] };
+export type SlideDraft = { title?: PhrasingContent[]; depth?: number; blocks: RootContent[] };
 
 export type BuildContext = {
   theme: PptxTheme;
