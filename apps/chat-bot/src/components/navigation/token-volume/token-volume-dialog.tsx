@@ -83,7 +83,7 @@ function TokenVolumeDialogContent({
 
   return (
     <DialogContent
-      className="min-h-[272px] max-w-[min(398px,calc(100%-2rem))] gap-0 overflow-y-auto rounded-[20px] px-6 pt-[30px] pb-8 sm:px-10 sm:pt-[30px] sm:pb-8"
+      className="inset-x-4 mx-auto min-h-68 w-auto max-w-100 translate-x-0 gap-0 overflow-y-auto rounded-2xl px-6 py-8 sm:px-10 sm:py-8"
       // Opened programmatically, so Radix has no trigger to restore focus to.
       onCloseAutoFocus={(event) => {
         if (!restoreFocusRef?.current) {
@@ -93,11 +93,11 @@ function TokenVolumeDialogContent({
         restoreFocusRef.current.focus();
       }}
     >
-      <DialogHeader className="mb-[26px]">
-        <DialogTitle className="leading-[23px]">{t('title')}</DialogTitle>
+      <DialogHeader className="mb-6">
+        <DialogTitle className="leading-6">{t('title')}</DialogTitle>
         <DialogDescription className="sr-only">{t('description')}</DialogDescription>
       </DialogHeader>
-      <div className="w-full max-w-[304px]">
+      <div className="w-full max-w-76">
         <div aria-busy={isLoading}>
           {isLoading && (
             <div data-testid="token-volume-skeleton">
@@ -119,15 +119,15 @@ function TokenVolumeDialogContent({
           )}
           {!isLoading && !isError && tokenVolume && <TokenVolumeContent value={tokenVolume} />}
         </div>
-        <p className="mt-[7px] text-center text-xs leading-[23px] text-foreground/70">
+        <p className="mt-2 text-center text-xs leading-6 text-foreground/70">
           {t('renewal-info', {
             days: tokenVolume?.daysUntilRenewal ?? initialDaysUntilRenewal,
           })}
         </p>
       </div>
-      <DialogFooter className="mt-auto pt-[34px]">
+      <DialogFooter className="mt-auto pt-8">
         <DialogClose asChild>
-          <Button type="button" className="h-11 min-w-[101px] px-4">
+          <Button type="button" className="h-11 min-w-25 px-4">
             {tCommon('close')}
           </Button>
         </DialogClose>
@@ -150,14 +150,14 @@ function TokenVolumeContent({ value }: { value: TokenVolume | null }) {
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-col gap-0.5">
         {value === null ? (
-          <Skeleton className="h-[18px] w-10 rounded-[2px]" aria-hidden="true" />
+          <Skeleton className="h-4.5 w-10 rounded-xs" aria-hidden="true" />
         ) : (
-          <span className="text-lg leading-[18px] font-semibold">{displayedPercentage}%</span>
+          <span className="text-lg leading-4.5 font-semibold">{displayedPercentage}%</span>
         )}
-        <span className="text-xs leading-[18px] text-foreground/70">{t('remaining')}</span>
+        <span className="text-xs leading-4.5 text-foreground/70">{t('remaining')}</span>
       </div>
       {value === null ? (
-        <Skeleton className="h-[9px] w-full rounded-[2px]" aria-hidden="true" />
+        <Skeleton className="h-2.25 w-full rounded-xs" aria-hidden="true" />
       ) : (
         <TokenPointsProgressBar percentage={displayedPercentage} ariaLabel={t('remaining')} />
       )}

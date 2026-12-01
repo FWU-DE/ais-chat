@@ -26,14 +26,14 @@ export default function TokenPointsProgressBar({
           aria-valuemax={100}
           aria-valuenow={percentage}
           aria-label={ariaLabel}
-          className="w-full h-[9px] relative rounded-[2px] overflow-hidden"
+          className="w-full h-2.25 relative rounded-xs overflow-hidden"
         >
           <div
             className="bg-border h-full transition-all duration-500 ease-in-out absolute left-0"
             style={{ width: '100%' }}
           ></div>
           <div
-            className="h-full transition-all duration-500 ease-in-out absolute left-0 rounded-[2px]"
+            className="h-full transition-all duration-500 ease-in-out absolute left-0 rounded-xs"
             style={{ width: `${percentage}%`, backgroundColor: color }}
           ></div>
         </div>
