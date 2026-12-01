@@ -16,6 +16,7 @@ import { verify } from '@shared/shared-chat';
 import { isToolRelatedMessage } from '@shared/utils/tool-related-message';
 
 import type { ChatMessage } from '@/types/chat';
+import { getActivitySteps } from '@/utils/chat/messages';
 
 type SharedChatFile = { id: string; name: string; type: string; size: number };
 
@@ -45,7 +46,10 @@ export async function loadSharedChatConversationMessages({
     return { messages: [], filesByMessageId: [] };
   }
 
-  const messages = await dbGetSharedChatConversationMessages(conversation.id);
+  const messages = mergeToolCallTextIntoFinalMessages(
+    await dbGetSharedChatConversationMessages(conversation.id),
+  );
+  const activityByMessageId = getActivitySteps(messages, { hideSensitiveDetails: true });
   const messageFileIds = await dbGetSharedChatConversationMessageFileIds(conversation.id);
   const fileIds = messageFileIds.map((mapping) => mapping.fileId);
   const files = await dbGetFilesInIds([...new Set(fileIds)]);
@@ -57,12 +61,13 @@ export async function loadSharedChatConversationMessages({
   );
 
   return {
-    messages: mergeToolCallTextIntoFinalMessages(messages)
+    messages: messages
       .filter((message) => !isToolRelatedMessage(message))
       .map((message) => ({
         id: message.id,
         role: message.role,
         content: message.content,
+        activitySteps: activityByMessageId.get(message.id),
       })),
     filesByMessageId: [...new Set(messageFileIds.map((mapping) => mapping.messageId))].map(
       (messageId) => ({
