@@ -320,15 +320,6 @@ describe('sendCharacterMessage', () => {
 
   it('passes allowWebTools=false to buildTools when websearch is disabled', async () => {
     const { sendCharacterMessage } = await import('./character-chat-service');
-    mocks.getUserAndContextByUserIdMock.mockResolvedValue({
-      ...teacherUserAndContext,
-      federalState: {
-        ...teacherUserAndContext.federalState,
-        featureToggles: {
-          isWebSearchEnabled: false,
-        },
-      },
-    });
     mocks.isWebSearchEnabledForEntityMock.mockReturnValue(false);
     mocks.buildToolsMock.mockReturnValue({ toolRegistry: {} });
 
@@ -338,12 +329,7 @@ describe('sendCharacterMessage', () => {
       userMessage: messages[0]!,
     });
 
-    expect(mocks.isWebSearchEnabledForEntityMock).toHaveBeenCalledWith({
-      featureToggles: expect.objectContaining({
-        isWebSearchEnabled: false,
-      }),
-      entity: character,
-    });
+    expect(mocks.isWebSearchEnabledForEntityMock).toHaveBeenCalledWith(character);
     expect(mocks.buildToolsMock).toHaveBeenCalledWith(
       expect.objectContaining({
         allowWebTools: false,

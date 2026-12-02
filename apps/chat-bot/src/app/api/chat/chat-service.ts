@@ -69,7 +69,7 @@ import {
   getChatTitle,
   limitChatHistory,
 } from './utils';
-import { isWebSearchAvailableForFederalState, isWebSearchEnabledForEntity } from './websearch';
+import { isWebSearchAvailable, isWebSearchEnabledForEntity } from './websearch';
 
 // Exports for testing
 export { handleRegenerationProcessing, prepareMessageForProcessing };
@@ -385,13 +385,12 @@ export async function sendChatMessage({
 
   const allowWebTools =
     activeAssistant?.id === HELP_MODE_ASSISTANT_ID
-      ? isWebSearchAvailableForFederalState(user.federalState.featureToggles)
-      : isWebSearchEnabledForEntity({
-          featureToggles: user.federalState.featureToggles,
-          entity: activeCharacter ??
+      ? isWebSearchAvailable()
+      : isWebSearchEnabledForEntity(
+          activeCharacter ??
             activeLearningScenario ??
             activeAssistant ?? { isWebSearchEnabled: true },
-        });
+        );
 
   // Update last used model
   await dbUpdateLastUsedModelByUserId({ modelName: definedModel.name, userId: user.id });

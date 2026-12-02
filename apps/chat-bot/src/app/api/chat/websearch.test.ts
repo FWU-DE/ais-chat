@@ -1,8 +1,6 @@
 import { HELP_MODE_ASSISTANT_ID } from '@shared/db/const';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { UserAndContext } from '@/auth/types';
-
 const mocks = vi.hoisted(() => ({
   dbInsertConversationToolCallUsageMock: vi.fn(),
   dbUpdateTokenUsageByCharacterChatIdMock: vi.fn(),
@@ -227,12 +225,6 @@ describe('searchWeb', () => {
 });
 
 describe('resolveWebSearchConfig', () => {
-  const user = {
-    federalState: {
-      featureToggles: { isWebSearchEnabled: true },
-    },
-  } as unknown as UserAndContext;
-
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -241,7 +233,6 @@ describe('resolveWebSearchConfig', () => {
     const { resolveWebSearchConfig } = await import('./websearch');
 
     const config = resolveWebSearchConfig({
-      user,
       webSearchSettings: {
         isWebSearchEnabled: true,
         webSearchScope: 'included-domains',
@@ -260,7 +251,6 @@ describe('resolveWebSearchConfig', () => {
     const { resolveWebSearchConfig } = await import('./websearch');
 
     const config = resolveWebSearchConfig({
-      user,
       webSearchSettings: {
         isWebSearchEnabled: false,
         webSearchScope: 'all-web',
@@ -278,7 +268,7 @@ describe('resolveWebSearchConfig', () => {
   it('enables an unrestricted web search for a plain chat without custom chat settings', async () => {
     const { resolveWebSearchConfig } = await import('./websearch');
 
-    const config = resolveWebSearchConfig({ user });
+    const config = resolveWebSearchConfig({});
 
     expect(config).toEqual({
       enabled: true,
@@ -291,7 +281,6 @@ describe('resolveWebSearchConfig', () => {
     const { resolveWebSearchConfig } = await import('./websearch');
 
     const config = resolveWebSearchConfig({
-      user,
       assistantId: HELP_MODE_ASSISTANT_ID,
       webSearchSettings: {
         isWebSearchEnabled: true,
@@ -309,47 +298,15 @@ describe('resolveWebSearchConfig', () => {
 });
 
 describe('isWebSearchEnabledForEntity', () => {
-  it('returns true when federal-state toggle and entity setting are both true', async () => {
+  it('returns true when the entity has web search enabled', async () => {
     const { isWebSearchEnabledForEntity } = await import('./websearch');
 
-    const result = isWebSearchEnabledForEntity({
-      featureToggles: { isWebSearchEnabled: true },
-      entity: { isWebSearchEnabled: true },
-    });
-
-    expect(result).toBe(true);
+    expect(isWebSearchEnabledForEntity({ isWebSearchEnabled: true })).toBe(true);
   });
 
-  it('returns false when federal-state toggle is false', async () => {
+  it('returns false when the entity has web search disabled', async () => {
     const { isWebSearchEnabledForEntity } = await import('./websearch');
 
-    const result = isWebSearchEnabledForEntity({
-      featureToggles: { isWebSearchEnabled: false },
-      entity: { isWebSearchEnabled: true },
-    });
-
-    expect(result).toBe(false);
-  });
-
-  it('returns false when federal-state toggle is missing', async () => {
-    const { isWebSearchEnabledForEntity } = await import('./websearch');
-
-    const result = isWebSearchEnabledForEntity({
-      featureToggles: {},
-      entity: { isWebSearchEnabled: true },
-    });
-
-    expect(result).toBe(false);
-  });
-
-  it('returns false when entity setting is false', async () => {
-    const { isWebSearchEnabledForEntity } = await import('./websearch');
-
-    const result = isWebSearchEnabledForEntity({
-      featureToggles: { isWebSearchEnabled: true },
-      entity: { isWebSearchEnabled: false },
-    });
-
-    expect(result).toBe(false);
+    expect(isWebSearchEnabledForEntity({ isWebSearchEnabled: false })).toBe(false);
   });
 });

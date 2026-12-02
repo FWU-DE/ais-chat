@@ -59,7 +59,6 @@ export function buildWebSearchTool({
   webSearchSettings,
 }: BuildWebSearchToolParams): ToolRegistration<WebSearchToolResponse> | null {
   const config = resolveWebSearchConfig({
-    user,
     assistantId,
     webSearchSettings,
   });

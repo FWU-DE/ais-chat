@@ -240,7 +240,6 @@ export const federalStateFeatureTogglesSchema = z.object({
   isShareTemplateWithSchoolEnabled: z.boolean().default(true),
   isSharedPageLocaleDetectionEnabled: z.boolean().optional(),
   isImageGenerationEnabled: z.boolean().optional(),
-  isWebSearchEnabled: z.boolean().optional(),
   isCalculatorEnabled: z.boolean().optional(),
   isSpeechModelEnabled: z.boolean().optional(),
   isJsxGraphEnabled: z.boolean().optional(),
