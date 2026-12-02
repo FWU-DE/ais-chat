@@ -11,7 +11,11 @@ const SAMPLE_FILE = 'Große Text Datei.txt';
 // Minimal, schema-valid arguments per tool, plus a natural-language prompt a real LLM should also
 // call the tool for. The mock LLM forces the tool call via the command; the activity step renders
 // as soon as the call arrives, regardless of whether the real tool handler succeeds.
-const TOOLS: Record<AiActivityToolName, { args: unknown; prompt: string }> = {
+// Image generation additionally requires an available image model for the test teacher.
+const TOOLS: Record<
+  Exclude<AiActivityToolName, 'generate_image'>,
+  { args: unknown; prompt: string }
+> = {
   web_search: {
     args: { query: 'Wetter in Augsburg' },
     prompt: 'Nutze die Websuche, um herauszufinden, wie das Wetter aktuell in Augsburg ist.',

@@ -8,6 +8,7 @@ import {
   GenerationTimeoutError,
   isKnownAiGenerationError,
 } from '@ais-chat/ai-core/errors';
+import { conversationGeneratedImageSchema } from '@shared/db/schema';
 import { BusinessError } from '@shared/error/business-error';
 import { UnexpectedError } from '@shared/error/unexpected-error';
 import { logError } from '@shared/logging';
@@ -25,6 +26,10 @@ export type ChatStreamEvent =
   | {
       type: 'error';
       error: SerializedError;
+    }
+  | {
+      type: 'generated_image';
+      image: import('@shared/db/schema').ConversationGeneratedImage;
     };
 
 export function encodeChatStreamEvent(event: ChatStreamEvent): string {
@@ -41,6 +46,11 @@ export function decodeChatStreamEvent(chunk: string): ChatStreamEvent | null {
 
     if (event.type === 'ai_activity') {
       return event;
+    }
+
+    if (event.type === 'generated_image') {
+      const parsedImage = conversationGeneratedImageSchema.safeParse(event.image);
+      return parsedImage.success ? { type: 'generated_image', image: parsedImage.data } : null;
     }
 
     if (

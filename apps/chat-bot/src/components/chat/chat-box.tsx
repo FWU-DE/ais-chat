@@ -15,6 +15,7 @@ import useBreakpoints from '../hooks/use-breakpoints';
 import { AiActivityPanel } from './activity/ai-activity';
 import DisplayFileAttachment from './display-file-attachment';
 import { GeneratedDocumentAttachment } from './document/generated-document-attachment';
+import { GeneratedImage } from './generated-image';
 import MarkdownDisplay from './markdown-display';
 import { MessageActions } from './message-actions';
 import MessageImageAttachment, { type MessageFileModel } from './message-image-attachment';
@@ -171,14 +172,26 @@ export function ChatBox({
   const margin =
     allFiles !== undefined || userWebSources.length > 0 || AiActivity !== null ? 'm-0 mt-4' : 'm-4';
 
-  // Short description instead of the raw plot JSON for copy, read-aloud and audio.
-  const plainText = useMemo(
-    () =>
-      replacePlotBlocks(message.content, (title) =>
+  // Keep copied text limited to message text while speech also describes generated images.
+  const plainText = useMemo(() => {
+    const replacePlots = (content: string) =>
+      replacePlotBlocks(content, (title) =>
         title ? tCommon('plot.description', { title }) : tCommon('plot.label'),
-      ),
-    [message.content, tCommon],
-  );
+      );
+    return replacePlots(message.content);
+  }, [message.content, tCommon]);
+  const speechText = useMemo(() => {
+    if (message.role !== 'assistant' || !message.generatedImage) {
+      return plainText;
+    }
+
+    const offset = Math.max(0, Math.min(message.generatedImage.textOffset, message.content.length));
+    const replacePlots = (content: string) =>
+      replacePlotBlocks(content, (title) =>
+        title ? tCommon('plot.description', { title }) : tCommon('plot.label'),
+      );
+    return `${replacePlots(message.content.slice(0, offset))}\n\n${message.generatedImage.altText}\n\n${replacePlots(message.content.slice(offset))}`;
+  }, [message.content, message.generatedImage, message.role, plainText, tCommon]);
 
   const isAssistantSpeechOnly = message.role === 'assistant' && speechOnly;
   const isInitialMessage = message.id === 'initial-message';
@@ -235,7 +248,7 @@ export function ChatBox({
       <AudioPlayer
         key={speechVoice ?? ''}
         isSpeechModelEnabled={isSpeechModelEnabled}
-        text={plainText}
+        text={speechText}
         isInitialMessage={isInitialMessage}
         isGenerating={isLastNonUser && status === 'streaming'}
         generateSpeechStreamFn={generateSpeechStreamFn}
@@ -249,7 +262,19 @@ export function ChatBox({
 
   const messageContent = (
     <PlotStreamingContext.Provider value={status === 'streaming' && isLastNonUser}>
-      <MarkdownDisplay>{message.content}</MarkdownDisplay>
+      {message.role === 'assistant' && message.generatedImage ? (
+        <>
+          <MarkdownDisplay>
+            {message.content.slice(0, message.generatedImage.textOffset)}
+          </MarkdownDisplay>
+          <GeneratedImage image={message.generatedImage} />
+          <MarkdownDisplay>
+            {message.content.slice(message.generatedImage.textOffset)}
+          </MarkdownDisplay>
+        </>
+      ) : (
+        <MarkdownDisplay>{message.content}</MarkdownDisplay>
+      )}
       <SelectionBarrier />
     </PlotStreamingContext.Provider>
   );

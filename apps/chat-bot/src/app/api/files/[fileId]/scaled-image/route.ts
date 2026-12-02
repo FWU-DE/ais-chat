@@ -2,6 +2,7 @@ import { dbVerifyFileOwnership } from '@shared/db/functions/files';
 import { NextRequest, NextResponse } from 'next/server';
 import z from 'zod';
 
+import { addGeneratedImageBadge } from '@/app/api/file-operations/generated-image-badge';
 import { createScaledImage } from '@/app/api/file-operations/scaled-image-service';
 import { getUser } from '@/auth/utils';
 import { MAX_SCALED_IMAGE_DIMENSION } from '@/const';
@@ -37,12 +38,15 @@ export async function GET(
       width: dimensions.data.width,
       height: dimensions.data.height,
     });
+    const responseImage = fileId.startsWith('file_generated_')
+      ? await addGeneratedImageBadge(scaledImage.buffer)
+      : scaledImage;
 
-    return new NextResponse(new Uint8Array(scaledImage.buffer), {
+    return new NextResponse(new Uint8Array(responseImage.buffer), {
       headers: {
         'Cache-Control': 'private, max-age=86400',
-        'Content-Type': scaledImage.contentType,
-        'Content-Length': scaledImage.buffer.byteLength.toString(),
+        'Content-Type': responseImage.contentType,
+        'Content-Length': responseImage.buffer.byteLength.toString(),
       },
     });
   } catch (error) {

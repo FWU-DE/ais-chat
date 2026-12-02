@@ -19,6 +19,7 @@ type CopyToClipboardButtonProps = {
   'aria-label'?: string;
   title?: string;
   defaultIcons?: boolean;
+  disabled?: boolean;
 };
 
 export default function CopyToClipboardButton({
@@ -30,6 +31,7 @@ export default function CopyToClipboardButton({
   'aria-label': ariaLabel,
   title,
   defaultIcons = true,
+  disabled = false,
 }: CopyToClipboardButtonProps) {
   const toast = useToast();
   const t = useTranslations('common');
@@ -68,6 +70,7 @@ export default function CopyToClipboardButton({
       aria-label={ariaLabel ?? t('copy-clipboard')}
       title={title}
       data-testid="copy-to-clipboard"
+      disabled={disabled}
       onClick={handleCopy}
       className="text-primary"
     >

@@ -23,6 +23,18 @@ function logError(message: string, error: unknown) {
   console.error(message, error);
 }
 
+function joinAgentLoopTexts(texts: string[]): string {
+  return texts.reduce((joined, text) => {
+    if (text.length === 0) {
+      return joined;
+    }
+    if (joined.length > 0 && !joined.endsWith('\n\n')) {
+      return `${joined}\n\n${text}`;
+    }
+    return joined + text;
+  }, '');
+}
+
 /** Derives the running totals from the recorded per-model usages, so they can never drift apart. */
 function sumModelUsages(modelUsages: ModelUsage[]): { usage: TokenUsage; priceInCents: number } {
   return modelUsages.reduce(
@@ -54,6 +66,16 @@ type RunAgentLoopParams = {
     name: string;
     result: ToolResult | ToolErrorResult;
   }) => void;
+  onToolResultWithTextOffset?: (
+    result: { toolCallId: string; name: string; result: ToolResult | ToolErrorResult },
+    text: { textOffset: number; textSoFar: string },
+  ) => void;
+  /** Allows a caller to treat a successful non-text tool result as a meaningful response. */
+  hasMeaningfulToolResult?: (result: {
+    toolCallId: string;
+    name: string;
+    result: ToolResult | ToolErrorResult;
+  }) => boolean;
   onComplete: (result: {
     usage: TokenUsage;
     priceInCents: number;
@@ -78,6 +100,11 @@ type RunAgentLoopParams = {
       modelUsages: ModelUsage[];
     },
   ) => void;
+  onAgentLoopError?: (
+    error: Error,
+    billedUsage: { usage: TokenUsage; priceInCents: number; modelUsages: ModelUsage[] },
+    agentLoopMessages: AiCoreMessage[],
+  ) => void;
 };
 
 export function runAgentLoop({
@@ -91,12 +118,16 @@ export function runAgentLoop({
   onReasoningSummary,
   onToolCalls,
   onToolResult,
+  onToolResultWithTextOffset,
+  hasMeaningfulToolResult,
   onComplete,
   onError,
+  onAgentLoopError,
 }: RunAgentLoopParams): void {
   void (async () => {
     let fullText = '';
     let finalMessageText = '';
+    let hasMeaningfulToolOutput = false;
     let lastModelId = modelSelection.modelIds[0];
     const modelUsages: ModelUsage[] = [];
     const loopMessages = [...messages];
@@ -129,10 +160,16 @@ export function runAgentLoop({
 
     const fail = (error: Error) => {
       recordOutcome('error', error);
-      onError(error, {
-        ...sumModelUsages(modelUsages),
-        modelUsages,
-      });
+      const billedUsage = { ...sumModelUsages(modelUsages), modelUsages };
+      const agentLoopMessages: AiCoreMessage[] = [
+        ...loopMessages.slice(messages.length),
+        { role: 'assistant', content: finalMessageText },
+      ];
+      if (onAgentLoopError) {
+        onAgentLoopError(error, billedUsage, agentLoopMessages);
+      } else {
+        onError(error, billedUsage);
+      }
     };
 
     try {
@@ -306,7 +343,25 @@ export function runAgentLoop({
                       });
                     }
 
-                    onToolResult?.({ toolCallId: toolCall.id, name: toolCall.name, result });
+                    const toolResultEvent = {
+                      toolCallId: toolCall.id,
+                      name: toolCall.name,
+                      result,
+                    };
+                    const textSoFar = joinAgentLoopTexts(
+                      loopMessages
+                        .slice(messages.length)
+                        .filter((message) => message.role === 'assistant' && message.toolCalls)
+                        .map((message) => message.content),
+                    );
+                    onToolResult?.(toolResultEvent);
+                    onToolResultWithTextOffset?.(toolResultEvent, {
+                      textOffset: textSoFar.length,
+                      textSoFar,
+                    });
+                    if (hasMeaningfulToolResult?.(toolResultEvent)) {
+                      hasMeaningfulToolOutput = true;
+                    }
 
                     return {
                       toolCallId: toolCall.id,
@@ -335,7 +390,7 @@ export function runAgentLoop({
         },
       );
 
-      if (fullText.trim().length === 0) {
+      if (fullText.trim().length === 0 && !hasMeaningfulToolOutput) {
         // An abort before any output is a teardown, not an empty-response failure.
         if (!abortSignal?.aborted) {
           fail(new EmptyResponseError({ modelId: lastModelId }));

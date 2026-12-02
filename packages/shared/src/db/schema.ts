@@ -154,10 +154,19 @@ export type ConversationModelWithFiles = ConversationSelectModel & {
  */
 export const conversationRoleEnum = pgEnum('conversation_role', conversationRoleSchema.enum);
 
+export const conversationGeneratedImageSchema = z.object({
+  fileId: z.string(),
+  altText: z.string(),
+  // JavaScript string offset (UTF-16 code units) in the fully merged message text.
+  textOffset: z.number().int().nonnegative(),
+});
+export type ConversationGeneratedImage = z.infer<typeof conversationGeneratedImageSchema>;
+
 // Define the parameters type for conversation messages
 export const conversationMessageParametersSchema = z.object({
   imageStyle: imageStyleTypeSchema.optional(),
   aspectRatio: imageAspectRatioPresetSchema.optional(),
+  generatedImage: conversationGeneratedImageSchema.optional(),
 });
 
 export type ConversationMessageParameters = z.infer<typeof conversationMessageParametersSchema>;
