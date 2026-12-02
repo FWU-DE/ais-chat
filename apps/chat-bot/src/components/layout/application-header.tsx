@@ -71,6 +71,7 @@ export function ApplicationHeader({ userAndContext }: { userAndContext?: UserAnd
       )}
       {userAndContext !== undefined && (
         <SettingsDialog
+          userId={userAndContext.id}
           open={isSettingsOpen}
           onOpenChange={setIsSettingsOpen}
           restoreFocusRef={settingsTriggerRef}

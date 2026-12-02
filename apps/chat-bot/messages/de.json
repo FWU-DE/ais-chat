@@ -11,7 +11,6 @@
       "login-error": "Anmeldung fehlgeschlagen"
     },
     "logout": "Abmelden",
-    "copy-user-id": "Nutzer-ID kopieren",
     "close": "Schließen",
     "delete": "Löschen",
     "cancel": "Abbrechen",
@@ -111,6 +110,8 @@
     "default-voice-label": "Standardstimme der Sprachausgabe",
     "voice-placeholder": "Stimme auswählen",
     "speech-only-label": "Antworten im Chat primär als Audio",
+    "user-id-label": "Nutzer-ID",
+    "copy-user-id": "Nutzer-ID kopieren",
     "toasts": {
       "save-success": "Die Einstellungen wurden gespeichert.",
       "save-error": "Die Einstellungen konnten nicht gespeichert werden."
