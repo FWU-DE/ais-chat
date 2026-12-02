@@ -111,7 +111,7 @@ describe('markdownToPptxBlob', () => {
   });
 
   it('uses the title master for the opening slide and the content master otherwise', async () => {
-    await markdownToPptxBlob('# Titel\n\nUntertitel\n\n## Inhalt\n\nText');
+    await markdownToPptxBlob('# Titel\n\nUntertitel\n\n# Inhalt\n\nText');
 
     expect(mocks.presentation.masters).toEqual(['content', 'title']);
     expect(slides().map(({ masterName }) => masterName)).toEqual(['title', 'content']);
@@ -126,9 +126,9 @@ describe('markdownToPptxBlob', () => {
     expect(slides()[0]?.texts[0]?.options).toMatchObject({ placeholder: 'title' });
   });
 
-  it('starts a new slide for level 1 and 2 headings and for thematic breaks', async () => {
+  it('starts a new slide for level 1 headings and thematic breaks, keeping deeper headings on the slide', async () => {
     await markdownToPptxBlob(
-      '# Titel\n\nText A\n\nText A2\n\n## Zweite\n\nText B\n\n---\n\nText C\n\n### Unter',
+      '# Titel\n\nText A\n\nText A2\n\n# Zweite\n\nText B\n\n---\n\nText C\n\n## Unter',
     );
 
     expect(slides()).toHaveLength(3);
@@ -148,7 +148,7 @@ describe('markdownToPptxBlob', () => {
   });
 
   it('renders nested and ordered lists as bullets', async () => {
-    await markdownToPptxBlob('## Liste\n\n- Eins\n  - Innen\n- Zwei\n\n3. Drei\n4. Vier');
+    await markdownToPptxBlob('# Liste\n\n- Eins\n  - Innen\n- Zwei\n\n3. Drei\n4. Vier');
 
     const runs = slides()[0]?.texts.slice(1).flatMap(runsOf) ?? [];
     expect(runs.map(({ text }) => text)).toEqual(['Eins', 'Innen', 'Zwei', 'Drei', 'Vier']);
@@ -159,7 +159,7 @@ describe('markdownToPptxBlob', () => {
   });
 
   it('keeps inline formatting and links as text runs and marks formulas', async () => {
-    await markdownToPptxBlob('## S\n\n**fett** *kursiv* `code` [Link](https://example.com) $x^2$');
+    await markdownToPptxBlob('# S\n\n**fett** *kursiv* `code` [Link](https://example.com) $x^2$');
 
     const runs = runsOf(slides()[0]?.texts[1]);
     expect(runs.map(({ text }) => text)).toEqual([
@@ -180,14 +180,14 @@ describe('markdownToPptxBlob', () => {
   });
 
   it('renders display formulas and code blocks as text boxes', async () => {
-    await markdownToPptxBlob('## S\n\n$$\na^2+b^2=c^2\n$$\n\n```ts\nconst a = 1;\n```');
+    await markdownToPptxBlob('# S\n\n$$\na^2+b^2=c^2\n$$\n\n```ts\nconst a = 1;\n```');
 
     expect(slides()[0]?.texts.slice(1).map(plainText)).toEqual(['@@MATH0@@', 'const a = 1;']);
     expect(slides()[0]?.texts[2]?.options).toMatchObject({ fill: { color: 'bg2' } });
   });
 
   it('renders GFM tables with a bold header row', async () => {
-    await markdownToPptxBlob('## T\n\n| A | B |\n| --- | :-: |\n| 1 | 2 |');
+    await markdownToPptxBlob('# T\n\n| A | B |\n| --- | :-: |\n| 1 | 2 |');
 
     const table = slides()[0]?.tables[0];
     expect(table?.rows).toMatchObject([
@@ -206,7 +206,7 @@ describe('markdownToPptxBlob', () => {
   });
 
   it('marks formulas in table cells and slide titles as equations', async () => {
-    await markdownToPptxBlob('## Satz $a^2$\n\n| A |\n| --- |\n| $x^2$ |');
+    await markdownToPptxBlob('# Satz $a^2$\n\n| A |\n| --- |\n| $x^2$ |');
 
     expect(plainText(slides()[0]?.texts[0])).toMatch(/^Satz @@MATH\d+@@$/);
     expect(slides()[0]?.tables[0]?.rows[1]).toMatchObject([
@@ -216,7 +216,7 @@ describe('markdownToPptxBlob', () => {
 
   it('caps an oversized text block at the body height', async () => {
     const code = Array.from({ length: 60 }, (_, index) => `line ${index}`).join('\n');
-    await markdownToPptxBlob(`## Code\n\n\`\`\`ts\n${code}\n\`\`\``);
+    await markdownToPptxBlob(`# Code\n\n\`\`\`ts\n${code}\n\`\`\``);
 
     const options = slides()[0]?.texts[1]?.options as { y: number; h: number };
     expect(options.y + options.h).toBeLessThanOrEqual(7.5);
@@ -224,7 +224,7 @@ describe('markdownToPptxBlob', () => {
 
   it('continues long tables on a further slide with a repeated header', async () => {
     const rows = Array.from({ length: 40 }, (_, index) => `| z${index} | w |`).join('\n');
-    await markdownToPptxBlob(`## T\n\n| A | B |\n| --- | --- |\n${rows}`);
+    await markdownToPptxBlob(`# T\n\n| A | B |\n| --- | --- |\n${rows}`);
 
     expect(slides().length).toBeGreaterThan(1);
     slides().forEach((slide) => {
@@ -238,7 +238,7 @@ describe('markdownToPptxBlob', () => {
 
   it('moves content that does not fit to a continuation slide with the same title', async () => {
     const paragraphs = Array.from({ length: 30 }, (_, index) => `Absatz ${index}`).join('\n\n');
-    await markdownToPptxBlob(`## Viel\n\n${paragraphs}`);
+    await markdownToPptxBlob(`# Viel\n\n${paragraphs}`);
 
     expect(slides().length).toBeGreaterThan(1);
     slides().forEach((slide) => expect(plainText(slide.texts[0])).toBe('Viel'));
@@ -246,7 +246,7 @@ describe('markdownToPptxBlob', () => {
 
   it('embeds only referenced uploads, scaled to the slide', async () => {
     await markdownToPptxBlob(
-      '## Bild\n\n![Foto](attachment://a)',
+      '# Bild\n\n![Foto](attachment://a)',
       new Map([
         ['attachment://a', '/files/a'],
         ['attachment://unused', '/files/unused'],
@@ -272,14 +272,14 @@ describe('markdownToPptxBlob', () => {
   });
 
   it('ignores images without an upload reference', async () => {
-    await markdownToPptxBlob('## Bild\n\n![Foto](https://example.com/a.png)');
+    await markdownToPptxBlob('# Bild\n\n![Foto](https://example.com/a.png)');
 
     expect(mocks.loadDocumentImage).not.toHaveBeenCalled();
     expect(slides()[0]?.images).toEqual([]);
   });
 
   it('renders valid plots as images and restores live plots', async () => {
-    await markdownToPptxBlob(`## Plot\n\n\`\`\`jsxgraph-json\n${PLOT}\n\`\`\``);
+    await markdownToPptxBlob(`# Plot\n\n\`\`\`jsxgraph-json\n${PLOT}\n\`\`\``);
 
     const image = slides()[0]?.images[0] as { data: string; w: number; h: number };
     expect(image.data).toBe('image/png;base64,BAUG');
@@ -288,7 +288,7 @@ describe('markdownToPptxBlob', () => {
   });
 
   it('renders invalid plot JSON as a code block', async () => {
-    await markdownToPptxBlob('## Plot\n\n```jsxgraph-json\nnot json\n```');
+    await markdownToPptxBlob('# Plot\n\n```jsxgraph-json\nnot json\n```');
 
     expect(mocks.renderPlotImage).not.toHaveBeenCalled();
     expect(slides()[0]?.images).toEqual([]);

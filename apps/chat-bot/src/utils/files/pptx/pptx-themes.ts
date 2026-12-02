@@ -1,5 +1,6 @@
 import type PptxGenJS from 'pptxgenjs';
 
+// Slide dimensions and offsets are in inches (PptxGenJS default).
 export const SLIDE_WIDTH = 13.33;
 export const SLIDE_HEIGHT = 7.5;
 export const MARGIN_X = 0.6;
@@ -8,8 +9,8 @@ export const TITLE_Y = 0.35;
 export const TITLE_HEIGHT = 0.9;
 
 // Theme font references: PowerPoint resolves them from the theme, so Design > Fonts restyles every slide.
-export const HEADING_FONT = '+mj-lt';
-export const BODY_FONT = '+mn-lt';
+export const HEADING_FONT = '+mj-lt'; // Major/heading Latin font
+export const BODY_FONT = '+mn-lt'; // Minor/body Latin font
 
 export const CONTENT_MASTER = 'content';
 export const TITLE_MASTER = 'title';

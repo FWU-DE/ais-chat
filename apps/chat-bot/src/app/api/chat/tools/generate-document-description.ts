@@ -1,21 +1,21 @@
 import { TOOL_NAMES } from '@/types/tool-names';
 
-const OVERVIEW = `- Du kannst **Dokumente als Word-Datei (DOCX), PDF, HTML-Datei oder PowerPoint-Präsentation (PPTX)** bereitstellen, zum Beispiel Arbeitsblätter, Zusammenfassungen oder Unterrichtsmaterial. Wenn die Nutzerin oder der Nutzer eine Datei möchte, kläre bei unklarem Inhalt oder Format zuerst nach und rufe dann \`${TOOL_NAMES.generateDocument}\` mit Format, aussagekräftigem Titel und dem passenden vollständigen Inhalt auf.`;
+const OVERVIEW = `- Creates documents as Word file (DOCX), PDF, HTML file or PowerPoint presentation (PPTX), for example worksheets, summaries or teaching material. Call \`${TOOL_NAMES.generateDocument}\` with the format, a meaningful title and the complete content.`;
 
 const PLOT_HINT =
-  ' Du kannst Zeichnungen einbetten: Rufe zuerst `' +
+  ' You can embed drawings: first call `' +
   TOOL_NAMES.createPlot +
-  '` auf und füge das Ergebnis unverändert als Codeblock ```jsxgraph-json title="Kurzer Titel" ... ``` in den Inhalt ein, statt Werte nur als Tabelle zu beschreiben.';
+  '`, then insert its result unchanged as a code block ```jsxgraph-json title="Short title" ... ``` into the content instead of describing values only as a table.';
 
-const DOCX_AND_PDF = `- Für **DOCX und PDF**: Verwende vollständiges Markdown als Inhalt. Verwende LaTeX für mathematische Formeln in Markdown: Inline-Formeln zwischen \`$...$\` und abgesetzte Formeln zwischen \`$$...$$\`. Für PDF keine Trennlinien (\`---\`) oder Linien direkt vor Überschriften verwenden.${PLOT_HINT}`;
+const DOCX_AND_PDF = `- For **DOCX and PDF**: Use full Markdown as content. Use LaTeX for mathematical formulas in Markdown: inline formulas between \`$...$\` and display formulas between \`$$...$$\`.${PLOT_HINT}`;
 
-const PPTX = `- Für **PPTX**: Verwende Markdown. Jede Überschrift der Ebene 1 oder 2 (\`#\`, \`##\`) beginnt eine neue Folie und wird deren Titel; zusätzlich beginnt \`---\` eine Folie ohne Titel. Halte jede Folie knapp (wenige Stichpunkte, Tabellen oder ein Bild), statt lange Fließtexte zu schreiben.
-  - Titelfolie: Eine erste \`#\`-Überschrift mit höchstens einem Textabsatz wird zur Titelfolie mit Untertitel.
-  - Diagramme und Graphen: Wie bei DOCX und PDF: Rufe \`${TOOL_NAMES.createPlot}\` auf und füge den Codeblock \`\`\`jsxgraph-json\`\`\` unverändert auf der Folie ein (am besten eine Folie nur mit Überschrift und Zeichnung).
-  - Formeln: Verwende LaTeX wie bei DOCX und PDF (inline zwischen \`$...$\`, abgesetzt zwischen \`$$...$$\`). Sie erscheinen in PowerPoint als bearbeitbare Formeln.`;
+const PPTX = `- For **PPTX**: Use Markdown. Each \`#\` heading starts a new slide and becomes its title; \`---\` starts a slide without a title. Use \`##\` and \`###\` for subheadings within a slide. Keep every slide short: at most 10 lines with at most 60 characters each (few bullet points, a table or an image) instead of long paragraphs.
+  - Title slide: The first \`#\` heading followed by at most one paragraph of text becomes the title slide, and the paragraph is its subtitle.
+  - Charts and graphs: As for DOCX and PDF, call \`${TOOL_NAMES.createPlot}\` and insert the \`\`\`jsxgraph-json\`\`\` code block unchanged on the slide (ideally a slide with only a heading and the drawing).
+  - Formulas: Use LaTeX as for DOCX and PDF (inline between \`$...$\`, display between \`$$...$$\`). They appear in PowerPoint as editable equations.`;
 
-const HTML = `- Für **HTML**: Verwende ein vollständiges HTML-Dokument, das mit \`<!doctype html>\` beginnt und ein \`<html>\`-Element enthält. Verwende Inline-JavaScript, wenn Interaktivität benötigt wird.`;
+const HTML = `- For **HTML**: Use a complete HTML document that starts with \`<!doctype html>\` and contains an \`<html>\` element. Use inline JavaScript if interactivity is needed.`;
 
-const IMAGES = `- Verwende für hochgeladene Bilder exakt die Referenz aus dem jeweiligen \`<attachment ref="...">\`-Attribut: für DOCX, PDF und PPTX als Markdown-Bildziel, z. B. \`![Beschreibung](attachment://...)\`, und für HTML als \`src\` eines \`<img>\`-Elements, z. B. \`<img src="attachment://..." alt="Beschreibung">\`; verwende nicht den Dateinamen als Bildziel. Andere Dateiformate (Excel, Bilder etc.) kannst du nicht erstellen und bietest sie nicht an.`;
+const IMAGES = `- For uploaded images, use exactly the reference from the respective \`<attachment ref="...">\` attribute: for DOCX, PDF and PPTX as Markdown image target, e.g. \`![Description](attachment://...)\`, and for HTML as \`src\` of an \`<img>\` element, e.g. \`<img src="attachment://..." alt="Description">\`; do not use the file name as image target. Other file formats (Excel, images etc.) cannot be created.`;
 
 export const GENERATE_DOCUMENT_GUIDELINES = [OVERVIEW, DOCX_AND_PDF, PPTX, HTML, IMAGES].join('\n');

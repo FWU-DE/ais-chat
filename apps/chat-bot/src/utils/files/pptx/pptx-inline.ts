@@ -13,6 +13,15 @@ export function toPlainText(node: object): string {
   return (children ?? []).map(toPlainText).join('');
 }
 
+// We do not want potentially harmful schemas (like javascript) to become active links in PowerPoint.
+function isWebUrl(url: string) {
+  try {
+    return ['http:', 'https:'].includes(new URL(url).protocol);
+  } catch {
+    return false;
+  }
+}
+
 // Maps Markdown inline styles to PptxGenJS text run options.
 export function createRun(text: string, style: RunStyle): TextRun {
   const options: PptxGenJS.TextPropsOptions = {};
@@ -21,7 +30,7 @@ export function createRun(text: string, style: RunStyle): TextRun {
   if (style.strike) options.strike = 'sngStrike';
   if (style.color !== undefined) options.color = style.color;
   if (style.code) options.fontFace = CODE_FONT;
-  if (style.link !== undefined) {
+  if (style.link !== undefined && isWebUrl(style.link)) {
     options.hyperlink = { url: style.link };
     options.underline = { style: 'sng' };
   }

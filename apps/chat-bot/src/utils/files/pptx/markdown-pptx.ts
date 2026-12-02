@@ -37,7 +37,7 @@ function toImageSource({ data, mimeType, width, height }: LoadedDocumentImage): 
   return { data: `${mimeType};base64,${arrayBufferToBase64(data)}`, width, height };
 }
 
-// `#` and `##` headings and `---` start a new slide; everything else belongs to the current slide.
+// `#` headings and `---` start a new slide; everything else (incl. `##`) belongs to the current slide.
 function splitIntoSlides(root: Root): SlideDraft[] {
   const slides: SlideDraft[] = [];
   let current: SlideDraft = { blocks: [] };
@@ -47,9 +47,9 @@ function splitIntoSlides(root: Root): SlideDraft[] {
     }
   };
   for (const block of root.children) {
-    if (block.type === 'heading' && block.depth <= 2) {
+    if (block.type === 'heading' && block.depth === 1) {
       flush();
-      current = { title: block.children, depth: block.depth, blocks: [] };
+      current = { title: block.children, blocks: [] };
     } else if (block.type === 'thematicBreak') {
       flush();
       current = { blocks: [] };
@@ -93,23 +93,23 @@ function addSubtitle(slide: PptxGenJS.Slide, subtitle: string, theme: PptxTheme)
   });
 }
 
-type Cover = { subtitle: string };
+type Subtitle = { text: string };
 
 // The opening `#` heading with at most one text paragraph becomes the title slide; a heading alone is a section slide.
 // A paragraph with an image stays normal content, otherwise the image would be dropped.
-function getCover(
+function getSubtitle(
   draft: SlideDraft,
   isFirst: boolean,
   hasUnits: boolean,
   context: BuildContext,
-): Cover | undefined {
+): Subtitle | undefined {
   if (draft.title === undefined) {
     return undefined;
   }
   if (!hasUnits) {
-    return { subtitle: '' };
+    return { text: '' };
   }
-  if (!isFirst || draft.depth !== 1) {
+  if (!isFirst) {
     return undefined;
   }
 
@@ -133,7 +133,7 @@ function getCover(
       texts.push(text);
     }
   }
-  return texts.length <= 1 ? { subtitle: texts[0] ?? '' } : undefined;
+  return texts.length <= 1 ? { text: texts[0] ?? '' } : undefined;
 }
 
 function addSlides(pptx: PptxGenJS, drafts: SlideDraft[], context: BuildContext) {
@@ -142,11 +142,11 @@ function addSlides(pptx: PptxGenJS, drafts: SlideDraft[], context: BuildContext)
     if (units.length === 0 && draft.title === undefined) {
       continue;
     }
-    const cover = getCover(draft, draftIndex === 0, units.length > 0, context);
-    if (draft.title !== undefined && cover !== undefined) {
+    const subtitle = getSubtitle(draft, draftIndex === 0, units.length > 0, context);
+    if (draft.title !== undefined && subtitle !== undefined) {
       const slide = pptx.addSlide({ masterName: TITLE_MASTER });
       addTitle(slide, draft.title, true, context);
-      if (cover.subtitle !== '') addSubtitle(slide, cover.subtitle, context.theme);
+      if (subtitle.text !== '') addSubtitle(slide, subtitle.text, context.theme);
       continue;
     }
 
@@ -183,7 +183,7 @@ async function loadImages(
   return new Map(entries);
 }
 
-// Builds an editable presentation: one slide per `#`/`##` heading or `---`, with content laid out top to bottom.
+// Builds an editable presentation: one slide per `#` heading or `---`, with content laid out top to bottom.
 export async function markdownToPptxBlob(
   markdown: string,
   imageReferences: DocumentImageReferences = new Map(),

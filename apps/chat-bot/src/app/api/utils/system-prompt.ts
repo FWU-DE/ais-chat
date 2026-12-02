@@ -18,10 +18,10 @@ function hasTool(activeTools: ToolDefinition[], toolName: ToolName) {
   return activeTools.some((tool) => tool.name === toolName);
 }
 
-// Not part of the generate_document_description.ts: the model decides whether to ask before it picks the
+// Not part of generate-document-description.ts: the model decides whether to ask before it picks the
 // tool. With the rule in the description, models (esp. Claude) guessed a format instead of asking.
 export const DOCUMENT_FORMAT_RULE =
-  '- Wenn die Nutzerin oder der Nutzer eine Datei möchte, aber das Format (DOCX, PDF, HTML oder PPTX) nicht nennt, frage zuerst nach dem Format. Rate es nicht und erstelle die Datei erst nach der Antwort.';
+  '- Wenn die Nutzerin oder der Nutzer eine Datei möchte, aber das Format (DOCX, PDF, HTML oder PPTX) nicht nennt, frage zuerst kurz nach dem gewünschten Format und nenne die Optionen DOCX, PDF, HTML und PPTX zur Auswahl. Rate das Format nicht und erstelle die Datei erst nach der Antwort. Ist der Inhalt unklar, stelle vorher kurze Rückfragen dazu.';
 
 // Kept in the system prompt: the final agent iteration runs without tool definitions but still writes the answer.
 export const DOCUMENT_RESULT_RULE =

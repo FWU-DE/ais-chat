@@ -33,7 +33,7 @@ export type Unit = {
   render: (slide: PptxGenJS.Slide, y: number) => void;
 };
 
-export type SlideDraft = { title?: PhrasingContent[]; depth?: number; blocks: RootContent[] };
+export type SlideDraft = { title?: PhrasingContent[]; blocks: RootContent[] };
 
 export type BuildContext = {
   theme: PptxTheme;

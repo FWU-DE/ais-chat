@@ -86,7 +86,8 @@ export function buildGenerateDocumentTool(): ToolRegistration<GenerateDocumentTo
       },
       content: {
         type: 'string',
-        description: `For docx and pdf, provide the complete document as Markdown. ${NO_HORIZONTAL_RULES_IN_PDF} For pptx, provide the slides as Markdown: each "#" or "##" heading and each "---" starts a new slide, and a heading becomes the slide title. For html, provide a complete HTML document starting with <!doctype html>, including an <html> root element and inline JavaScript where needed.`,
+        description:
+          'The complete document: Markdown for docx, pdf and pptx, or a complete HTML document (starting with <!doctype html>, including an <html> root element) for html. See the tool description for format-specific rules.',
         minLength: 1,
         maxLength: MAX_DOCUMENT_CONTENT_LENGTH,
       },

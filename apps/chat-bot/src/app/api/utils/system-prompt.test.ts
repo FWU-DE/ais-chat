@@ -32,9 +32,9 @@ describe('constructToolGuidelines', () => {
   });
 
   it('describes formulas and attachment references in the tool guidelines', () => {
-    expect(GENERATE_DOCUMENT_GUIDELINES).toContain('![Beschreibung](attachment://...)');
+    expect(GENERATE_DOCUMENT_GUIDELINES).toContain('![Description](attachment://...)');
     expect(GENERATE_DOCUMENT_GUIDELINES).toContain(
-      '<img src="attachment://..." alt="Beschreibung">',
+      '<img src="attachment://..." alt="Description">',
     );
     expect(GENERATE_DOCUMENT_GUIDELINES).toContain('$...$');
   });
