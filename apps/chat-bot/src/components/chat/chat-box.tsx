@@ -81,6 +81,7 @@ export function ChatBox({
   const { isAtLeast } = useBreakpoints();
   const tCommon = useTranslations('common');
   const [isTextVisible, setIsTextVisible] = useState(false);
+  const markdownRef = useRef<HTMLDivElement>(null);
 
   const userClassName =
     message.role === 'user'
@@ -211,6 +212,16 @@ export function ChatBox({
     <MessageActions
       message={message}
       plainText={plainText}
+      getHtml={() => {
+        const content = markdownRef.current;
+        if (!content) {
+          return undefined;
+        }
+
+        const clone = content.cloneNode(true) as HTMLDivElement;
+        clone.querySelectorAll('button, iframe, img, input').forEach((element) => element.remove());
+        return clone.innerHTML;
+      }}
       status={status}
       conversationId={conversationId}
       characterName={characterName}
@@ -249,7 +260,7 @@ export function ChatBox({
 
   const messageContent = (
     <PlotStreamingContext.Provider value={status === 'streaming' && isLastNonUser}>
-      <MarkdownDisplay>{message.content}</MarkdownDisplay>
+      <MarkdownDisplay contentRef={markdownRef}>{message.content}</MarkdownDisplay>
       <SelectionBarrier />
     </PlotStreamingContext.Provider>
   );
