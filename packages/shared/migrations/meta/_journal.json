@@ -799,6 +799,13 @@
       "when": 1796118103932,
       "tag": "0113_drop_legacy_llm_model_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1796140542356,
+      "tag": "0114_user_permissions",
+      "breakpoints": true
     }
   ]
 }
