@@ -27,14 +27,14 @@ export default function CharacterSharedChat({
   const t = useTranslations('characters.shared');
   const { id, inviteCode, modelId } = character;
 
-  const initialMessages: ChatMessage[] = character.initialMessage
-    ? [{ id: 'initial-message', role: 'assistant', content: character.initialMessage }]
-    : [];
+  const initialMessage: ChatMessage | undefined = character.initialMessage
+    ? { id: 'initial-message', role: 'assistant', content: character.initialMessage }
+    : undefined;
 
   const chat = useCharacterChat({
     characterId: id,
     inviteCode,
-    initialMessages,
+    initialMessages: initialMessage ? [initialMessage] : [],
     modelId: modelId ?? undefined,
   });
 
@@ -90,7 +90,7 @@ export default function CharacterSharedChat({
       headerT={t}
       entity={character}
       inviteCode={inviteCode}
-      initialMessages={initialMessages}
+      initialMessage={initialMessage}
       sharedEntityType="character"
       avatarPictureUrl={avatarPictureUrl}
       chat={chat}

@@ -24,6 +24,7 @@ export type { ChatMessage, ChatStatus };
  */
 export type SendMessageFn = (params: {
   messages: ChatMessage[];
+  userMessage: ChatMessage;
   modelId: string;
   fileIds?: string[];
   sharedSessionId?: string;
@@ -134,6 +135,7 @@ export function useAisChat({
       try {
         const actionResult = await sendMessage({
           messages: newMessages,
+          userMessage,
           modelId,
           fileIds,
           sharedSessionId,

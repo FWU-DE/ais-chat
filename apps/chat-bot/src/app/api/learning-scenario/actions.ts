@@ -13,13 +13,13 @@ export type { ChatMessage, SendMessageResult } from '@/types/chat';
 export async function sendLearningScenarioMessageAction({
   learningScenarioId,
   inviteCode,
-  messages,
+  userMessage,
   fileIds,
   sharedSessionId,
 }: {
   learningScenarioId: string;
   inviteCode: string;
-  messages: ChatMessage[];
+  userMessage: ChatMessage;
   fileIds?: string[];
   sharedSessionId?: string;
 }) {
@@ -33,7 +33,7 @@ export async function sendLearningScenarioMessageAction({
     return sendLearningScenarioMessage({
       learningScenarioId,
       inviteCode,
-      messages,
+      userMessage,
       fileIds,
       sharedSessionId,
     });
