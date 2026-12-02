@@ -1,0 +1,1 @@
+ALTER TABLE "shared_chat_conversation_message" ADD COLUMN "reasoning_summary" text;

@@ -159,9 +159,11 @@ export async function prepareSharedChatConversation({
     persistResponse: async ({
       assistantMessageId,
       agentLoopMessages,
+      reasoningSummary,
     }: {
       assistantMessageId: string;
       agentLoopMessages: AiCoreMessage[];
+      reasoningSummary?: string;
     }) => {
       const finalMessageIndex = agentLoopMessages.length - 1;
       const messagesToPersist = agentLoopMessages.map((message, index) => ({
@@ -169,6 +171,7 @@ export async function prepareSharedChatConversation({
         id: index === finalMessageIndex ? assistantMessageId : crypto.randomUUID(),
         conversationId: sharedSessionId,
         ...message,
+        reasoningSummary: index === finalMessageIndex ? (reasoningSummary ?? null) : null,
         content: message.content,
         role: message.role,
         toolCalls: message.toolCalls ?? null,
