@@ -48,3 +48,25 @@ export async function getUsedBudgetInCentByUser({
 
   return sharedChatsUsageInCent + characterSharedChatsUsageInCent + chatUsageInCent;
 }
+
+export async function getRemainingTokenVolumePercentageByUser({
+  user,
+  federalState,
+}: {
+  user: Pick<UserModel, 'id' | 'userRole'>;
+  federalState: FederalStateModel;
+}) {
+  const [usedBudgetInCent, maxBudgetInCent] = await Promise.all([
+    getUsedBudgetInCentByUser({ user }),
+    getMaxBudgetInCentByUser({ user, federalState }),
+  ]);
+
+  const remainingPercentage =
+    maxBudgetInCent !== null && maxBudgetInCent > 0
+      ? 100 - (usedBudgetInCent / maxBudgetInCent) * 100
+      : 0;
+
+  return Number.isFinite(remainingPercentage)
+    ? Math.min(Math.max(Math.floor(remainingPercentage), 0), 100)
+    : 0;
+}
