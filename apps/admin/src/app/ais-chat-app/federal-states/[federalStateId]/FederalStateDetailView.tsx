@@ -71,7 +71,6 @@ function transformToFederalStateEditForm(federalState: FederalStateModel): Feder
     featureToggles: {
       ...federalState.featureToggles,
       isImageGenerationEnabled: federalState.featureToggles.isImageGenerationEnabled ?? false,
-      isWebSearchEnabled: federalState.featureToggles.isWebSearchEnabled ?? false,
       isCalculatorEnabled: federalState.featureToggles.isCalculatorEnabled ?? false,
       isSpeechModelEnabled: federalState.featureToggles.isSpeechModelEnabled ?? false,
       isJsxGraphEnabled: federalState.featureToggles.isJsxGraphEnabled ?? false,
@@ -294,12 +293,6 @@ export function FederalStateView(props: FederalStateViewProps) {
             name="featureToggles.isImageGenerationEnabled"
             label="Bildgenerierung aktivieren"
             description="Erlaubt die Nutzung der Bildgenerierungsfunktion."
-            control={control}
-          />
-          <FormFieldCheckbox
-            name="featureToggles.isWebSearchEnabled"
-            label="Websuche aktivieren"
-            description="Erlaubt die Nutzung der Websuchfunktion."
             control={control}
           />
           <FormFieldCheckbox

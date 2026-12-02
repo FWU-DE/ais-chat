@@ -38,7 +38,6 @@ const user = {
       isCustomGptEnabled: true,
       isShareTemplateWithSchoolEnabled: true,
       isImageGenerationEnabled: true,
-      isWebSearchEnabled: false,
     },
   },
 } as UserAndContext;
