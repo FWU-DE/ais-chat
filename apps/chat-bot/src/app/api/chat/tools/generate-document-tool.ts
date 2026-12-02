@@ -61,14 +61,9 @@ export const generateDocumentActivity: ToolActivity<GenerateDocumentToolResult> 
       document: { title, format, content },
     };
   },
+  // `detail` is also the download name of the generated file.
   applyResult: (step, result) =>
-    step.document === undefined
-      ? step
-      : {
-          ...step,
-          detail: result.fileName,
-          document: { ...step.document, fileName: result.fileName },
-        },
+    step.document === undefined ? step : { ...step, detail: result.fileName },
   parsePersistedResult: (raw) => parseGenericPersistedToolResult<GenerateDocumentToolResult>(raw),
 };
 

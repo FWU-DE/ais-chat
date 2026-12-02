@@ -29,8 +29,6 @@ const aiActivityLinkSchema = z.object({
 });
 
 const aiActivityDocumentSchema = z.object({
-  // Set from the tool result, so it is missing until the result is known.
-  fileName: z.string().optional(),
   title: z.string(),
   format: z.enum(GENERATED_DOCUMENT_FORMATS),
   content: z.string(),

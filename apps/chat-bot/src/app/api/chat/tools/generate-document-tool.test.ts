@@ -118,11 +118,7 @@ describe('generateDocumentActivity', () => {
 
     expect(
       generateDocumentActivity.applyResult!(step, { status: 'created', fileName: 'Bericht.docx' }),
-    ).toEqual({
-      ...step,
-      detail: 'Bericht.docx',
-      document: { fileName: 'Bericht.docx', title: 'Bericht', format: 'docx', content: '# Hallo' },
-    });
+    ).toEqual({ ...step, detail: 'Bericht.docx' });
   });
 
   it('leaves a step without document unchanged', () => {

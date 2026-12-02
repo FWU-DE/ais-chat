@@ -258,19 +258,21 @@ export function ChatBox({
     step.kind === 'tool' &&
     step.tool === TOOL_NAMES.generateDocument &&
     step.failed !== true &&
-    step.document?.fileName !== undefined
-      ? [{ id: step.id, document: { ...step.document, fileName: step.document.fileName } }]
+    step.document !== undefined &&
+    step.detail !== undefined
+      ? [{ id: step.id, document: step.document, fileName: step.detail }]
       : [],
   );
   const isStreamingThisMessage = isLastNonUser && status === 'streaming';
   const maybeGeneratedDocuments =
     generatedDocuments.length > 0 && !isStreamingThisMessage ? (
       <div className="flex w-full min-w-0 flex-row flex-wrap gap-2">
-        {generatedDocuments.map(({ id, document }) => (
+        {generatedDocuments.map(({ id, document, fileName }) => (
           <GeneratedDocumentAttachment
             key={id}
             toolCallId={id}
             document={document}
+            fileName={fileName}
             fileMapping={fileMapping}
             messageFileMapping={messageFileMapping}
             sharedChat={sharedChat}
