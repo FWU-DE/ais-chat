@@ -8,7 +8,7 @@ export const LICENSE_INFORMATION_LENGTH_LIMIT = 2000;
 export const DIDACTIC_COMMENTARY_LENGTH_LIMIT = 2000;
 
 // Web scraper
-export const WEB_SCRAPE_RESULT_LENGTH_LIMIT = 6000; // Maximum total characters from a single web scrape result (~4 DIN A4 pages)
+export const WEB_SCRAPE_RESULT_LENGTH_LIMIT = 20_000; // Maximum total characters from a single web scrape result (~4 DIN A4 pages)
 
 // Chat history
 export const TOTAL_CHAT_LENGTH_LIMIT = 300_000; // Maximum total characters in chat history (~200 DIN A4 pages)
