@@ -7,6 +7,7 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { type ChatStatus, type UIMessage } from '@/types/chat';
 import { TOOL_NAMES } from '@/types/tool-names';
 import { replacePlotBlocks } from '@/utils/code-blocks';
+import { getChatReplyHtml } from '@/utils/files/chat-clipboard';
 import type { SharedChatDocumentContext } from '@/utils/files/generated-document';
 import { isImageFile } from '@/utils/files/generic';
 import { cn } from '@/utils/tailwind';
@@ -218,9 +219,7 @@ export function ChatBox({
           return undefined;
         }
 
-        const clone = content.cloneNode(true) as HTMLDivElement;
-        clone.querySelectorAll('button, iframe, img, input').forEach((element) => element.remove());
-        return clone.innerHTML;
+        return getChatReplyHtml(content);
       }}
       status={status}
       conversationId={conversationId}

@@ -22,6 +22,14 @@ type CopyToClipboardButtonProps = {
   defaultIcons?: boolean;
 };
 
+function supportsRichClipboard(clipboard: Clipboard | undefined): boolean {
+  return (
+    typeof clipboard?.write === 'function' &&
+    typeof ClipboardItem !== 'undefined' &&
+    (ClipboardItem.supports?.('text/html') ?? true)
+  );
+}
+
 export default function CopyToClipboardButton({
   text,
   getHtml,
@@ -52,12 +60,10 @@ export default function CopyToClipboardButton({
   }, [isCopied]);
 
   const handleCopy = async () => {
+    const clipboard = navigator.clipboard;
+    const richClipboardAvailable = supportsRichClipboard(clipboard);
     try {
-      const clipboard = navigator.clipboard;
-      const html =
-        typeof ClipboardItem !== 'undefined' && typeof clipboard?.write === 'function'
-          ? getHtml?.()
-          : undefined;
+      const html = richClipboardAvailable ? getHtml?.() : undefined;
       if (html) {
         await clipboard.write([
           new ClipboardItem({

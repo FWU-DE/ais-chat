@@ -41,7 +41,10 @@ export function MarkdownCode({
 
   return (
     <div className="flex flex-col pt-2 pb-[6.5rem] text-sm max-w-full">
-      <div className="sticky top-0 flex items-center justify-center bg-muted py-2 px-2 gap-2">
+      <div
+        data-copy-exclude=""
+        className="sticky top-0 flex items-center justify-center bg-muted py-2 px-2 gap-2"
+      >
         <span className="min-w-0 grow truncate">
           {[language, title].filter(Boolean).join(' – ')}
         </span>
