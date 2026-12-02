@@ -11,6 +11,7 @@
       "login-error": "Anmeldung fehlgeschlagen"
     },
     "logout": "Abmelden",
+    "copy-user-id": "Nutzer-ID kopieren",
     "close": "Schließen",
     "delete": "Löschen",
     "cancel": "Abbrechen",
