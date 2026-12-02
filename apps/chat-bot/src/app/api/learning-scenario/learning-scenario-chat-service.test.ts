@@ -24,7 +24,6 @@ const mocks = vi.hoisted(() => ({
   convertToAiCoreMessagesMock: vi.fn(),
   determineImageAttachmentTypeForModelMock: vi.fn(),
   enrichMessagesWithImageDataMock: vi.fn(),
-  getMostRecentUserMessageMock: vi.fn(),
   limitChatHistoryMock: vi.fn(),
   annotateMessageAttachmentNamesMock: vi.fn(),
   logErrorMock: vi.fn(),
@@ -112,7 +111,6 @@ vi.mock('../chat/utils', () => ({
   convertToAiCoreMessages: mocks.convertToAiCoreMessagesMock,
   determineImageAttachmentTypeForModel: mocks.determineImageAttachmentTypeForModelMock,
   enrichMessagesWithImageData: mocks.enrichMessagesWithImageDataMock,
-  getMostRecentUserMessage: mocks.getMostRecentUserMessageMock,
   limitChatHistory: mocks.limitChatHistoryMock,
   annotateMessageAttachmentNames: mocks.annotateMessageAttachmentNamesMock,
 }));
@@ -226,8 +224,8 @@ beforeEach(() => {
   mocks.combineSharedRelatedFilesMock.mockResolvedValue([]);
   mocks.persistSharedChatResponseMock.mockResolvedValue(undefined);
   mocks.prepareSharedChatConversationMock.mockImplementation(
-    ({ clientMessages }: { clientMessages: ChatMessage[] }) => ({
-      messages: clientMessages,
+    ({ userMessage }: { userMessage: ChatMessage }) => ({
+      messages: [userMessage],
       persistResponse: mocks.persistSharedChatResponseMock,
     }),
   );
@@ -240,9 +238,6 @@ beforeEach(() => {
   );
   mocks.annotateMessageAttachmentNamesMock.mockImplementation(
     (incomingMessages: ChatMessage[]) => incomingMessages,
-  );
-  mocks.getMostRecentUserMessageMock.mockImplementation((incomingMessages: ChatMessage[]) =>
-    incomingMessages.filter((m) => m.role === 'user').at(-1),
   );
   mocks.determineImageAttachmentTypeForModelMock.mockReturnValue('url');
   mocks.createImageAttachmentsForConversationMock.mockResolvedValue([]);
@@ -283,7 +278,7 @@ describe('sendLearningScenarioMessage', () => {
     const result = await sendLearningScenarioMessage({
       learningScenarioId: learningScenario.id,
       inviteCode: 'invite-code',
-      messages,
+      userMessage: messages[0]!,
     });
 
     await collectStream(result.stream);
@@ -311,7 +306,7 @@ describe('sendLearningScenarioMessage', () => {
     await sendLearningScenarioMessage({
       learningScenarioId: learningScenario.id,
       inviteCode: 'invite-code',
-      messages,
+      userMessage: messages[0]!,
       fileIds: ['file-1', 'file-2'],
       sharedSessionId: 'session-1',
     });
@@ -338,7 +333,7 @@ describe('sendLearningScenarioMessage', () => {
     await sendLearningScenarioMessage({
       learningScenarioId: learningScenario.id,
       inviteCode: 'invite-code',
-      messages,
+      userMessage: messages[0]!,
     });
 
     expect(mocks.isWebSearchEnabledForEntityMock).toHaveBeenCalledWith(
