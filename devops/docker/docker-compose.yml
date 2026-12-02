@@ -100,6 +100,7 @@ services:
     image: ghcr.io/xberg-io/xberg:1.4.2-core
     restart: unless-stopped
     environment:
+      XBERG_API_TOKEN: ais-chat-xberg-token
       XBERG_MAX_REQUEST_BODY_BYTES: '26214400'
       XBERG_MAX_MULTIPART_FIELD_BYTES: '26214400'
     ports:
@@ -280,6 +281,7 @@ services:
 
       # Xberg text extraction
       XBERG_URL: http://xberg:8000
+      XBERG_API_TOKEN: ais-chat-xberg-token
 
       # Calculator arithmetic service
       CALCULATOR_URL: http://calculator:8080
