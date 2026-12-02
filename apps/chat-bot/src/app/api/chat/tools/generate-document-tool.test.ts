@@ -41,7 +41,7 @@ describe('generateDocumentArgsSchema', () => {
 
 describe('buildGenerateDocumentTool', () => {
   it('exposes the tool definition', () => {
-    const { definition } = buildGenerateDocumentTool();
+    const { definition } = buildGenerateDocumentTool({ includePlots: true });
 
     expect(definition.name).toBe('generate_document');
     expect(definition.description).toContain('docx');
@@ -62,7 +62,7 @@ describe('buildGenerateDocumentTool', () => {
   });
 
   it('returns the created file name', async () => {
-    const result = await buildGenerateDocumentTool().handler({
+    const result = await buildGenerateDocumentTool({ includePlots: true }).handler({
       format: 'docx',
       title: ' Mein Bericht ',
       content: '# Hallo',
@@ -72,7 +72,7 @@ describe('buildGenerateDocumentTool', () => {
   });
 
   it('falls back to a default file name for unusable titles', async () => {
-    const result = await buildGenerateDocumentTool().handler({
+    const result = await buildGenerateDocumentTool({ includePlots: true }).handler({
       format: 'docx',
       title: '../',
       content: '# Hallo',
@@ -82,7 +82,10 @@ describe('buildGenerateDocumentTool', () => {
   });
 
   it('returns an error describing invalid arguments', async () => {
-    const result = await buildGenerateDocumentTool().handler({ format: 'txt', title: '' });
+    const result = await buildGenerateDocumentTool({ includePlots: true }).handler({
+      format: 'txt',
+      title: '',
+    });
 
     expect(result).toEqual({
       error: expect.stringMatching(/^Invalid arguments \(.*format.*title.*content.*\)\.$/),

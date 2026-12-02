@@ -11,7 +11,7 @@ import {
   MAX_FILE_NAME_LENGTH,
 } from '@/utils/files/generated-document-format';
 
-import { GENERATE_DOCUMENT_GUIDELINES } from './generate-document-description';
+import { buildGenerateDocumentGuidelines } from './generate-document-description';
 import { parseGenericPersistedToolResult } from './parse-persisted-tool-result';
 import type { ToolActivity, ToolDefinition, ToolRegistration } from './types';
 
@@ -68,10 +68,14 @@ export const generateDocumentActivity: ToolActivity<GenerateDocumentToolResult> 
   parsePersistedResult: (raw) => parseGenericPersistedToolResult<GenerateDocumentToolResult>(raw),
 };
 
-export function buildGenerateDocumentTool(): ToolRegistration<GenerateDocumentToolResult> {
+export function buildGenerateDocumentTool({
+  includePlots,
+}: {
+  includePlots: boolean;
+}): ToolRegistration<GenerateDocumentToolResult> {
   const definition: ToolDefinition = {
     name: TOOL_NAMES.generateDocument,
-    description: `Creates a downloadable ${GENERATED_DOCUMENT_FORMATS.join(', ')} file from Markdown or a complete HTML document. Supports tables, LaTeX formulas, uploaded images and jsxgraph-json plots. ${NO_HORIZONTAL_RULES_IN_PDF}\n\n${GENERATE_DOCUMENT_GUIDELINES}`,
+    description: `Creates a downloadable ${GENERATED_DOCUMENT_FORMATS.join(', ')} file from Markdown or a complete HTML document. Supports tables, LaTeX formulas, uploaded images${includePlots ? ' and jsxgraph-json plots' : ''}. ${NO_HORIZONTAL_RULES_IN_PDF}\n\n${buildGenerateDocumentGuidelines({ includePlots })}`,
     parameters: toolParameters({
       format: {
         type: 'string',

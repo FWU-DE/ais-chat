@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { TOOL_NAMES } from '@/types/tool-names';
 
-import { GENERATE_DOCUMENT_GUIDELINES } from '../chat/tools/generate-document-description';
+import { buildGenerateDocumentGuidelines } from '../chat/tools/generate-document-description';
 import {
   constructToolGuidelines,
   DOCUMENT_FORMAT_RULE,
@@ -32,10 +32,19 @@ describe('constructToolGuidelines', () => {
   });
 
   it('describes formulas and attachment references in the tool guidelines', () => {
-    expect(GENERATE_DOCUMENT_GUIDELINES).toContain('![Description](attachment://...)');
-    expect(GENERATE_DOCUMENT_GUIDELINES).toContain(
-      '<img src="attachment://..." alt="Description">',
+    const guidelines = buildGenerateDocumentGuidelines({ includePlots: true });
+
+    expect(guidelines).toContain('![Description](attachment://...)');
+    expect(guidelines).toContain('<img src="attachment://..." alt="Description">');
+    expect(guidelines).toContain('$...$');
+  });
+
+  it('mentions the plot tool in the document guidelines only when plots are enabled', () => {
+    expect(buildGenerateDocumentGuidelines({ includePlots: true })).toContain(
+      TOOL_NAMES.createPlot,
     );
-    expect(GENERATE_DOCUMENT_GUIDELINES).toContain('$...$');
+    expect(buildGenerateDocumentGuidelines({ includePlots: false })).not.toContain(
+      TOOL_NAMES.createPlot,
+    );
   });
 });
