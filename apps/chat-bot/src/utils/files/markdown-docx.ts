@@ -1,3 +1,7 @@
+import {
+  type ConversationGeneratedImage,
+  conversationGeneratedImageSchema,
+} from '@shared/db/schema';
 import type { ParagraphChild } from 'docx';
 import {
   AlignmentType,
@@ -332,22 +336,40 @@ export function createConversationExportMessages({
   imageUrl = (file) => `/api/files/${file.id}/scaled-image?width=200&height=320`,
 }: {
   messages: Array<
-    Pick<ConversationExportMessage, 'id' | 'role' | 'content'> & { createdAt?: Date }
+    Pick<ConversationExportMessage, 'id' | 'role' | 'content'> & {
+      createdAt?: Date;
+      generatedImage?: ConversationGeneratedImage;
+    }
   >;
   fileMapping: ReadonlyMap<string, ConversationDownloadFile[]>;
   imageUrl?: (file: ConversationDownloadFile) => string;
 }): ConversationExportMessage[] {
-  return messages.map(({ id, role, content }) => ({
-    id,
-    role,
-    content,
-    images: (fileMapping.get(id) ?? [])
-      .filter((file) => isImageFile(file.name))
-      .map((file) => ({
-        alt: file.name,
-        url: imageUrl(file),
-      })),
-  }));
+  return messages.map(({ id, role, content, generatedImage: rawGeneratedImage }) => {
+    const generatedImage = conversationGeneratedImageSchema.safeParse(rawGeneratedImage).data;
+    const offset = generatedImage ? Math.min(generatedImage.textOffset, content.length) : undefined;
+    const escapedAlt = generatedImage?.altText
+      .replaceAll('\\', '\\\\')
+      .replaceAll('[', '\\[')
+      .replaceAll(']', '\\]')
+      .replaceAll('\n', ' ')
+      .replaceAll('\r', ' ');
+
+    return {
+      id,
+      role,
+      content:
+        generatedImage && offset !== undefined && escapedAlt !== undefined
+          ? `${content.slice(0, offset)}\n\n![${escapedAlt}](/api/files/${encodeURIComponent(generatedImage.fileId)}/scaled-image?width=768&height=768)\n\n${content.slice(offset)}`
+          : content,
+      images: (fileMapping.get(id) ?? [])
+        .filter((file) => isImageFile(file.name))
+        .filter((file) => !file.id.startsWith('file_generated_'))
+        .map((file) => ({
+          alt: file.name,
+          url: imageUrl(file),
+        })),
+    };
+  });
 }
 
 export function formatConversationExport({

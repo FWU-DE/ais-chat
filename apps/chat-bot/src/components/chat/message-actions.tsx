@@ -69,6 +69,7 @@ export function MessageActions({
         size="icon-sm"
         title={tCommon('message-copy')}
         aria-label={tCommon('message-copy')}
+        disabled={message.content.length === 0 && message.generatedImage !== undefined}
       />
       {conversationId !== undefined &&
         !isInitialMessage &&

@@ -3,7 +3,12 @@ import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import { logError } from '../../logging/logging';
 import { isNotNull } from '../../utils/guard';
 import { db } from '..';
-import { conversationMessageTable, conversationTable } from '../schema';
+import {
+  ConversationMessageFileMappingTable,
+  conversationMessageTable,
+  conversationTable,
+  fileTable,
+} from '../schema';
 import type { ConversationMessageModel, InsertConversationMessageModel } from '../types';
 
 function logInsertConflicts({
@@ -156,6 +161,111 @@ export async function dbInsertChatContentBatch(chatContents: InsertConversationM
   }
 
   return insertedRows;
+}
+
+export async function dbInsertGeneratedImageFile({
+  messages,
+  image,
+}: {
+  messages: InsertConversationMessageModel[];
+  image: {
+    fileId: string;
+    name: string;
+    size: number;
+    type: string;
+    conversationMessageId: string;
+  };
+}) {
+  await db.transaction(async (tx) => {
+    const firstMessage = messages[0];
+    if (
+      !firstMessage ||
+      messages.some(
+        (message) =>
+          message.conversationId !== firstMessage.conversationId ||
+          message.userId !== firstMessage.userId,
+      )
+    ) {
+      throw new Error('Generated image assistant batch must share a conversation and user');
+    }
+
+    const insertedMessages = await tx
+      .insert(conversationMessageTable)
+      .values(messages)
+      .onConflictDoNothing()
+      .returning({ id: conversationMessageTable.id });
+
+    if (insertedMessages.length !== messages.length) {
+      throw new Error('Generated image assistant message batch insert conflicted');
+    }
+
+    if (!insertedMessages.some(({ id }) => id === image.conversationMessageId)) {
+      throw new Error('Generated image attachment message was not inserted');
+    }
+
+    await tx.insert(fileTable).values({
+      id: image.fileId,
+      name: image.name,
+      size: image.size,
+      type: image.type,
+      userId: firstMessage.userId,
+    });
+    await tx.insert(ConversationMessageFileMappingTable).values({
+      conversationId: firstMessage.conversationId,
+      conversationMessageId: image.conversationMessageId,
+      fileId: image.fileId,
+    });
+  });
+}
+
+export async function dbGetRecentOwnedConversationImages({
+  conversationId,
+  userId,
+  limit,
+}: {
+  conversationId: string;
+  userId: string;
+  limit: number;
+}) {
+  const rows = await db
+    .select({ file: fileTable, orderNumber: conversationMessageTable.orderNumber })
+    .from(ConversationMessageFileMappingTable)
+    .innerJoin(
+      conversationMessageTable,
+      eq(ConversationMessageFileMappingTable.conversationMessageId, conversationMessageTable.id),
+    )
+    .innerJoin(
+      conversationTable,
+      eq(ConversationMessageFileMappingTable.conversationId, conversationTable.id),
+    )
+    .innerJoin(fileTable, eq(ConversationMessageFileMappingTable.fileId, fileTable.id))
+    .where(
+      and(
+        eq(ConversationMessageFileMappingTable.conversationId, conversationId),
+        eq(conversationTable.userId, userId),
+        eq(fileTable.userId, userId),
+        isNull(conversationTable.deletedAt),
+        isNull(conversationMessageTable.deletedAt),
+      ),
+    )
+    .orderBy(
+      desc(conversationMessageTable.orderNumber),
+      desc(ConversationMessageFileMappingTable.createdAt),
+    );
+
+  const seenFileIds = new Set<string>();
+  const files = [];
+  for (const { file } of rows) {
+    if (!file.type.startsWith('image/') || seenFileIds.has(file.id)) {
+      continue;
+    }
+    seenFileIds.add(file.id);
+    files.push(file);
+    if (files.length >= limit) {
+      break;
+    }
+  }
+  return files;
 }
 
 export async function dbGetConversations(userId: string) {
