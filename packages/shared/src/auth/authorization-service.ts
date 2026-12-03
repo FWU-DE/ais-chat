@@ -10,7 +10,12 @@ type AuthorizedItem = {
   hasLinkAccess: boolean;
   userId: string | null;
   ownerSchoolIds?: string[];
+  templateFederalStateIds?: string[];
   suspended: boolean;
+};
+
+export type ReadAccessUser = Pick<UserModel, 'id' | 'schoolIds'> & {
+  federalStateId: string | null;
 };
 
 export function verifyReadAccess<T extends AuthorizedItem>({
@@ -18,14 +23,20 @@ export function verifyReadAccess<T extends AuthorizedItem>({
   user,
 }: {
   item: T;
-  user?: Pick<UserModel, 'id' | 'schoolIds'>;
+  user?: ReadAccessUser;
 }) {
   // allow access if shared by link
   if (item.hasLinkAccess && !item.suspended) return;
   // allow access if shared with the community
   if (item.isCommunityShared && !item.suspended) return;
-  // allow access if shared globally
-  if (item.isGlobal && !item.suspended) return;
+  // allow access if shared globally with the user's federal state
+  if (
+    item.isGlobal &&
+    !item.suspended &&
+    user?.federalStateId &&
+    item.templateFederalStateIds?.includes(user.federalStateId)
+  )
+    return;
   // allow if owner (disregarding the access-level)
   if (item.userId && item.userId === user?.id) return;
   // allow if school-shared
@@ -68,7 +79,7 @@ export function filterReadableCustomChats<T extends AuthorizedItem>({
   user,
 }: {
   items: T[];
-  user?: Pick<UserModel, 'id' | 'schoolIds'>;
+  user?: ReadAccessUser;
 }) {
   return items.filter((item) => {
     try {

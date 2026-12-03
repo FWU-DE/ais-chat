@@ -1059,12 +1059,29 @@ describe('learning-scenario-service', () => {
 
       beforeEach(() => {
         mockLearningScenario.isGlobal = true;
+        mockLearningScenario.templateFederalStateIds = [differentUser.federalStateId];
       });
 
       it.each(buildFunctionList({ learningScenarioId, user: differentUser }, 'read'))(
         'should not throw when shared globally - $functionName',
         async ({ testFunction }) => {
           await expect(testFunction()).resolves.not.toThrow();
+        },
+      );
+    });
+
+    describe('shared globally with another federal state', () => {
+      const differentUser = mockUser();
+
+      beforeEach(() => {
+        mockLearningScenario.isGlobal = true;
+        mockLearningScenario.templateFederalStateIds = ['DE-OTHER'];
+      });
+
+      it.each(buildFunctionList({ learningScenarioId, user: differentUser }, 'read'))(
+        'should throw ForbiddenError when not mapped to user federal state - $functionName',
+        async ({ testFunction }) => {
+          await expect(testFunction()).rejects.toThrow(ForbiddenError);
         },
       );
     });
@@ -1476,6 +1493,7 @@ describe('learning-scenario-service', () => {
         hasLinkAccess: false,
         suspended: false,
         ownerSchoolIds: [],
+        templateFederalStateIds: [user.federalStateId],
       } as unknown as LearningScenarioSelectModel;
       const suspendedScenario = {
         ...visibleScenario,

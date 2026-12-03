@@ -1362,6 +1362,7 @@ describe('character-service', () => {
         hasLinkAccess: false,
         suspended: false,
         ownerSchoolIds: [],
+        templateFederalStateIds: [user.federalStateId],
       } as unknown as CharacterSelectModel;
       const suspendedCharacter = {
         ...visibleCharacter,

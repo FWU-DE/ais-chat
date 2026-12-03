@@ -1,6 +1,7 @@
 import { db } from '@shared/db';
 import { userPermissionsTable, userTable } from '@shared/db/schema';
 import { InvalidArgumentError, NotFoundError } from '@shared/error';
+import { dbUnpublishOfficialEntitiesByUser } from '@shared/official-templates/db-functions';
 import { desc, eq, getTableColumns, sql } from 'drizzle-orm';
 import z from 'zod';
 
@@ -117,19 +118,29 @@ export async function updateUserPermissionEntry(
     updatedByName: editor.name,
   });
 
-  const updated = await db
-    .update(userPermissionsTable)
-    .set(values)
-    .where(eq(userPermissionsTable.userId, id))
-    .returning({ userId: userPermissionsTable.userId });
+  await db.transaction(async (tx) => {
+    const updated = await tx
+      .update(userPermissionsTable)
+      .set(values)
+      .where(eq(userPermissionsTable.userId, id))
+      .returning({ userId: userPermissionsTable.userId });
 
-  if (updated.length === 0) {
-    throw new NotFoundError('User permissions entry not found');
-  }
+    if (updated.length === 0) {
+      throw new NotFoundError('User permissions entry not found');
+    }
+
+    if (!values.permissions.createOfficialTemplates) {
+      await dbUnpublishOfficialEntitiesByUser(id, tx);
+    }
+  });
 }
 
 export async function deleteUserPermissionEntry(userId: string): Promise<void> {
-  await db.delete(userPermissionsTable).where(eq(userPermissionsTable.userId, parseUserId(userId)));
+  const id = parseUserId(userId);
+  await db.transaction(async (tx) => {
+    await tx.delete(userPermissionsTable).where(eq(userPermissionsTable.userId, id));
+    await dbUnpublishOfficialEntitiesByUser(id, tx);
+  });
 }
 
 export async function getUserPermissions(userId: string): Promise<UserPermissions> {

@@ -6,6 +6,7 @@ import {
   arrayOverlaps,
   desc,
   eq,
+  exists,
   getTableColumns,
   gte,
   inArray,
@@ -82,11 +83,30 @@ function latestLearningScenarioShare(user: Pick<UserModel, 'id'>, scope: ShareSc
     .as('latest_share');
 }
 
+const templateFederalStateIds = sql<
+  string[]
+>`coalesce((select array_agg(${learningScenarioTemplateMappingTable.federalStateId}) from ${learningScenarioTemplateMappingTable} where ${learningScenarioTemplateMappingTable.learningScenarioId} = ${learningScenarioTable.id}), '{}'::text[])`;
+
+function isMappedToFederalState(federalStateId: string) {
+  return exists(
+    db
+      .select({ id: learningScenarioTemplateMappingTable.learningScenarioId })
+      .from(learningScenarioTemplateMappingTable)
+      .where(
+        and(
+          eq(learningScenarioTemplateMappingTable.learningScenarioId, learningScenarioTable.id),
+          eq(learningScenarioTemplateMappingTable.federalStateId, federalStateId),
+        ),
+      ),
+  );
+}
+
 function baseLearningScenarioQuery() {
   return db
     .select({
       ...getTableColumns(learningScenarioTable),
       ownerSchoolIds: userTable.schoolIds,
+      templateFederalStateIds,
     })
     .from(learningScenarioTable)
     .innerJoin(userTable, eq(learningScenarioTable.userId, userTable.id));
@@ -104,6 +124,7 @@ function baseLearningScenarioWithShareQuery(share: ReturnType<typeof latestLearn
       manuallyStoppedAt: share.manuallyStoppedAt,
       startedBy: share.userId,
       ownerSchoolIds: userTable.schoolIds,
+      templateFederalStateIds,
     })
     .from(learningScenarioTable)
     .innerJoin(userTable, eq(learningScenarioTable.userId, userTable.id));
@@ -239,19 +260,10 @@ export async function dbGetAllAccessibleLearningScenarios({
   const activeShare = latestLearningScenarioShare(user, 'active');
   return baseLearningScenarioWithShareQuery(activeShare)
     .leftJoin(activeShare, eq(activeShare.learningScenarioId, learningScenarioTable.id))
-    .leftJoin(
-      learningScenarioTemplateMappingTable,
-      eq(learningScenarioTemplateMappingTable.learningScenarioId, learningScenarioTable.id),
-    )
     .where(
       and(
         or(
-          and(
-            eq(learningScenarioTable.userId, user.id),
-            eq(learningScenarioTable.isSchoolShared, false),
-            eq(learningScenarioTable.isCommunityShared, false),
-            eq(learningScenarioTable.isGlobal, false),
-          ),
+          eq(learningScenarioTable.userId, user.id),
           user.schoolIds.length > 0
             ? and(
                 eq(learningScenarioTable.isSchoolShared, true),
@@ -261,7 +273,7 @@ export async function dbGetAllAccessibleLearningScenarios({
           eq(learningScenarioTable.isCommunityShared, true),
           and(
             eq(learningScenarioTable.isGlobal, true),
-            eq(learningScenarioTemplateMappingTable.federalStateId, user.federalStateId),
+            isMappedToFederalState(user.federalStateId),
           ),
         ),
         excludeDeletedLearningScenarios({ includeDeleted }),
@@ -669,17 +681,22 @@ export async function dbSetLearningScenarioSuspended({
 }: {
   learningScenarioId: string;
 }) {
-  const [updatedLearningScenario] = await db
-    .update(learningScenarioTable)
-    .set({
-      suspended: true,
-      isSchoolShared: false,
-      isCommunityShared: false,
-      isGlobal: false,
-      hasLinkAccess: false,
-    })
-    .where(eq(learningScenarioTable.id, learningScenarioId))
-    .returning();
+  const [updatedLearningScenario] = await db.transaction(async (tx) => {
+    await tx
+      .delete(learningScenarioTemplateMappingTable)
+      .where(eq(learningScenarioTemplateMappingTable.learningScenarioId, learningScenarioId));
+    return tx
+      .update(learningScenarioTable)
+      .set({
+        suspended: true,
+        isSchoolShared: false,
+        isCommunityShared: false,
+        isGlobal: false,
+        hasLinkAccess: false,
+      })
+      .where(eq(learningScenarioTable.id, learningScenarioId))
+      .returning();
+  });
 
   if (!updatedLearningScenario) {
     throw new NotFoundError('Learning scenario not found');

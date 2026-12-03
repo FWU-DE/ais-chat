@@ -1,6 +1,7 @@
 import { getAssistantByUser } from '@shared/assistants/assistant-service';
 import { getCommunityTemplateRequestWithEvents } from '@shared/community-templates/community-template-service';
 import { getSpeechModelVoices } from '@shared/llm-models/llm-model-service';
+import { getOfficialSharingEditorData } from '@shared/official-templates/official-template-service';
 import { type Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 
@@ -36,6 +37,14 @@ export default async function Page(props: PageProps<'/assistants/editor/[assista
     user,
   }).catch(handleErrorInServerComponent);
 
+  const officialSharing =
+    assistant.userId === user.id
+      ? await getOfficialSharingEditorData({
+          entityRef: { entityType: 'assistant', entityId: assistantId },
+          user,
+        }).catch(handleErrorInServerComponent)
+      : null;
+
   const initialLinks = assistant.attachedLinks
     .filter((l) => l !== '')
     .map((url) => ({ link: url }));
@@ -55,6 +64,7 @@ export default async function Page(props: PageProps<'/assistants/editor/[assista
         isWebSearchAvailable={isWebSearchAvailableForFederalState(federalState.featureToggles)}
         isSpeechAvailable={isSpeechAvailable}
         speechVoices={speechVoices}
+        officialSharing={officialSharing}
       />
     </DefaultPageLayout>
   );

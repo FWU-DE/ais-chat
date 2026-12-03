@@ -2,6 +2,7 @@ import { computeBlobHash } from '@ais-chat/shared-core/crypto/blob-hash';
 import {
   filterCommunitySharedByAssociatedSchool,
   filterReadableCustomChats,
+  ReadAccessUser,
   requireTeacherRole,
   verifyReadAccess,
   verifySuspensionState,
@@ -208,7 +209,7 @@ export const fetchFileMappings = async ({
   user,
 }: {
   characterId: string;
-  user: Pick<UserModel, 'id' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'schoolIds' | 'federalStateId'>;
 }): Promise<FileModel[]> => {
   checkParameterUUID(characterId);
   // Authorization check
@@ -410,7 +411,7 @@ export const getActiveCharacterShareData = async ({
   federalState,
 }: {
   characterId: string;
-  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds' | 'federalStateId'>;
   federalState: FederalStateModel;
 }): Promise<{
   expiredAt: Date | null;
@@ -498,7 +499,7 @@ export const shareCharacter = async ({
   usageTimeLimitMinutes,
 }: {
   characterId: string;
-  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds'>;
+  user: ReadAccessUser & Pick<UserModel, 'userRole'>;
   tokenPointsPercentageLimit: number;
   usageTimeLimitMinutes: number;
 }) => {
@@ -587,7 +588,7 @@ export const extendCharacterShareExpiration = async ({
 }: {
   characterId: string;
   additionalTimeInMinutes: number;
-  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds' | 'federalStateId'>;
 }) => {
   checkParameterUUID(characterId);
   requireTeacherRole(user.userRole);
@@ -640,7 +641,7 @@ export const updateCharacterShareTokenPointsLimit = async ({
 }: {
   characterId: string;
   tokenPointsPercentageLimit: number;
-  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds' | 'federalStateId'>;
 }) => {
   checkParameterUUID(characterId);
   requireTeacherRole(user.userRole);
@@ -694,7 +695,7 @@ export const getCharacterForChatSession = async ({
   user,
 }: {
   characterId: string;
-  user: Pick<UserModel, 'id' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'schoolIds' | 'federalStateId'>;
 }) => {
   checkParameterUUID(characterId);
   const character = await dbGetCharacterById({ characterId });
@@ -714,7 +715,7 @@ export const getCharacterForExistingConversation = async ({
 }: {
   characterId: string;
   conversationId: string;
-  user: Pick<UserModel, 'id' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'schoolIds' | 'federalStateId'>;
 }) => {
   checkParameterUUID(characterId, conversationId);
   const character = await dbGetCharacterByIdForConversation({
@@ -748,7 +749,7 @@ export const getCharacterForEditView = async ({
   federalState,
 }: {
   characterId: string;
-  user: Pick<UserModel, 'id' | 'schoolIds' | 'userRole'>;
+  user: Pick<UserModel, 'id' | 'schoolIds' | 'federalStateId' | 'userRole'>;
   federalState: FederalStateModel;
 }): Promise<{
   character: CharacterOptionalShareDataModel;
@@ -1001,7 +1002,7 @@ export async function downloadFileFromCharacter({
 }: {
   characterId: string;
   fileId: string;
-  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds' | 'federalStateId'>;
 }) {
   checkParameterUUID(characterId);
   requireTeacherRole(user.userRole);

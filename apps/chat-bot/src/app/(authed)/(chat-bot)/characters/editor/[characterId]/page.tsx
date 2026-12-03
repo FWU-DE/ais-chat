@@ -2,6 +2,7 @@ import { getCharacterForEditView } from '@shared/characters/character-service';
 import { getCommunityTemplateRequestWithEvents } from '@shared/community-templates/community-template-service';
 import { WebSource } from '@shared/db/types';
 import { getSpeechModelVoices } from '@shared/llm-models/llm-model-service';
+import { getOfficialSharingEditorData } from '@shared/official-templates/official-template-service';
 import { type Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
@@ -49,6 +50,11 @@ export default async function Page(props: PageProps<'/characters/editor/[charact
     user,
   }).catch(handleErrorInServerComponent);
 
+  const officialSharing = await getOfficialSharingEditorData({
+    entityRef: { entityType: 'character', entityId: characterId },
+    user,
+  }).catch(handleErrorInServerComponent);
+
   const initialLinks = character.attachedLinks
     .filter((l) => l !== '')
     .map(
@@ -77,6 +83,7 @@ export default async function Page(props: PageProps<'/characters/editor/[charact
         isWebSearchAvailable={isWebSearchAvailableForFederalState(federalState.featureToggles)}
         isSpeechAvailable={isSpeechAvailable}
         speechVoices={speechVoices}
+        officialSharing={officialSharing}
       />
     </DefaultPageLayout>
   );

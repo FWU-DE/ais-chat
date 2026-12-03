@@ -3,7 +3,7 @@
 import { CaretDownIcon } from '@phosphor-icons/react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { CheckIcon } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import {
   DropdownMenu,
@@ -40,6 +40,7 @@ type MultipleSelectDropdownProps<T extends string = string> = VariantProps<
   tooltip?: string;
   value: T[];
   onValueChange: (values: T[]) => void;
+  onOpenChange?: (open: boolean) => void;
   optionGroups: MultipleSelectDropdownOptionGroup<T>[];
   placeholder?: string;
   testId: string;
@@ -54,6 +55,7 @@ export function MultipleSelectDropdown<T extends string = string>({
   tooltip,
   value,
   onValueChange,
+  onOpenChange,
   optionGroups,
   placeholder,
   testId,
@@ -63,7 +65,15 @@ export function MultipleSelectDropdown<T extends string = string>({
   selectAllLabel = 'Alle auswählen',
   size = 'default',
 }: MultipleSelectDropdownProps<T>) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpenState] = useState(false);
+  // The trigger click and Radix can both report the same close in one event.
+  const isOpenRef = useRef(false);
+  const setIsOpen = (open: boolean) => {
+    setIsOpenState(open);
+    if (isOpenRef.current === open) return;
+    isOpenRef.current = open;
+    onOpenChange?.(open);
+  };
   const options = useMemo(() => optionGroups.flatMap((group) => group.options), [optionGroups]);
 
   const selectedLabel = useMemo(() => {

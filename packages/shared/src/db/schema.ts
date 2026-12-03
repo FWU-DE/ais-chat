@@ -631,6 +631,7 @@ export const characterSelectSchema = createSelectSchema(characterTable).extend({
   updatedAt: z.coerce.date(),
   filterGroup: filterGroupSchema,
   ownerSchoolIds: z.array(z.string()),
+  templateFederalStateIds: z.array(z.string()).optional(),
   webSearchScope: webSearchScopeSchema,
   webSearchIncludedDomains: webSearchIncludedDomainsSchema,
 });
@@ -859,6 +860,7 @@ export const learningScenarioSelectSchema = createSelectSchema(learningScenarioT
   updatedAt: z.coerce.date(),
   filterGroup: filterGroupSchema,
   ownerSchoolIds: z.array(z.string()),
+  templateFederalStateIds: z.array(z.string()).optional(),
   webSearchScope: webSearchScopeSchema,
   webSearchIncludedDomains: webSearchIncludedDomainsSchema,
 });
@@ -1392,6 +1394,7 @@ export const assistantSelectSchema = createSelectSchema(assistantTable).extend({
   updatedAt: z.coerce.date(),
   filterGroup: filterGroupSchema,
   ownerSchoolIds: z.array(z.string()),
+  templateFederalStateIds: z.array(z.string()).optional(),
   webSearchScope: webSearchScopeSchema,
   webSearchIncludedDomains: webSearchIncludedDomainsSchema,
 });
