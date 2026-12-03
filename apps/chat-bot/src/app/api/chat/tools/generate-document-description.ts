@@ -19,10 +19,19 @@ const pptx = (
   - Title slide: The first \`#\` heading followed by at most one paragraph of text becomes the title slide, and the paragraph is its subtitle.${includePlots ? PPTX_PLOTS : ''}
   - Formulas: Use LaTeX as for DOCX and PDF (inline between \`$...$\`, display between \`$$...$$\`). They appear in PowerPoint as editable equations.`;
 
+const CONFIRMATION_AND_DESIGN = `- For **DOCX, PDF and PPTX**: Before calling the tool, briefly list in bullet points which content you will add to the file and let the user confirm it. Only create the file after the user agrees. If the user asks for specific designs, colors, fonts or layouts, tell them that the design cannot be customized, but that they can adjust the file afterwards in a software of their choice. For PPTX, also mention that PowerPoint offers standard design templates and color palettes that can be applied to the presentation.`;
+
 const HTML = `- For **HTML**: Use a complete HTML document that starts with \`<!doctype html>\` and contains an \`<html>\` element. Use inline JavaScript if interactivity is needed.`;
 
 const IMAGES = `- For uploaded images, use exactly the reference from the respective \`<attachment ref="...">\` attribute: for DOCX, PDF and PPTX as Markdown image target, e.g. \`![Description](attachment://...)\`, and for HTML as \`src\` of an \`<img>\` element, e.g. \`<img src="attachment://..." alt="Description">\`; do not use the file name as image target. Other file formats (Excel, images etc.) cannot be created.`;
 
 export function buildGenerateDocumentGuidelines({ includePlots }: { includePlots: boolean }) {
-  return [OVERVIEW, docxAndPdf(includePlots), pptx(includePlots), HTML, IMAGES].join('\n');
+  return [
+    OVERVIEW,
+    CONFIRMATION_AND_DESIGN,
+    docxAndPdf(includePlots),
+    pptx(includePlots),
+    HTML,
+    IMAGES,
+  ].join('\n');
 }
