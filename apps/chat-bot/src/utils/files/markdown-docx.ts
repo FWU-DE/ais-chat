@@ -23,15 +23,14 @@ import remarkGfm from 'remark-gfm';
 import RemarkMathPlugin from 'remark-math-extended';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
-import { visit } from 'unist-util-visit';
 
 import type { ConversationDownloadFile } from '@/components/chat/conversation-download-context';
-import { getCodeTitle, PLOT_LANGUAGE } from '@/utils/code-blocks';
+import { getCodeTitle } from '@/utils/code-blocks';
 import { type DocumentImageReferences, loadDocumentImage } from '@/utils/files/document-images';
 import { isImageFile } from '@/utils/files/generic';
 
-import { renderDocumentPlots } from './document-markdown';
 import type { PlotImage } from './plot-image';
+import { remarkPlotImages } from './remark-plot-images';
 
 const PARAGRAPH_SPACER = '\u200B';
 const TABLE_CELL_PADDING = 80;
@@ -45,7 +44,6 @@ const TABLE_BORDER = {
   size: 4,
   style: BorderStyle.SINGLE,
 };
-const plotCodeNodes = new WeakSet<object>();
 
 // encodeURI leaves parentheses untouched, but an unescaped ')' can end a Markdown image destination early.
 function encodeMarkdownImageDestination(value: string) {
@@ -241,51 +239,6 @@ const styledBlocksPlugin: RemarkDocxPlugin = async () => ({
   },
 });
 
-function getPlotImageKey(code: string) {
-  return `plot:${code}`;
-}
-
-const createPlotPlugin =
-  (plotImages: ReadonlyMap<string, PlotImage>): RemarkDocxPlugin =>
-  async ({ images }) => {
-    for (const [code, image] of plotImages) {
-      images.set(getPlotImageKey(code), { type: 'png', ...image });
-    }
-
-    return {
-      code: (node, context) => {
-        const imageKey = getPlotImageKey(node.value);
-        return !plotCodeNodes.has(node) || !context.images.has(imageKey)
-          ? null
-          : new Paragraph({
-              children: context
-                .render([{ type: 'image', url: imageKey }])
-                .filter(
-                  (child): child is ParagraphChild =>
-                    !(
-                      child instanceof Paragraph ||
-                      child instanceof Table ||
-                      child instanceof TableOfContents
-                    ),
-                ),
-            });
-      },
-    };
-  };
-
-// Must run after renderDocumentPlots, which looks for the original plot language.
-function markPlotCodeBlocks(root: Root) {
-  visit(root, 'code', (node) => {
-    if (node.lang !== PLOT_LANGUAGE) {
-      return;
-    }
-
-    // shikiPlugin only recognizes json, not jsxgraph-json
-    node.lang = 'json';
-    plotCodeNodes.add(node);
-  });
-}
-
 export type ConversationExportMessage = {
   id: string;
   role: string;
@@ -364,6 +317,16 @@ export function formatConversationExport({
   return { markdownBlocks };
 }
 
+// Registers the plots with their logical size; the PNG is rendered at twice that size.
+const plotImagesPlugin =
+  (plotImages: ReadonlyMap<string, PlotImage>): RemarkDocxPlugin =>
+  async ({ images }) => {
+    for (const [url, image] of plotImages) {
+      images.set(url, { type: 'png', ...image });
+    }
+    return {};
+  };
+
 function createDocxOptions(
   imageReferences: DocumentImageReferences,
   plotImages: ReadonlyMap<string, PlotImage>,
@@ -376,8 +339,8 @@ function createDocxOptions(
     plugins: [
       htmlPlugin(),
       latexPlugin(),
+      plotImagesPlugin(plotImages),
       imagePlugin({ load: loadImage }),
-      createPlotPlugin(plotImages),
       paddedCodeBlockPlugin,
       styledBlocksPlugin,
       symbolFontPlugin,
@@ -424,21 +387,17 @@ export async function markdownToDocxBlob(
   exportDocument: ConversationExport,
   options?: MarkdownToDocxOptions,
 ): Promise<Blob> {
-  const createProcessor = () => unified().use(remarkParse).use(RemarkMathPlugin).use(remarkGfm);
-  const parser = createProcessor();
-  const roots = exportDocument.markdownBlocks.map(({ markdown }) => parser.parse(markdown) as Root);
   const plotImages = new Map<string, PlotImage>();
-  for (const root of roots) {
-    for (const [code, image] of await renderDocumentPlots(root)) {
-      plotImages.set(code, image);
-    }
-    markPlotCodeBlocks(root);
-  }
-
-  const processor = createProcessor().use(
-    remarkDocx,
-    createDocxOptions(options?.imageReferences ?? new Map(), plotImages),
-  );
+  const processor = unified()
+    .use(remarkParse)
+    .use(RemarkMathPlugin)
+    .use(remarkGfm)
+    // shikiPlugin only highlights json, not jsxgraph-json
+    .use(remarkPlotImages, { images: plotImages, fallbackLang: 'json' })
+    .use(remarkDocx, createDocxOptions(options?.imageReferences ?? new Map(), plotImages));
+  const roots = exportDocument.markdownBlocks.map(({ markdown }) => {
+    return processor.parse(markdown) as Root;
+  });
   const processedRoots = await Promise.all(
     roots.map(async (root) => (await processor.run(root)) as Root),
   );
