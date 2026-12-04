@@ -20,9 +20,8 @@ import { type AiActivityOptions, createAiActivityCollector } from './ai-activity
 
 type ActivitySourceMessage = Pick<
   ConversationMessageModel,
-  'id' | 'role' | 'content' | 'toolCalls' | 'toolCallId'
-> &
-  Partial<Pick<ConversationMessageModel, 'reasoningSummary'>>;
+  'id' | 'role' | 'content' | 'toolCalls' | 'toolCallId' | 'reasoningSummary'
+>;
 
 // A tool's own `parsePersistedResult` isn't trusted to handle malformed/legacy persisted data
 // defensively, so a throw here is treated like a parsed `ToolErrorResult`: the step still gets
