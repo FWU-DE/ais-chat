@@ -1,8 +1,9 @@
-import type { Paragraph, Root } from 'mdast';
+import type { Root } from 'mdast';
 import type { Plugin } from 'unified';
 import { visit } from 'unist-util-visit';
 
-import { getCodeTitle, PLOT_LANGUAGE } from '@/utils/code-blocks';
+import { PLOT_LANGUAGE } from '@/utils/code-blocks';
+import { replacePlotBlocksWithImages } from '@/utils/plot/replace-plot-blocks';
 
 import { renderDocumentPlots } from './document-markdown';
 import type { PlotImage } from './plot-image';
@@ -24,31 +25,26 @@ export const remarkPlotImages: Plugin<[RemarkPlotImagesOptions], Root> = ({
   return async (root) => {
     const plotImages = await renderDocumentPlots(root);
 
-    visit(root, 'code', (node, index, parent) => {
-      if (node.lang !== PLOT_LANGUAGE) {
-        return;
+    replacePlotBlocksWithImages(root, (code) => {
+      const image = plotImages.get(code);
+      if (image === undefined) {
+        return undefined;
       }
-
-      const image = plotImages.get(node.value);
-      if (image === undefined || parent === undefined || index === undefined) {
-        if (fallbackLang !== undefined) {
-          node.lang = fallbackLang;
-        }
-        return;
-      }
-
-      let url = urlsByCode.get(node.value);
+      let url = urlsByCode.get(code);
       if (url === undefined) {
         url = `plot:${urlsByCode.size}`;
-        urlsByCode.set(node.value, url);
+        urlsByCode.set(code, url);
       }
       images.set(url, image);
-
-      const paragraph: Paragraph = {
-        type: 'paragraph',
-        children: [{ type: 'image', url, alt: getCodeTitle(node.meta) ?? '' }],
-      };
-      parent.children[index] = paragraph;
+      return url;
     });
+
+    if (fallbackLang !== undefined) {
+      visit(root, 'code', (node) => {
+        if (node.lang === PLOT_LANGUAGE) {
+          node.lang = fallbackLang;
+        }
+      });
+    }
   };
 };
