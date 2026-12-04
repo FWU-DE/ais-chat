@@ -67,6 +67,7 @@ export function GeneratedDocumentAttachment({
   fileName,
   fileMapping,
   messageFileMapping,
+  conversationId,
   sharedChat,
 }: {
   toolCallId: string;
@@ -74,6 +75,7 @@ export function GeneratedDocumentAttachment({
   fileName: string;
   fileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>;
   messageFileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>;
+  conversationId?: string;
   sharedChat?: SharedChatDocumentContext;
 }) {
   const tCommon = useTranslations('common');
@@ -95,7 +97,12 @@ export function GeneratedDocumentAttachment({
           ),
           {
             title: document.title,
-            sharedChat: sharedChat && { ...sharedChat, toolCallId },
+            pdfDocument:
+              sharedChat === undefined
+                ? conversationId === undefined
+                  ? undefined
+                  : { conversationId, toolCallId }
+                : { ...sharedChat, toolCallId },
           },
         ),
         fileName,

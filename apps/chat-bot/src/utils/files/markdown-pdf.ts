@@ -8,15 +8,14 @@ import {
   loadDocumentImage,
 } from './document-images';
 import { getReferencedImageSources, renderDocumentPlots } from './document-markdown';
-import type { SharedChatDocumentRequest } from './generated-document';
+import type { PdfDocumentReference } from './generated-document';
 
 // This is an endpoint instead of a server action, because the default limit of server actions
 // is 1 MB, which is not enough for larger documents with images/plots.
 export async function markdownToPdfBlob(
   markdown: string,
+  pdfDocument: PdfDocumentReference,
   imageReferences: DocumentImageReferences = new Map(),
-  title = 'Dokument',
-  sharedChat?: SharedChatDocumentRequest,
 ): Promise<Blob> {
   const root = unified().use(remarkParse).parse(markdown) as Root;
   const referencedSources = getReferencedImageSources(root);
@@ -37,17 +36,13 @@ export async function markdownToPdfBlob(
     data: arrayBufferToBase64(image.data),
   }));
   const response = await fetch(
-    sharedChat === undefined
-      ? '/api/generate-document/pdf'
-      : '/api/v1/shared-chat/generate-document/pdf',
+    'inviteCode' in pdfDocument
+      ? '/api/v1/shared-chat/generate-document/pdf'
+      : '/api/generate-document/pdf',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(
-        sharedChat === undefined
-          ? { markdown, title, images, plots }
-          : { ...sharedChat, images, plots },
-      ),
+      body: JSON.stringify({ ...pdfDocument, images, plots }),
     },
   );
 

@@ -63,7 +63,9 @@ describe('createGeneratedDocumentBlob', () => {
       }),
     );
     try {
-      const blob = await createGeneratedDocumentBlob(MARKDOWN, 'pdf');
+      const blob = await createGeneratedDocumentBlob(MARKDOWN, 'pdf', undefined, {
+        pdfDocument: { conversationId: 'conversation-1', toolCallId: 'call-1' },
+      });
       const bytes = await readBytes(blob);
 
       expect(blob.type).toBe('application/pdf');
