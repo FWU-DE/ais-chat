@@ -13,17 +13,20 @@ type RemarkPlotImagesOptions = {
   images: Map<string, PlotImage>;
   // Language for plot blocks that could not be rendered, e.g. one a syntax highlighter knows.
   fallbackLang?: string;
+  // Plots beyond this number stay code blocks; unlimited by default.
+  maxPlots?: number;
 };
 
 // Replaces each plot block that can be rendered by an image node; other plot blocks stay code.
 export const remarkPlotImages: Plugin<[RemarkPlotImagesOptions], Root> = ({
   images,
   fallbackLang,
+  maxPlots,
 }) => {
   const urlsByCode = new Map<string, string>();
 
   return async (root) => {
-    const plotImages = await renderDocumentPlots(root);
+    const plotImages = await renderDocumentPlots(root, { maxPlots });
 
     replacePlotBlocksWithImages(root, (code) => {
       const image = plotImages.get(code);

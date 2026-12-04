@@ -18,9 +18,11 @@ import { remarkPlotImages } from './remark-plot-images';
 const PLOT = '{"elements":[["point",[0,0]]]}';
 const image = { data: new ArrayBuffer(1), width: 10, height: 20 };
 
-async function run(markdown: string, fallbackLang?: string) {
+async function run(markdown: string, options: { fallbackLang?: string; maxPlots?: number } = {}) {
   const images = new Map<string, PlotImage>();
-  const processor = unified().use(remarkParse).use(remarkPlotImages, { images, fallbackLang });
+  const processor = unified()
+    .use(remarkParse)
+    .use(remarkPlotImages, { images, ...options });
   const root = (await processor.run(processor.parse(markdown))) as Root;
   return { root, images };
 }
@@ -56,15 +58,38 @@ describe('remarkPlotImages', () => {
   it('keeps plots that cannot be rendered as code, optionally with a fallback language', async () => {
     mocks.renderPlotImage.mockResolvedValue(undefined);
 
-    const { root, images } = await run(`\`\`\`jsxgraph-json\n${PLOT}\n\`\`\``, 'json');
+    const { root, images } = await run(`\`\`\`jsxgraph-json\n${PLOT}\n\`\`\``, {
+      fallbackLang: 'json',
+    });
 
     expect(images.size).toBe(0);
     expect(root.children).toEqual([expect.objectContaining({ type: 'code', lang: 'json' })]);
   });
 
   it('leaves other code blocks untouched', async () => {
-    const { root } = await run('```ts\nconst x = 1;\n```', 'json');
+    const { root } = await run('```ts\nconst x = 1;\n```', { fallbackLang: 'json' });
 
     expect(root.children).toEqual([expect.objectContaining({ type: 'code', lang: 'ts' })]);
+  });
+
+  describe('plot limit', () => {
+    const manyPlots = Array.from(
+      { length: 12 },
+      (_, index) => `\`\`\`jsxgraph-json\n{"elements":[["point",[${index},0]]]}\n\`\`\``,
+    ).join('\n\n');
+
+    it('renders every plot by default', async () => {
+      const { root, images } = await run(manyPlots);
+
+      expect(images.size).toBe(12);
+      expect(root.children.every((child) => child.type === 'paragraph')).toBe(true);
+    });
+
+    it('keeps plots beyond maxPlots as code', async () => {
+      const { root, images } = await run(manyPlots, { maxPlots: 10 });
+
+      expect(images.size).toBe(10);
+      expect(root.children.filter((child) => child.type === 'code')).toHaveLength(2);
+    });
   });
 });
