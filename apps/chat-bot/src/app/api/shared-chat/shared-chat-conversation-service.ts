@@ -88,7 +88,7 @@ export async function prepareSharedChatConversation({
   entityType,
   entityId,
   initialMessage,
-  clientMessages,
+  userMessage,
   fileIds,
 }: {
   sharedSessionId?: string;
@@ -96,15 +96,14 @@ export async function prepareSharedChatConversation({
   entityType: 'character' | 'learningScenario';
   entityId: string;
   initialMessage?: string | null;
-  clientMessages: ChatMessage[];
+  userMessage: ChatMessage;
   fileIds?: string[];
 }) {
   if (sharedSessionId === undefined || sharedSessionId.trim() === '') {
     throw new ForbiddenError('Not authorized to access this shared chat conversation');
   }
 
-  const currentUserMessage = clientMessages.findLast((message) => message.role === 'user');
-  if (currentUserMessage === undefined) {
+  if (userMessage.role !== 'user') {
     throw new InvalidArgumentError('A user message is required');
   }
 
@@ -137,7 +136,7 @@ export async function prepareSharedChatConversation({
 
   const { previousMessages, userMessageOrderNumber } = await prepareSharedChatMessageForProcessing({
     conversationId: sharedSessionId,
-    userMessage: currentUserMessage,
+    userMessage,
     fileIds: currentFileIds,
   });
   const storedFileIds = (await dbGetSharedChatConversationMessageFileIds(sharedSessionId)).map(
@@ -150,7 +149,7 @@ export async function prepareSharedChatConversation({
     : [];
 
   return {
-    messages: [...openingMessages, ...previousMessages, currentUserMessage],
+    messages: [...openingMessages, ...previousMessages, userMessage],
     fileIds: [...new Set([...currentFileIds, ...storedFileIds])],
     persistResponse: async ({
       assistantMessageId,

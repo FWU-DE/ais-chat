@@ -71,15 +71,18 @@ const result = NextAuth({
       const idTokenClaims = idToken ? getClaimsFromToken(idToken) : {};
       const claims = { ...profile, ...idTokenClaims };
       const adminRole = getAdminRoleFromClaims(claims);
-      const displayName = getAdminDisplayNameFromClaims(claims);
-      if (displayName) {
-        token.displayName = displayName;
-      }
       if (adminRole) {
         token.adminRole = adminRole;
       } else {
         delete token.adminRole;
       }
+      const displayName = getAdminDisplayNameFromClaims(claims);
+      if (displayName) {
+        token.displayName = displayName;
+      } else {
+        delete token.displayName;
+      }
+
       return token;
     },
     async session({ session, token }) {

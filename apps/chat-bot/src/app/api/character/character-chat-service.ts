@@ -34,7 +34,6 @@ import { prepareAgentMessages } from '../chat/prepare-agent-messages';
 import {
   annotateMessageAttachmentNames,
   convertToAiCoreMessages,
-  getMostRecentUserMessage,
   limitChatHistory,
 } from '../chat/utils';
 import { isWebSearchEnabledForEntity } from '../chat/websearch';
@@ -53,13 +52,13 @@ import { constructCharacterSystemPrompt } from './system-prompt';
 export async function sendCharacterMessage({
   characterId,
   inviteCode,
-  messages,
+  userMessage,
   fileIds,
   sharedSessionId,
 }: {
   characterId: string;
   inviteCode: string;
-  messages: ChatMessage[];
+  userMessage: ChatMessage;
   fileIds?: string[];
   sharedSessionId?: string;
 }): Promise<SendMessageResult> {
@@ -126,7 +125,7 @@ export async function sendCharacterMessage({
     entityType: 'character',
     entityId: character.id,
     initialMessage: character.initialMessage,
-    clientMessages: messages,
+    userMessage,
     fileIds,
   });
 
@@ -135,7 +134,7 @@ export async function sendCharacterMessage({
     relatedFileEntities: await dbGetRelatedCharacterFiles(character.id),
     fileIds: sharedChatConversation.fileIds ?? fileIds,
     sharedSessionId,
-    userMessageId: getMostRecentUserMessage(messages)?.id,
+    userMessageId: userMessage.id,
   });
   const urls = extractUrls({
     character,
@@ -145,10 +144,7 @@ export async function sendCharacterMessage({
     federalStateId: teacherUserAndContext.federalState.id,
   });
 
-  const allowWebTools = isWebSearchEnabledForEntity({
-    featureToggles: teacherUserAndContext.federalState.featureToggles,
-    entity: character,
-  });
+  const allowWebTools = isWebSearchEnabledForEntity(character);
 
   // Prune messages
   const prunedMessages = limitChatHistory(

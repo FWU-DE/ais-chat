@@ -129,7 +129,14 @@ export async function updateUserPermissionEntry(
 }
 
 export async function deleteUserPermissionEntry(userId: string): Promise<void> {
-  await db.delete(userPermissionsTable).where(eq(userPermissionsTable.userId, parseUserId(userId)));
+  const deleted = await db
+    .delete(userPermissionsTable)
+    .where(eq(userPermissionsTable.userId, parseUserId(userId)))
+    .returning({ userId: userPermissionsTable.userId });
+
+  if (deleted.length === 0) {
+    throw new NotFoundError('User permissions entry not found');
+  }
 }
 
 export async function getUserPermissions(userId: string): Promise<UserPermissions> {

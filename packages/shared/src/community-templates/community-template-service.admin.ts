@@ -86,7 +86,7 @@ export function getApprovableStates(): TemplateRequestStatus[] {
 
 /** States from which a request may be rejected. */
 export function getRejectableStates(): TemplateRequestStatus[] {
-  return ['submitted'];
+  return ['submitted', 'approved'];
 }
 
 export function mapRequestRowsToSummaries(
@@ -227,6 +227,8 @@ export async function rejectRequest(
       },
       tx,
     );
+
+    await dbSetEntityCommunityShared(resolveEntityReference(request), false, tx);
   });
 }
 

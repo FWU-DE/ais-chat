@@ -11,6 +11,7 @@ import {
   MAX_FILE_NAME_LENGTH,
 } from '@/utils/files/generated-document-format';
 
+import { buildGenerateDocumentGuidelines } from './generate-document-description';
 import { parseGenericPersistedToolResult } from './parse-persisted-tool-result';
 import type { ToolActivity, ToolDefinition, ToolRegistration } from './types';
 
@@ -18,6 +19,12 @@ const MAX_DOCUMENT_CONTENT_LENGTH = 100_000;
 const FALLBACK_FILE_NAME = 'Dokument';
 const COMPLETE_HTML_DOCUMENT_PATTERN =
   /^\s*<!doctype\s+html\b[\s\S]*<html[\s>][\s\S]*<\/html>\s*$/i;
+
+// FORMAT_GUIDELINES in the system prompt ask for horizontal rules, which contradicts this for pdf.
+// Placed at the start of the description and the content parameter, otherwise models follow the
+// system prompt
+export const NO_HORIZONTAL_RULES_IN_PDF =
+  'Never use horizontal rules (---) in the content of a pdf, even though other answers use them.';
 
 export const generateDocumentArgsSchema = z
   .object({
@@ -61,10 +68,14 @@ export const generateDocumentActivity: ToolActivity<GenerateDocumentToolResult> 
   parsePersistedResult: (raw) => parseGenericPersistedToolResult<GenerateDocumentToolResult>(raw),
 };
 
-export function buildGenerateDocumentTool(): ToolRegistration<GenerateDocumentToolResult> {
+export function buildGenerateDocumentTool({
+  includePlots,
+}: {
+  includePlots: boolean;
+}): ToolRegistration<GenerateDocumentToolResult> {
   const definition: ToolDefinition = {
     name: TOOL_NAMES.generateDocument,
-    description: `Creates a downloadable ${GENERATED_DOCUMENT_FORMATS.join(', ')} file from Markdown or a complete HTML document. Supports tables, LaTeX formulas, uploaded images and jsxgraph-json plots.`,
+    description: `Creates a downloadable ${GENERATED_DOCUMENT_FORMATS.join(', ')} file from Markdown or a complete HTML document. Supports tables, LaTeX formulas, uploaded images${includePlots ? ' and jsxgraph-json plots' : ''}. ${NO_HORIZONTAL_RULES_IN_PDF}\n\n${buildGenerateDocumentGuidelines({ includePlots })}`,
     parameters: toolParameters({
       format: {
         type: 'string',
@@ -80,7 +91,7 @@ export function buildGenerateDocumentTool(): ToolRegistration<GenerateDocumentTo
       content: {
         type: 'string',
         description:
-          'For docx and pdf, provide the complete document as Markdown. For html, provide a complete HTML document starting with <!doctype html>, including an <html> root element and inline JavaScript where needed.',
+          'The complete document: Markdown for docx, pdf and pptx, or a complete HTML document (starting with <!doctype html>, including an <html> root element) for html. See the tool description for format-specific rules.',
         minLength: 1,
         maxLength: MAX_DOCUMENT_CONTENT_LENGTH,
       },

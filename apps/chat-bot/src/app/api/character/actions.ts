@@ -13,13 +13,13 @@ export type { ChatMessage, SendMessageResult } from '@/types/chat';
 export async function sendCharacterMessageAction({
   characterId,
   inviteCode,
-  messages,
+  userMessage,
   fileIds,
   sharedSessionId,
 }: {
   characterId: string;
   inviteCode: string;
-  messages: ChatMessage[];
+  userMessage: ChatMessage;
   fileIds?: string[];
   sharedSessionId?: string;
 }) {
@@ -33,7 +33,7 @@ export async function sendCharacterMessageAction({
     return sendCharacterMessage({
       characterId,
       inviteCode,
-      messages,
+      userMessage,
       fileIds,
       sharedSessionId,
     });

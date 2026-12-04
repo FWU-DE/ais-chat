@@ -42,6 +42,11 @@ export async function fileExtractionXberg({
 
     const response = await fetch(new URL('/extract', env.xbergUrl), {
       method: 'POST',
+      headers: {
+        ...(env.xbergToken && {
+          Authorization: 'Bearer ' + env.xbergToken,
+        }),
+      },
       body: formData,
       signal: AbortSignal.timeout(timeout),
     });

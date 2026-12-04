@@ -69,11 +69,11 @@ export function useCharacterChat(options: {
   const { characterId, inviteCode, ...rest } = options;
 
   const sendMessage: SendMessageFn = useCallback(
-    async ({ messages, fileIds, sharedSessionId }) => {
+    async ({ userMessage, fileIds, sharedSessionId }) => {
       return sendCharacterMessageAction({
         characterId,
         inviteCode,
-        messages: messages.slice(-1),
+        userMessage,
         fileIds,
         sharedSessionId,
       });
@@ -101,11 +101,11 @@ export function useLearningScenarioChat(options: {
   const { learningScenarioId, inviteCode, ...rest } = options;
 
   const sendMessage: SendMessageFn = useCallback(
-    async ({ messages, fileIds, sharedSessionId }) => {
+    async ({ userMessage, fileIds, sharedSessionId }) => {
       return sendLearningScenarioMessageAction({
         learningScenarioId,
         inviteCode,
-        messages: messages.slice(-1),
+        userMessage,
         fileIds,
         sharedSessionId,
       });

@@ -118,8 +118,7 @@ export function defineTemplateAuthorshipTests(entity: TemplateAuthorshipEntity) 
       await waitForSharingSettled(page);
       await page.reload();
       await expect(author).toHaveValue(initialAuthor);
-      await author.scrollIntoViewIfNeeded();
-      await expect(author).toBeInViewport();
+      await expect(author).toBeVisible();
 
       // A whitespace-only credit is stored but not shown in the shared view
       await saveAuthor(page, author, '   ');
