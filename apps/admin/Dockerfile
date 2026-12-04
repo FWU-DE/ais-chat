@@ -68,7 +68,7 @@ RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN \
     pnpm turbo build:envless
 
 # Final image: distroless, no shell, package manager or busybox
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121 AS runner
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:8beef58914f2d015cc01f24e8b004761363b7613163049cb7b751eb475cfe5a7 AS runner
 
 # distroless has no node on PATH; keeps `node` resolvable for exec hooks like preStop
 ENV PATH=/nodejs/bin:$PATH
