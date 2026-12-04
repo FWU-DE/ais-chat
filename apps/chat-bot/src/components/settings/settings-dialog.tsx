@@ -28,16 +28,19 @@ import { useTranslations } from 'next-intl';
 import React from 'react';
 
 import { updateUserSettingsAction } from '@/app/(authed)/(chat-bot)/actions';
+import CopyToClipboardButton from '@/components/common/clipboard-button';
 import { useToast } from '@/components/common/toast';
 import { SpeechVoicePreviewButton } from '@/components/custom-chat/speech/speech-voice-preview-button';
 import { useUserSettings } from '@/components/providers/user-settings-provider';
 import { deepEqual } from '@/utils/object';
 
 export function SettingsDialog({
+  userId,
   open,
   onOpenChange,
   restoreFocusRef,
 }: {
+  userId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   restoreFocusRef?: React.RefObject<HTMLElement | null>;
@@ -86,6 +89,7 @@ export function SettingsDialog({
     <Dialog open={open} onOpenChange={(nextOpen) => void handleOpenChange(nextOpen)}>
       {open && (
         <SettingsDialogContent
+          userId={userId}
           settings={draftSettings}
           speechVoices={speechVoices}
           onChange={setDraftSettings}
@@ -97,11 +101,13 @@ export function SettingsDialog({
 }
 
 function SettingsDialogContent({
+  userId,
   settings,
   speechVoices,
   onChange,
   restoreFocusRef,
 }: {
+  userId: string;
   settings: UserSettings;
   speechVoices: SpeechVoice[];
   onChange: (settings: UserSettings) => void;
@@ -125,12 +131,23 @@ function SettingsDialogContent({
         <DialogDescription className="sr-only">{t('title')}</DialogDescription>
       </DialogHeader>
       {speechVoices.length > 0 && (
-        <SpeechSettingsSection
-          settings={settings}
-          speechVoices={speechVoices}
-          onChange={onChange}
-        />
+        <>
+          <SpeechSettingsSection
+            settings={settings}
+            speechVoices={speechVoices}
+            onChange={onChange}
+          />
+          <Separator />
+        </>
       )}
+      <div className="flex items-center justify-between gap-4">
+        <span className="leading-none">{t('user-id-label')}</span>
+        <CopyToClipboardButton
+          text={userId}
+          aria-label={t('copy-user-id')}
+          title={t('copy-user-id')}
+        />
+      </div>
       <DialogFooter>
         <DialogClose asChild>
           <Button type="button">{tCommon('close')}</Button>
@@ -142,12 +159,6 @@ function SettingsDialogContent({
 
 export function SettingsMenuItem({ onSelect }: { onSelect: () => void }) {
   const t = useTranslations('settings');
-  // extend if more settings are added
-  const { speechVoices } = useUserSettings();
-
-  if (speechVoices.length === 0) {
-    return null;
-  }
 
   return (
     <DropdownMenuItem key="profile-menu-settings" onSelect={onSelect} className="text-primary">

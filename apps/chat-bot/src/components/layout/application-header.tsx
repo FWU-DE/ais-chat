@@ -82,6 +82,7 @@ export function ApplicationHeader({
       {userAndContext !== undefined && (
         <>
           <SettingsDialog
+            userId={userAndContext.id}
             open={isSettingsOpen}
             onOpenChange={setIsSettingsOpen}
             restoreFocusRef={profileMenuTriggerRef}
