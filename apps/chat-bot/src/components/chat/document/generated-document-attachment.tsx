@@ -64,12 +64,14 @@ function createImageReferences(
 export function GeneratedDocumentAttachment({
   toolCallId,
   document,
+  fileName,
   fileMapping,
   messageFileMapping,
   sharedChat,
 }: {
   toolCallId: string;
   document: AiActivityDocument;
+  fileName: string;
   fileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>;
   messageFileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>;
   sharedChat?: SharedChatDocumentContext;
@@ -96,7 +98,7 @@ export function GeneratedDocumentAttachment({
             sharedChat: sharedChat && { ...sharedChat, toolCallId },
           },
         ),
-        document.fileName,
+        fileName,
       );
     } catch (error) {
       logError('Generated document could not be created', error, { format: document.format });
@@ -108,11 +110,11 @@ export function GeneratedDocumentAttachment({
 
   return (
     <DisplayFileAttachment
-      fileName={document.fileName}
+      fileName={fileName}
       status={isDownloading ? 'uploading' : 'processed'}
       onDownload={handleDownload}
       downloadDisabled={isDownloading}
-      downloadLabel={tCommon('document.download', { fileName: document.fileName })}
+      downloadLabel={tCommon('document.download', { fileName })}
     />
   );
 }

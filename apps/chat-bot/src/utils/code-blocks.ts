@@ -1,6 +1,8 @@
 import type { Language } from 'linguist-languages';
 import MarkdownIt from 'markdown-it';
 
+import { getFileExtension, limitFileNameBytes } from '@/utils/files/file-name';
+
 // Language of fenced code blocks that are rendered as JSXGraph plots.
 export const PLOT_LANGUAGE = 'jsxgraph-json';
 
@@ -17,8 +19,6 @@ export function getCodeTitle(meta: string | null | undefined) {
 
 const FALLBACK_EXTENSION = '.txt';
 const FALLBACK_FILE_NAME = 'code';
-// Browsers sanitize the name of a download, but Chromium silently saves nothing above ~245 bytes.
-const MAX_FILE_NAME_BYTES = 200;
 
 type LanguageIndex = {
   extensions: Set<string>;
@@ -56,14 +56,9 @@ function getLanguageIndex() {
   return languageIndex;
 }
 
-function getExtension(fileName: string) {
-  const dotIndex = fileName.lastIndexOf('.');
-  return dotIndex === -1 ? '' : fileName.slice(dotIndex);
-}
-
 function isKnownFileName(index: LanguageIndex, fileName: string) {
   const lowerCased = fileName.toLowerCase();
-  return index.fileNames.has(lowerCased) || index.extensions.has(getExtension(lowerCased));
+  return index.fileNames.has(lowerCased) || index.extensions.has(getFileExtension(lowerCased));
 }
 
 function getLanguageExtension(index: LanguageIndex, language: string | undefined) {
@@ -75,16 +70,6 @@ function getLanguageExtension(index: LanguageIndex, language: string | undefined
     : FALLBACK_EXTENSION;
 }
 
-function limitByteLength(fileName: string) {
-  const encoder = new TextEncoder();
-  if (encoder.encode(fileName).length <= MAX_FILE_NAME_BYTES) return fileName;
-
-  const extension = getExtension(fileName);
-  const stem = Array.from(fileName.slice(0, fileName.length - extension.length));
-  while (encoder.encode(stem.join('') + extension).length > MAX_FILE_NAME_BYTES) stem.pop();
-  return stem.join('') + extension;
-}
-
 // A title that is a known file name is used as is, any other title gets the extension of the
 // code block's language, without a title the name is generic.
 export async function getCodeFileName({ language, title }: { language?: string; title?: string }) {
@@ -94,7 +79,7 @@ export async function getCodeFileName({ language, title }: { language?: string; 
   if (title === undefined) {
     return `${FALLBACK_FILE_NAME}${extension}`;
   }
-  return limitByteLength(isKnownFileName(index, title) ? title : `${title}${extension}`);
+  return limitFileNameBytes(isKnownFileName(index, title) ? title : `${title}${extension}`);
 }
 
 // Replaces ```jsxgraph-json blocks with a plain-text description, e.g. for copying or reading aloud.

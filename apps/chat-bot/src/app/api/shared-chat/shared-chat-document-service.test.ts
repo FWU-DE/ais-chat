@@ -39,7 +39,7 @@ function toolResult(result: unknown, toolCallId = 'call-1') {
   return { role: 'tool', content: JSON.stringify(result), toolCalls: null, toolCallId };
 }
 
-const createdResult = { status: 'created', fileName: 'Titel.pdf', format: 'pdf' };
+const createdResult = { status: 'created', fileName: 'Titel.pdf' };
 
 beforeEach(() => {
   vi.clearAllMocks();
