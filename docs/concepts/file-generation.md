@@ -1,0 +1,175 @@
+# File Generation
+
+The `generate_document` tool lets the assistant offer DOCX, PDF, HTML and PPTX files, for example
+worksheets, summaries or teaching material. The file appears below the assistant answer with download button.
+Why it is built this way and which alternatives were rejected is in [the ADR](../adrs/adr-file-generation.md).
+
+## Flow
+
+```text
+User request
+→ top-level LLM calls generate_document with generated content
+→ tool call holds format, title and content
+→ AI Activity stores the document data
+→ client shows the file attachment
+→ on click: client builds DOCX, HTML or PPTX itself; for PDF it sends Markdown to the server
+→ download
+```
+
+The diagram shows what happens on click per format. DOCX, HTML and PPTX are built in the client
+(browser); only PDF is rendered on the server.
+
+```mermaid
+flowchart LR
+    subgraph client["Client (browser)"]
+        start["Download click<br/>createGeneratedDocumentBlob"]
+        docx["markdown-docx.ts<br/>via remark-docx"]
+        html["html-document.ts"]
+        pptx["markdown-pptx.ts<br/>via PptxGenJs"]
+        pdf["markdown-pdf.ts"]
+        blob["Blob"]
+        download["Download"]
+        start -->|DOCX| docx
+        start -->|HTML| html
+        start -->|PPTX| pptx
+        start -->|PDF| pdf
+        docx --> blob
+        html --> blob
+        pptx --> blob
+        blob --> download
+    end
+
+    subgraph server["Server"]
+        api["/api/generate-document/pdf"]
+        sharedApi["/api/v1/shared-chat/<br/>generate-document/pdf<br/>(loads Markdown by toolCallId)"]
+        render["pdf-service.ts"]
+        gotenberg["Gotenberg"]
+        api --> render
+        sharedApi --> render
+        render --> gotenberg
+    end
+
+    pdf -->|"signed in: Markdown, title, images, plots"| api
+    pdf -->|"shared chat: toolCallId, images, plots"| sharedApi
+    gotenberg -->|PDF| blob
+```
+
+- The LLM writes the content. The handler only validates the arguments with Zod and returns metadata (`{ status: 'created', fileName, format }`).
+- The content lives in the tool call and the AI Activity step because the client needs it later. The
+  tool result holds only `status`, `fileName` and `format`, so the content is not stored twice.
+- Generated files are not stored in S3. After a reload the file is built again.
+
+## Client generation
+
+- `createGeneratedDocumentBlob` in `generated-document.ts` is the entry point for the download and passes
+  the content to the correct format renderer.
+- The download button appears only after the message stream has finished (the conversation is saved
+  at the end of the stream and the shared-chat PDF route reads it from the database).
+
+## Prompt
+
+- Format-specific guidance is part of the tool description, not the system prompt.
+- System promt keeps two rools: ask for the format if it was not named before generating content
+  and the behaviour after creating the file.
+- `NO_HORIZONTAL_RULES_IN_PDF` stands at the start of the tool description because otherwise the models
+  follow the general format rule. In PPTX `---` is a wanted slide break, so the ban is PDF only.
+
+## DOCX
+
+```text
+unified → remark-parse → remark-math-extended → remark-gfm → remark-docx
+  plugins: html, latex, image, plot, paddedCodeBlock (Shiki), styledBlocks, symbolFont
+```
+
+- `markdown-docx.ts` is also used by the conversation export (`formatConversationExport`), that way
+  styling stays the same for both.
+- Images go through `loadDocumentImage` (at most 240 px, converted to PNG if needed). Unresolved
+  image targets are fetched directly, including external URLs.
+
+## HTML
+
+- `html-document.ts` (`htmlToBlob`) outputs the full HTML document from the LLM as a blob.
+  The content is always finished HTML, never Markdown.
+- `<img src="attachment://...">` is loaded during the download and replaced by embedded Base64 data so
+  images stay visible when the saved file is opened.
+
+## PDF
+
+```text
+Click → client (markdown-pdf.ts) → POST /api/generate-document/pdf (signed in) or /api/v1/shared-chat/generate-document/pdf
+→ pdf-service.ts (Markdown → sanitized HTML) → Gotenberg (Chromium) → PDF blob → download
+```
+
+**Client (`markdown-pdf.ts`)**
+
+- The Markdown is parsed once with `remark-parse`; image targets and plot blocks are read from the tree
+  and images are loaded and sent as Base64.
+- Signed in, the client sends `markdown`, `title`, `images` and `plots`. In a shared chat it sends to
+  `/api/v1/shared-chat/generate-document/pdf` invite code, entity, session and the `toolCallId`
+  of the document (the activity step ID) plus `images` and `plots`, but neither Markdown nor title.
+
+**Server (`pdf-service.ts`, `route.ts`, `pdf-response.ts`)**
+
+- Markdown is turned into HTML with remark/rehype. Two own plugins (`resolveImageReferences`,
+  `embedPlots`) swap in the data URLs and plot images sent by the client; unknown images are dropped.
+- `rehype-sanitize` allows only `data:` for `src`, so external image URLs never reach the PDF.
+- The HTML goes to Gotenberg (`/forms/chromium/convert/html`) with options set in `pdf-service.ts`.
+
+**Shared chats (`shared-chat-document-service.ts`)**
+
+- There is no signed-in user, so the route accepts no Markdown. `getSharedChatDocument` loads
+  Markdown and title from the stored `generate_document` call with the given `toolCallId`.
+- It checks that the shared chat is active, the session belongs to invite code and entity, and the
+  call was stored with a successful result. Otherwise the route answers 403.
+- Images and plots in the body are not checked against the conversation. They are limited in size and
+  number and pass the sanitizer only as data URLs.
+
+**Operation**
+
+- Gotenberg runs as its own container (`gotenberg/gotenberg:9.5.1-chromium`, port 8002). The URL comes
+  from `GOTENBERG_URL`.
+- Gotenberg has no authentication of its own and must only be reachable inside the internal network.
+- Start options disable JavaScript and all network access
+  (`--chromium-disable-javascript=true`, `--chromium-deny-private-ips=true`,
+  `--chromium-deny-public-ips=true`); local files except `/tmp` are blocked by default.
+
+## PPTX
+
+```text
+Click → markdown-pptx.ts
+→ remark-parse → remark-math-extended → remark-gfm (MDAST)
+→ split into slides → blocks become units with estimated height → paginate → PptxGenJS
+→ only with formulas: open ZIP (JSZip), replace markers with OMML → PPTX blob
+```
+
+The presentation is built in the browser like DOCX. Code is in `apps/chat-bot/src/utils/files/pptx/`.
+
+**Slide structure**
+
+- Every `#` and `##` heading and every `---` starts a slide; the heading becomes the slide title.
+- A first `#` heading with at most one plain text paragraph becomes a title slide, a heading without
+  content a section slide.
+- Titles are placeholders of the slide master, so outline view and screen readers see them as titles.
+
+**Layout and pagination**
+
+- PptxGenJS has no text flow, so each block gets an estimated height. `paginate()` stacks the blocks
+  and starts a continuation slide with the same title when the next one does not fit. Long tables
+  repeat the header row.
+- A single oversized block (for example a long code block) stays on the slide with `fit: 'shrink'`.
+
+**Design**
+
+- Colors and fonts are theme references, so a different design in PowerPoint restyles the whole deck.
+  They resolve against the default theme PptxGenJS writes (Office color scheme, Calibri).
+
+**Formulas**
+
+- PptxGenJS writes no Office math (OMML). Each formula becomes a marker run (`@@MATH<n>@@`) that is
+  replaced in the slide XML after `pptx.write()` (`pptx-math.ts`). Without formulas the file is not
+  reopened as ZIP.
+- The conversion chain is the same as in the DOCX export: LaTeX → MathML (KaTeX) → OMML
+  (`mathml2omml`). If a formula cannot be converted it stays as LaTeX text.
+- `pptx-math.ts` corrects output of `mathml2omml` that PowerPoint rejects or renders wrongly (for
+  example the Word-only `<w:rPr/>` and unescaped `<` and `&`, which make PowerPoint report the file as
+  damaged). The comments there explain each correction.
