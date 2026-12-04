@@ -23,18 +23,6 @@ function logError(message: string, error: unknown) {
   console.error(message, error);
 }
 
-function joinAgentLoopTexts(texts: string[]): string {
-  return texts.reduce((joined, text) => {
-    if (text.length === 0) {
-      return joined;
-    }
-    if (joined.length > 0 && !joined.endsWith('\n\n')) {
-      return `${joined}\n\n${text}`;
-    }
-    return joined + text;
-  }, '');
-}
-
 /** Derives the running totals from the recorded per-model usages, so they can never drift apart. */
 function sumModelUsages(modelUsages: ModelUsage[]): { usage: TokenUsage; priceInCents: number } {
   return modelUsages.reduce(
@@ -66,10 +54,6 @@ type RunAgentLoopParams = {
     name: string;
     result: ToolResult | ToolErrorResult;
   }) => void;
-  onToolResultWithTextOffset?: (
-    result: { toolCallId: string; name: string; result: ToolResult | ToolErrorResult },
-    text: { textOffset: number; textSoFar: string },
-  ) => void;
   /** Allows a caller to treat a successful non-text tool result as a meaningful response. */
   hasMeaningfulToolResult?: (result: {
     toolCallId: string;
@@ -118,7 +102,6 @@ export function runAgentLoop({
   onReasoningSummary,
   onToolCalls,
   onToolResult,
-  onToolResultWithTextOffset,
   hasMeaningfulToolResult,
   onComplete,
   onError,
@@ -348,17 +331,7 @@ export function runAgentLoop({
                       name: toolCall.name,
                       result,
                     };
-                    const textSoFar = joinAgentLoopTexts(
-                      loopMessages
-                        .slice(messages.length)
-                        .filter((message) => message.role === 'assistant' && message.toolCalls)
-                        .map((message) => message.content),
-                    );
                     onToolResult?.(toolResultEvent);
-                    onToolResultWithTextOffset?.(toolResultEvent, {
-                      textOffset: textSoFar.length,
-                      textSoFar,
-                    });
                     if (hasMeaningfulToolResult?.(toolResultEvent)) {
                       hasMeaningfulToolOutput = true;
                     }

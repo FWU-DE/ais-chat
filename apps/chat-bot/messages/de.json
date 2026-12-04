@@ -256,7 +256,7 @@
       "create_plot": "Grafik erstellt",
       "generate_document": "Datei erstellt",
       "list_models": "KI-Modelle abgerufen",
-      "generate_image": "Bild erstellt"
+      "generate_image": "Bild generieren"
     }
   },
   "file-interaction": {

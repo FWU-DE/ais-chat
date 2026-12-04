@@ -1,5 +1,6 @@
 import type { ToolCall, ToolErrorResult, ToolResult } from '@ais-chat/ai-core/chat/types';
 
+import { TOOL_NAMES } from '@/types/tool-names';
 import type { AiActivityOptions } from '@/utils/chat/ai-activity';
 import { createAiActivityCollector } from '@/utils/chat/ai-activity';
 import { encodeChatStreamEvent } from '@/utils/streaming';
@@ -20,7 +21,12 @@ export function createAiActivityStream(
 
   return {
     onToolCalls: (toolCalls: ToolCall[]) => {
-      collector.addToolCalls(toolCalls);
+      if (
+        collector.addToolCalls(toolCalls) &&
+        toolCalls.some((toolCall) => toolCall.name === TOOL_NAMES.generateImage)
+      ) {
+        publish();
+      }
     },
     onReasoningSummary: (delta: string, part?: { itemId: string; summaryIndex: number }) => {
       collector.addReasoningSummary(delta, part);

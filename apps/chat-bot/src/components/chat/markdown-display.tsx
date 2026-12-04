@@ -1,7 +1,8 @@
 import 'katex/dist/katex.min.css';
 
 import katex from 'katex';
-import Markdown, { type Components } from 'react-markdown';
+import type { Ref } from 'react';
+import Markdown, { type Components, defaultUrlTransform } from 'react-markdown';
 import RehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import RemarkMathPlugin from 'remark-math-extended';
@@ -15,6 +16,8 @@ import { JSXGRAPH_PLOT_HNAME, rehypeJsxGraphPlot } from './plot/rehype-jsxgraph-
 type MarkdownDisplayProps = {
   children: string;
   className?: string;
+  contentRef?: Ref<HTMLDivElement>;
+  generatedImageFileIds?: ReadonlySet<string>;
   /** Per-element Tailwind class overrides, merged over the default styles. */
   elementClassName?: { [Key in keyof Components]?: string };
 };
@@ -26,6 +29,8 @@ const KATEX_RENDER_OPTIONS = {
 export default function MarkdownDisplay({
   children,
   className,
+  contentRef,
+  generatedImageFileIds,
   elementClassName,
 }: MarkdownDisplayProps) {
   // remove the top-padding for the immediate sibling element following an hr to ensure the hr has symmetric top/bottom padding
@@ -33,6 +38,7 @@ export default function MarkdownDisplay({
 
   return (
     <div
+      ref={contentRef}
       className={cn(
         'w-full min-w-0 wrap-break-word text-base',
         removeTopPaddingAfterHrClass,
@@ -42,7 +48,38 @@ export default function MarkdownDisplay({
       <Markdown
         remarkPlugins={[RemarkMathPlugin, remarkGfm]}
         rehypePlugins={[[RehypeKatex, KATEX_RENDER_OPTIONS], rehypeJsxGraphPlot]}
+        urlTransform={(url) => (url.startsWith('attachment://') ? url : defaultUrlTransform(url))}
         components={{
+          img({ src, alt, ...props }) {
+            const source = typeof src === 'string' ? src : '';
+            if (source.startsWith('attachment://')) {
+              let fileId = '';
+              try {
+                fileId = decodeURIComponent(source.slice('attachment://'.length));
+              } catch {
+                return null;
+              }
+              if (
+                !generatedImageFileIds?.has(fileId) ||
+                !/^file_generated_[A-Za-z0-9_-]+$/.test(fileId)
+              ) {
+                return null;
+              }
+              return (
+                // The route verifies ownership; only a per-message file mapping can authorize this ID.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={`/api/files/${encodeURIComponent(fileId)}/scaled-image?width=768&height=768`}
+                  alt={alt ?? ''}
+                  className="my-3 h-auto max-h-[70vh] max-w-[min(100%,400px)] rounded-lg object-contain"
+                  {...props}
+                  data-chat-generated-image=""
+                />
+              );
+            }
+            // eslint-disable-next-line @next/next/no-img-element
+            return <img src={src} alt={alt ?? ''} {...props} />;
+          },
           // eslint-disable-next-line @typescript-eslint/no-unused-vars
           h1({ children, className, node, ...props }) {
             return (

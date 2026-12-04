@@ -6,7 +6,12 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { type ChatStatus, type UIMessage } from '@/types/chat';
 import { TOOL_NAMES } from '@/types/tool-names';
+import {
+  getGeneratedImageFileIds,
+  replaceGeneratedImageMarkdown,
+} from '@/utils/chat/generated-image';
 import { replacePlotBlocks } from '@/utils/code-blocks';
+import { copyChatReply } from '@/utils/files/chat-clipboard';
 import type { SharedChatDocumentContext } from '@/utils/files/generated-document';
 import { isImageFile } from '@/utils/files/generic';
 import { cn } from '@/utils/tailwind';
@@ -15,7 +20,6 @@ import useBreakpoints from '../hooks/use-breakpoints';
 import { AiActivityPanel } from './activity/ai-activity';
 import DisplayFileAttachment from './display-file-attachment';
 import { GeneratedDocumentAttachment } from './document/generated-document-attachment';
-import { GeneratedImage } from './generated-image';
 import MarkdownDisplay from './markdown-display';
 import { MessageActions } from './message-actions';
 import MessageImageAttachment, { type MessageFileModel } from './message-image-attachment';
@@ -82,6 +86,7 @@ export function ChatBox({
   const { isAtLeast } = useBreakpoints();
   const tCommon = useTranslations('common');
   const [isTextVisible, setIsTextVisible] = useState(false);
+  const messageContentRef = useRef<HTMLDivElement>(null);
 
   const userClassName =
     message.role === 'user'
@@ -93,12 +98,25 @@ export function ChatBox({
   const messageFiles = messageFileMapping?.get(message.id);
   // Prefer persisted files, overlaying an existing preview URL when available.
   // Fall back to message-associated files when no persisted entry exists.
-  const allFiles =
-    dbFiles?.map((file) => {
-      const localUrl = messageFiles?.find((messageFile) => messageFile.id === file.id)?.localUrl;
-      return localUrl === undefined ? file : { ...file, localUrl };
-    }) ?? messageFiles;
+  const allFiles = useMemo(
+    () =>
+      dbFiles?.map((file) => {
+        const localUrl = messageFiles?.find((messageFile) => messageFile.id === file.id)?.localUrl;
+        return localUrl === undefined ? file : { ...file, localUrl };
+      }) ?? messageFiles,
+    [dbFiles, messageFiles],
+  );
   const hasFiles = allFiles !== undefined && allFiles.length > 0;
+  const generatedImageFileIds = useMemo(() => {
+    const fileIds =
+      message.role === 'assistant'
+        ? getGeneratedImageFileIds((allFiles ?? []).map((file) => file.id))
+        : new Set<string>();
+    if (message.role === 'assistant' && message.generatedImageFileId !== undefined) {
+      fileIds.add(message.generatedImageFileId);
+    }
+    return fileIds;
+  }, [allFiles, message.generatedImageFileId, message.role]);
 
   const parsedUrls =
     message.role === 'user' ? (utils.url.parseHyperlinks(message.content) ?? []) : [];
@@ -120,14 +138,13 @@ export function ChatBox({
       <div className="flex w-full min-w-0 flex-col items-end gap-4 self-end pb-0 pt-0 mb-4">
         {/* Display images */}
         {imageFiles.length > 0 && (
-          <div className="flex w-full min-w-0 flex-row flex-wrap justify-end gap-2">
+          <div className="flex flex-row gap-2 overflow-auto">
             {imageFiles.map((file) => (
               // The authenticated scaled-image fallback only works for files owned by the current user (fileMapping).
               <MessageImageAttachment
                 file={file}
                 key={file.id}
                 allowFallbackUrl={fileMapping !== undefined}
-                className="max-w-[min(20rem,100%)]"
               />
             ))}
           </div>
@@ -172,26 +189,31 @@ export function ChatBox({
   const margin =
     allFiles !== undefined || userWebSources.length > 0 || AiActivity !== null ? 'm-0 mt-4' : 'm-4';
 
-  // Keep copied text limited to message text while speech also describes generated images.
+  // Keep image markup out of the clipboard's plain-text representation.
   const plainText = useMemo(() => {
     const replacePlots = (content: string) =>
       replacePlotBlocks(content, (title) =>
         title ? tCommon('plot.description', { title }) : tCommon('plot.label'),
       );
-    return replacePlots(message.content);
-  }, [message.content, tCommon]);
+    return replacePlots(
+      replaceGeneratedImageMarkdown(message.content, generatedImageFileIds, () => ''),
+    );
+  }, [message.content, generatedImageFileIds, tCommon]);
   const speechText = useMemo(() => {
-    if (message.role !== 'assistant' || !message.generatedImage) {
+    if (message.role !== 'assistant' || generatedImageFileIds.size === 0) {
       return plainText;
     }
-
-    const offset = Math.max(0, Math.min(message.generatedImage.textOffset, message.content.length));
     const replacePlots = (content: string) =>
       replacePlotBlocks(content, (title) =>
         title ? tCommon('plot.description', { title }) : tCommon('plot.label'),
       );
-    return `${replacePlots(message.content.slice(0, offset))}\n\n${message.generatedImage.altText}\n\n${replacePlots(message.content.slice(offset))}`;
-  }, [message.content, message.generatedImage, message.role, plainText, tCommon]);
+    const withImageAlt = replaceGeneratedImageMarkdown(
+      message.content,
+      generatedImageFileIds,
+      (alt) => alt,
+    );
+    return replacePlots(withImageAlt);
+  }, [message.content, generatedImageFileIds, message.role, plainText, tCommon]);
 
   const isAssistantSpeechOnly = message.role === 'assistant' && speechOnly;
   const isInitialMessage = message.id === 'initial-message';
@@ -240,6 +262,12 @@ export function ChatBox({
       onToggleText={() => setIsTextVisible((visible) => !visible)}
       showAudioPlayer={showAudioPlayer}
       onToggleAudioPlayer={() => setShowAudioPlayer((visible) => !visible)}
+      copyContent={
+        !isAssistantSpeechOnly || isTextVisible
+          ? () => copyChatReply(messageContentRef.current, plainText)
+          : undefined
+      }
+      copyDisabled={plainText.trim().length === 0 && isAssistantSpeechOnly && !isTextVisible}
     />
   ) : null;
 
@@ -262,19 +290,12 @@ export function ChatBox({
 
   const messageContent = (
     <PlotStreamingContext.Provider value={status === 'streaming' && isLastNonUser}>
-      {message.role === 'assistant' && message.generatedImage ? (
-        <>
-          <MarkdownDisplay>
-            {message.content.slice(0, message.generatedImage.textOffset)}
-          </MarkdownDisplay>
-          <GeneratedImage image={message.generatedImage} />
-          <MarkdownDisplay>
-            {message.content.slice(message.generatedImage.textOffset)}
-          </MarkdownDisplay>
-        </>
-      ) : (
-        <MarkdownDisplay>{message.content}</MarkdownDisplay>
-      )}
+      <MarkdownDisplay
+        contentRef={messageContentRef}
+        generatedImageFileIds={message.role === 'assistant' ? generatedImageFileIds : undefined}
+      >
+        {message.content}
+      </MarkdownDisplay>
       <SelectionBarrier />
     </PlotStreamingContext.Provider>
   );

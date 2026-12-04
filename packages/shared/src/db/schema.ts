@@ -157,8 +157,6 @@ export const conversationRoleEnum = pgEnum('conversation_role', conversationRole
 export const conversationGeneratedImageSchema = z.object({
   fileId: z.string(),
   altText: z.string(),
-  // JavaScript string offset (UTF-16 code units) in the fully merged message text.
-  textOffset: z.number().int().nonnegative(),
 });
 export type ConversationGeneratedImage = z.infer<typeof conversationGeneratedImageSchema>;
 

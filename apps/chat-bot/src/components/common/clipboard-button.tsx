@@ -12,6 +12,7 @@ import { useToast } from './toast';
 
 type CopyToClipboardButtonProps = {
   text: string;
+  copyContent?: () => Promise<void>;
   className?: string;
   children?: ReactNode;
   variant?: ComponentProps<typeof Button>['variant'];
@@ -24,6 +25,7 @@ type CopyToClipboardButtonProps = {
 
 export default function CopyToClipboardButton({
   text,
+  copyContent,
   className,
   children,
   variant = 'ghost',
@@ -53,7 +55,11 @@ export default function CopyToClipboardButton({
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(text);
+      if (copyContent) {
+        await copyContent();
+      } else {
+        await navigator.clipboard.writeText(text);
+      }
       setIsCopied(true);
       toast.success(t('copy-clipboard-success'));
     } catch {

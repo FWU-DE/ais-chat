@@ -28,6 +28,7 @@ export type SendMessageFn = (params: {
   modelId: string;
   fileIds?: string[];
   sharedSessionId?: string;
+  signal?: AbortSignal;
 }) => Promise<ServerActionResult<SendMessageResult>>;
 
 type ChatRequestContext = Pick<Parameters<SendMessageFn>[0], 'fileIds' | 'sharedSessionId'>;
@@ -124,7 +125,8 @@ export function useAisChat({
       setStatus('submitted');
       setError(null);
       setActivitySteps([]);
-      abortControllerRef.current = new AbortController();
+      const abortController = new AbortController();
+      abortControllerRef.current = abortController;
 
       // Add user message immediately
       const baseMessages = existingMessages ?? messages;
@@ -139,6 +141,7 @@ export function useAisChat({
           modelId,
           fileIds,
           sharedSessionId,
+          signal: abortController.signal,
         });
 
         if (!actionResult.success) {
@@ -171,11 +174,7 @@ export function useAisChat({
         };
 
         // Stream the response using native ReadableStream
-        for await (const content of readTextStream(result.stream)) {
-          if (abortControllerRef.current?.signal.aborted) {
-            break;
-          }
-
+        for await (const content of readTextStream(result.stream, abortController.signal)) {
           if (content !== undefined && content !== null) {
             const streamEvent = decodeChatStreamEvent(content);
 
@@ -213,7 +212,8 @@ export function useAisChat({
                 if (updated[lastIdx]?.role === 'assistant') {
                   updated[lastIdx] = {
                     ...updated[lastIdx]!,
-                    generatedImage: streamEvent.image,
+                    content: streamEvent.content,
+                    generatedImageFileId: streamEvent.fileId,
                   };
                 }
                 return updated;
@@ -248,6 +248,11 @@ export function useAisChat({
         setActivitySteps([]);
         setStatus('ready');
       } catch (err) {
+        if (abortController.signal.aborted) {
+          setStatus('ready');
+          setError(null);
+          return;
+        }
         const error = err instanceof Error ? err : new Error('Unknown error');
         setError(error);
         setStatus('error');
@@ -258,13 +263,19 @@ export function useAisChat({
         // Remove the assistant placeholder on error
         setMessages((prev) => {
           const last = prev[prev.length - 1];
-          if (last?.role === 'assistant' && last.content === '') {
+          if (
+            last?.role === 'assistant' &&
+            last.content === '' &&
+            last.generatedImageFileId === undefined
+          ) {
             return prev.slice(0, -1);
           }
           return prev;
         });
       } finally {
-        abortControllerRef.current = null;
+        if (abortControllerRef.current === abortController) {
+          abortControllerRef.current = null;
+        }
       }
     },
     [messages, modelId, modelName, sendMessage, onError, onFinish],

@@ -29,6 +29,7 @@ export type ImageGenerationInputImage = {
 export type ImageGenerationRequestOptions = {
   size: string; // e.g. "1024x1024", "1536x1024", "1408x768"
   inputImages?: ImageGenerationInputImage[];
+  abortSignal?: AbortSignal;
 };
 
 export type ImageGenerationFn = (args: {

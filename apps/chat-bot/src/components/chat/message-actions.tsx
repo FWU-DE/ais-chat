@@ -32,6 +32,8 @@ export function MessageActions({
   showAudioPlayer,
   onToggleAudioPlayer,
   files,
+  copyContent,
+  copyDisabled,
 }: {
   message: UIMessage;
   plainText: string;
@@ -39,6 +41,8 @@ export function MessageActions({
   conversationId?: string;
   characterName?: string;
   files: ConversationDownloadFile[];
+  copyContent?: () => Promise<void>;
+  copyDisabled: boolean;
   regenerateMessage: () => void;
   canRegenerateMessage: boolean;
   isSpeechModelEnabled: boolean;
@@ -66,10 +70,11 @@ export function MessageActions({
     >
       <CopyToClipboardButton
         text={plainText}
+        copyContent={copyContent}
         size="icon-sm"
         title={tCommon('message-copy')}
         aria-label={tCommon('message-copy')}
-        disabled={message.content.length === 0 && message.generatedImage !== undefined}
+        disabled={copyDisabled}
       />
       {conversationId !== undefined &&
         !isInitialMessage &&

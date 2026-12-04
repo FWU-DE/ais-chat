@@ -13,6 +13,7 @@ import { useToast } from '@/components/common/toast';
 import Spinner from '@/components/icons/spinner';
 import { downloadFileFromBlob } from '@/utils/files/blob-download';
 import {
+  createConversationExportImageReferences,
   createConversationExportMessages,
   formatConversationExport,
   markdownToDocxBlob,
@@ -44,6 +45,7 @@ export async function fetchConversationDownload({
   modelName,
 }: DownloadConversationParams) {
   const exportMessages = createConversationExportMessages({ messages, fileMapping });
+  const imageReferences = createConversationExportImageReferences({ messages, fileMapping });
   const createdAtISOString = createdAt.toISOString();
   const gptName = characterName ?? 'AIS.chat';
   const conversationName = conversationTitle ?? 'Konversation';
@@ -54,6 +56,7 @@ export async function fetchConversationDownload({
         createdAt: createdAtISOString,
         modelName: modelName ?? 'AIS.chat',
         conversationTitle,
+        imageReferencesByMessage: imageReferences,
       }),
     ),
     fileName: `${createdAtISOString.slice(0, 10)} ${gptName} Gespräch über ${conversationName}.docx`,

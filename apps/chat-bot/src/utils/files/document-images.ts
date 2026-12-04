@@ -6,6 +6,26 @@ export function getDocumentAttachmentReference(fileId: string) {
   return `attachment://${encodeURIComponent(fileId)}`;
 }
 
+export function mapDocumentAttachmentReference(
+  reference: string,
+  references: DocumentImageReferences,
+): string | undefined {
+  const directReference = references.get(reference);
+  if (directReference !== undefined) {
+    return directReference;
+  }
+
+  if (!reference.startsWith('attachment://')) {
+    return undefined;
+  }
+
+  try {
+    return references.get(getDocumentAttachmentReference(decodeURIComponent(reference.slice(13))));
+  } catch {
+    return undefined;
+  }
+}
+
 export function arrayBufferToBase64(data: ArrayBuffer) {
   const bytes = new Uint8Array(data);
   let binary = '';

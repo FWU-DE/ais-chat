@@ -61,6 +61,7 @@ import { UserAndContext } from '@/auth/types';
 import { ChatMessage, SendMessageResult } from '@/types/chat';
 import { TOOL_NAMES } from '@/types/tool-names';
 import { convertMessageModelToMessage } from '@/utils/chat/messages';
+import { getDocumentAttachmentReference } from '@/utils/files/document-images';
 import { deepEqual } from '@/utils/object';
 import { createTextStream, encodeChatStreamEvent } from '@/utils/streaming';
 
@@ -74,7 +75,6 @@ import { buildTools } from './build-tools';
 import { prepareAgentMessages } from './prepare-agent-messages';
 import { constructChatSystemPrompt } from './system-prompt';
 import {
-  GENERATED_IMAGE_PLACEHOLDER,
   type GeneratedImageToolOptions,
   generatedImageToolResultSchema,
 } from './tools/generate-image-tool';
@@ -105,33 +105,6 @@ function ensureConversationCustomChatIdsMatch({
   if (!deepEqual(incomingIds, storedIds)) {
     throw new NotFoundError('Conversation not found');
   }
-}
-
-function generatedImageMarkdownPattern(fileId: string): RegExp {
-  const escapedFileId = fileId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(
-    `!\\[[^\\]]*\\]\\([^)]*?${escapedFileId}(?:/scaled-image)?(?:\\?[^)]*)?\\)`,
-    'g',
-  );
-}
-
-function stripGeneratedImageMarkup(text: string, fileIds: readonly string[]): string {
-  let result = fileIds.length > 0 ? text.replaceAll(GENERATED_IMAGE_PLACEHOLDER, '') : text;
-  for (const fileId of fileIds) {
-    result = result.replace(generatedImageMarkdownPattern(fileId), '');
-  }
-  return result;
-}
-
-function findGeneratedImageMarkdownIndex(text: string, fileIds: readonly string[]): number {
-  let earliestIndex = -1;
-  for (const fileId of fileIds) {
-    const match = generatedImageMarkdownPattern(fileId).exec(text);
-    if (match?.index !== undefined && (earliestIndex === -1 || match.index < earliestIndex)) {
-      earliestIndex = match.index;
-    }
-  }
-  return earliestIndex;
 }
 
 /**
@@ -212,6 +185,7 @@ export async function sendChatMessage({
   assistantId,
   fileIds,
   user,
+  requestSignal,
 }: {
   conversationId: string;
   messages: ChatMessage[];
@@ -221,6 +195,7 @@ export async function sendChatMessage({
   assistantId?: string;
   fileIds?: string[];
   user: UserAndContext;
+  requestSignal?: AbortSignal;
 }): Promise<SendMessageResult> {
   if (fileIds && fileIds.length > 0) {
     const ownsAllFiles = await Promise.all(
@@ -455,90 +430,18 @@ export async function sendChatMessage({
     apiKeyId,
   });
 
-  const { stream, signal: generationSignal, update, done, error: streamError } = createTextStream();
+  const {
+    stream,
+    signal: generationSignal,
+    update,
+    done,
+    error: streamError,
+  } = createTextStream({ requestSignal });
 
   const stagedGeneratedImages = new Map<
     string,
     { fileId: string; data: Buffer; altText: string }
   >();
-  let pendingGeneratedImageText = '';
-
-  function streamSafeAssistantText(chunk: string, flush = false) {
-    let source = pendingGeneratedImageText + chunk;
-    pendingGeneratedImageText = '';
-    let output = '';
-    const imageIds = Array.from(stagedGeneratedImages.keys());
-
-    while (source.length > 0) {
-      const placeholderIndex = source.indexOf(GENERATED_IMAGE_PLACEHOLDER);
-      const markdownIndex = source.indexOf('![');
-      const nextIndex = [placeholderIndex, markdownIndex]
-        .filter((index) => index >= 0)
-        .sort((left, right) => left - right)[0];
-
-      if (nextIndex === undefined) {
-        if (flush) {
-          output += source;
-          source = '';
-          break;
-        }
-
-        let heldSuffixLength = source.endsWith('!') ? 1 : 0;
-        const maxPlaceholderPrefix = Math.min(
-          source.length,
-          GENERATED_IMAGE_PLACEHOLDER.length - 1,
-        );
-        for (let length = maxPlaceholderPrefix; length > heldSuffixLength; length -= 1) {
-          if (GENERATED_IMAGE_PLACEHOLDER.startsWith(source.slice(-length))) {
-            heldSuffixLength = length;
-            break;
-          }
-        }
-        output += source.slice(0, source.length - heldSuffixLength);
-        pendingGeneratedImageText = source.slice(source.length - heldSuffixLength);
-        source = '';
-        break;
-      }
-
-      output += source.slice(0, nextIndex);
-      if (nextIndex === placeholderIndex) {
-        if (generatedImageRecords.size === 0) {
-          if (flush) {
-            output += GENERATED_IMAGE_PLACEHOLDER;
-            source = source.slice(nextIndex + GENERATED_IMAGE_PLACEHOLDER.length);
-            continue;
-          }
-          pendingGeneratedImageText = source;
-          source = '';
-          break;
-        }
-        source = source.slice(nextIndex + GENERATED_IMAGE_PLACEHOLDER.length);
-        continue;
-      }
-
-      const closeAltIndex = source.indexOf('](', nextIndex + 2);
-      const closeMarkdownIndex = closeAltIndex < 0 ? -1 : source.indexOf(')', closeAltIndex + 2);
-      if (closeMarkdownIndex < 0) {
-        if (flush || source.length > 8192) {
-          output += source;
-        } else {
-          pendingGeneratedImageText = source;
-        }
-        source = '';
-        break;
-      }
-
-      const markdown = source.slice(nextIndex, closeMarkdownIndex + 1);
-      if (!imageIds.some((fileId) => generatedImageMarkdownPattern(fileId).test(markdown))) {
-        output += markdown;
-      }
-      source = source.slice(closeMarkdownIndex + 1);
-    }
-
-    if (output.length > 0) {
-      update(output);
-    }
-  }
 
   const imageGenerationAllowed =
     user.userRole === 'teacher' &&
@@ -621,7 +524,10 @@ export async function sendChatMessage({
 
   const assistantMessageId = crypto.randomUUID();
   const assistantMessageOrderNumber = userMessageOrderNumber + 1;
-  const generatedImageRecords = new Map<string, ConversationGeneratedImage>();
+  const generatedImageRecords = new Map<
+    string,
+    ConversationGeneratedImage & { toolCallId: string; reference: string; markdown: string }
+  >();
   let generatedImagesPersisted = false;
 
   async function cleanupUnpersistedGeneratedImages() {
@@ -712,16 +618,6 @@ export async function sendChatMessage({
     if (generatedImageEntries.length > 1) {
       throw new Error('Only one generated image can be persisted per assistant response');
     }
-    const generatedImageFileIds = generatedImageEntries.map(([fileId]) => fileId);
-    const displayTexts = agentLoopMessages
-      .filter(
-        (message, index) =>
-          message.role === 'assistant' &&
-          (index === finalMessageIndex || (message.toolCalls?.length ?? 0) > 0),
-      )
-      .map((message) => message.content);
-    const mergedDisplayText = joinAgentLoopTexts(displayTexts);
-
     // Persist tool call/result messages and the final assistant message in one query
     const messagesToInsert: InsertConversationMessageModel[] = agentLoopMessages.map(
       (msg, index) => ({
@@ -729,7 +625,7 @@ export async function sendChatMessage({
         ...(index === finalMessageIndex
           ? { id: assistantMessageId, reasoningSummary: reasoningSummary ?? null }
           : {}),
-        content: stripGeneratedImageMarkup(msg.content, generatedImageFileIds),
+        content: msg.content,
         role: msg.role,
         userId: user.id,
         orderNumber: assistantMessageOrderNumber + index,
@@ -744,22 +640,54 @@ export async function sendChatMessage({
 
     if (generatedImageEntries.length === 1) {
       const [fileId, recordedImage] = generatedImageEntries[0]!;
-      const placeholderIndex = mergedDisplayText.indexOf(GENERATED_IMAGE_PLACEHOLDER);
-      const markdownIndex = findGeneratedImageMarkdownIndex(
-        mergedDisplayText,
-        generatedImageFileIds,
+      const expectedReference = getDocumentAttachmentReference(fileId);
+      if (recordedImage.fileId !== fileId || recordedImage.reference !== expectedReference) {
+        throw new Error('Generated image tool result does not match its staged file');
+      }
+      const referencePattern = new RegExp(
+        `!\\[((?:\\\\.|[^\\]])*)\\]\\(${expectedReference.replace(/[.*+?^${}()|[\\]\\]/g, '\\$&')}(?:\\s+"[^"]*")?\\)`,
+        'g',
       );
-      const placementIndex =
-        placeholderIndex >= 0 ? placeholderIndex : markdownIndex >= 0 ? markdownIndex : -1;
+      let foundReference = false;
+      for (const message of messagesToInsert) {
+        if (message.role !== 'assistant') {
+          continue;
+        }
+        message.content = message.content.replace(referencePattern, () => {
+          if (foundReference) {
+            return '';
+          }
+          foundReference = true;
+          return recordedImage.markdown;
+        });
+      }
+      if (!foundReference) {
+        const toolBoundaryIndex = agentLoopMessages.findIndex((message) =>
+          message.toolCalls?.some((call) => call.id === recordedImage.toolCallId),
+        );
+        const callMessage = messagesToInsert[toolBoundaryIndex];
+        if (callMessage) {
+          callMessage.content = joinAgentLoopTexts([callMessage.content, recordedImage.markdown]);
+        } else {
+          const finalMessage = messagesToInsert[finalMessageIndex];
+          if (!finalMessage) {
+            throw new Error('Generated image assistant message is missing');
+          }
+          finalMessage.content = joinAgentLoopTexts([finalMessage.content, recordedImage.markdown]);
+        }
+      }
+      const mergedDisplayText = joinAgentLoopTexts(
+        messagesToInsert
+          .filter(
+            (message, index) =>
+              message.role === 'assistant' &&
+              (index === finalMessageIndex || (message.toolCalls?.length ?? 0) > 0),
+          )
+          .map((message) => message.content),
+      );
       const generatedImage: ConversationGeneratedImage = {
-        ...recordedImage,
-        textOffset:
-          placementIndex >= 0
-            ? stripGeneratedImageMarkup(
-                mergedDisplayText.slice(0, placementIndex),
-                generatedImageFileIds,
-              ).length
-            : recordedImage.textOffset,
+        fileId,
+        altText: recordedImage.altText,
       };
       const finalMessage = messagesToInsert[finalMessageIndex];
       if (!finalMessage) {
@@ -784,14 +712,19 @@ export async function sendChatMessage({
       generatedImagesPersisted = true;
 
       // Stream only after the assistant messages, file row, mapping, and metadata are durable.
-      update(encodeChatStreamEvent({ type: 'generated_image', image: generatedImage }));
+      update(
+        encodeChatStreamEvent({ type: 'generated_image', fileId, content: mergedDisplayText }),
+      );
     } else {
       await dbInsertChatContentBatch(messagesToInsert);
     }
 
     await cleanupUnpersistedGeneratedImages();
 
-    if (messages.length <= 2 || activeConversation.name === null) {
+    const isFirstTurn = !activeConversationMessages.some(
+      (message) => message.role === 'user' && message.id !== activeUserMessage.id,
+    );
+    if (isFirstTurn || activeConversation.name === null) {
       const chatTitle = await getChatTitle({
         modelId: auxiliaryModel.id,
         apiKeyId: activeAuxiliaryModelAndApiKey.apiKeyId,
@@ -834,7 +767,6 @@ export async function sendChatMessage({
     billedUsage: { usage: TokenUsage; priceInCents: number; modelUsages: ModelUsage[] },
     agentLoopMessages: AiCoreMessage[],
   ) {
-    streamSafeAssistantText('', true);
     try {
       if (hasPersistableAgentLoopOutput(agentLoopMessages)) {
         await persistAssistantMessage({
@@ -862,25 +794,39 @@ export async function sendChatMessage({
     toolRegistry: tools.toolRegistry,
     agentName: resolveAgentNameForTracing({ characterId, learningScenarioId, assistantId }),
     abortSignal: generationSignal,
-    onTextChunk: streamSafeAssistantText,
+    onTextChunk: update,
     onReasoningSummary: aiActivity.onReasoningSummary,
     onToolCalls: aiActivity.onToolCalls,
     onToolResult: (event) => {
       aiActivity.onToolResult(event);
-    },
-    onToolResultWithTextOffset: (event, { textSoFar }) => {
       if (event.name !== TOOL_NAMES.generateImage) {
         return;
       }
-      const generatedImage = generatedImageToolResultSchema.safeParse(event.result);
-      const fileId = Array.from(stagedGeneratedImages.keys())[0];
-      if (generatedImage.success && fileId) {
+      const result = generatedImageToolResultSchema.safeParse(event.result);
+      if (result.success && stagedGeneratedImages.has(result.data.fileId)) {
+        const { fileId, imageReference, markdown, altText } = result.data;
+        const stagedImage = stagedGeneratedImages.get(fileId);
+        const escapedAltText = altText
+          .replaceAll('\\', '\\\\')
+          .replaceAll('[', '\\[')
+          .replaceAll(']', '\\]')
+          .replaceAll('\n', ' ')
+          .replaceAll('\r', ' ');
+        if (
+          !stagedImage ||
+          stagedImage.altText !== altText ||
+          imageReference !== getDocumentAttachmentReference(fileId) ||
+          markdown !== `![${escapedAltText}](${imageReference})`
+        ) {
+          return;
+        }
         generatedImageRecords.set(fileId, {
           fileId,
-          altText: generatedImage.data.altText,
-          textOffset: stripGeneratedImageMarkup(textSoFar, [fileId]).length,
+          altText,
+          toolCallId: event.toolCallId,
+          reference: imageReference,
+          markdown,
         });
-        streamSafeAssistantText('');
       }
     },
     hasMeaningfulToolResult: (event) => {
@@ -888,10 +834,13 @@ export async function sendChatMessage({
         return false;
       }
       const result = generatedImageToolResultSchema.safeParse(event.result);
-      return result.success && stagedGeneratedImages.size > 0;
+      return (
+        result.success &&
+        stagedGeneratedImages.has(result.data.fileId) &&
+        result.data.imageReference === getDocumentAttachmentReference(result.data.fileId)
+      );
     },
     onComplete: async ({ usage, priceInCents, modelUsages, agentLoopMessages }) => {
-      streamSafeAssistantText('', true);
       try {
         aiActivity.finish();
         await persistAssistantMessage({

@@ -115,6 +115,7 @@ export function constructAzureImageGenerationFn(model: AiModel): ImageGeneration
                   },
                   {
                     path: `/openai/deployments/${deployment}/images/edits`,
+                    ...(params.options?.abortSignal ? { signal: params.options.abortSignal } : {}),
                   },
                 )
               : await client.images.generate(
@@ -126,6 +127,7 @@ export function constructAzureImageGenerationFn(model: AiModel): ImageGeneration
                   },
                   {
                     path: `/openai/deployments/${deployment}/images/generations`,
+                    ...(params.options?.abortSignal ? { signal: params.options.abortSignal } : {}),
                   },
                 );
 

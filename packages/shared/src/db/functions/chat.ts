@@ -2,6 +2,7 @@ import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 
 import { logError } from '../../logging/logging';
 import { isNotNull } from '../../utils/guard';
+import { getImageContentType } from '../../utils/image-content-type';
 import { db } from '..';
 import {
   ConversationMessageFileMappingTable,
@@ -256,7 +257,7 @@ export async function dbGetRecentOwnedConversationImages({
   const seenFileIds = new Set<string>();
   const files = [];
   for (const { file } of rows) {
-    if (!file.type.startsWith('image/') || seenFileIds.has(file.id)) {
+    if (!getImageContentType(file.type).startsWith('image/') || seenFileIds.has(file.id)) {
       continue;
     }
     seenFileIds.add(file.id);

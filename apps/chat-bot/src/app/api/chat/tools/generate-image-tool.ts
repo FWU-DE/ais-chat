@@ -17,6 +17,7 @@ import { fetchInputImages } from '@/app/(authed)/(chat-bot)/image-generation/ima
 import type { UserAndContext } from '@/auth/types';
 import { TOOL_NAMES } from '@/types/tool-names';
 import { parseJsonRecord } from '@/utils/chat/tool-result-parsing';
+import { getDocumentAttachmentReference } from '@/utils/files/document-images';
 
 import { parseGenericPersistedToolResult } from './parse-persisted-tool-result';
 import type { ToolActivity, ToolDefinition, ToolRegistration } from './types';
@@ -24,26 +25,16 @@ import type { ToolActivity, ToolDefinition, ToolRegistration } from './types';
 const MAX_PROMPT_LENGTH = 4000;
 const MAX_ALT_TEXT_LENGTH = 200;
 const SLOT_LIST_LIMIT = 4;
-export const GENERATED_IMAGE_PLACEHOLDER = '[[AIS_CHAT_IMAGE]]';
-
-const argsSchema = z
-  .object({
-    prompt: z.string().trim().min(1).max(MAX_PROMPT_LENGTH),
-    altText: z.string().trim().min(1).max(MAX_ALT_TEXT_LENGTH),
-    referenceSlots: z.array(z.number().int().min(1)).max(SLOT_LIST_LIMIT).optional().default([]),
-  })
-  .superRefine(({ referenceSlots }, context) => {
-    if (new Set(referenceSlots).size !== referenceSlots.length) {
-      context.addIssue({
-        code: 'custom',
-        path: ['referenceSlots'],
-        message: 'Reference slots must be unique.',
-      });
-    }
-  });
+const argsSchema = z.object({
+  prompt: z.string().trim().min(1).max(MAX_PROMPT_LENGTH),
+  altText: z.string().trim().min(1).max(MAX_ALT_TEXT_LENGTH),
+  referenceSlots: z.array(z.number().int().min(1)).max(SLOT_LIST_LIMIT).optional().default([]),
+});
 
 export const generatedImageToolResultSchema = z.object({
-  placeholder: z.literal(GENERATED_IMAGE_PLACEHOLDER),
+  fileId: z.string().min(1),
+  imageReference: z.string().min(1),
+  markdown: z.string().min(1),
   altText: z.string(),
   usedReferences: z.boolean(),
   omittedReferenceCount: z.number().int().nonnegative(),
@@ -102,9 +93,12 @@ export function buildGenerateImageTool(
           .slice(0, 100) || 'uploaded image';
       return `${index + 1}: ${safeName}`;
     });
+  const hasReferenceImages = referenceDescriptions.length > 0;
   const definition: ToolDefinition = {
     name: TOOL_NAMES.generateImage,
-    description: `Generate one image from a user-approved prompt. Latest active chat image slots (numbered, no IDs): ${referenceDescriptions.join('; ') || 'none'}. You may refer only to these slots. The successful result includes a placeholder; place it exactly once in your final response where the image should appear. Never output a Markdown image, link, URL, or invented file ID for it. If the result says any references were omitted, do not claim they were used.`,
+    description: hasReferenceImages
+      ? `Generate one image from a user-approved prompt. Latest active chat image slots (numbered, no IDs): ${referenceDescriptions.join('; ')}. You may refer only to these slots. Omit referenceSlots for a fresh image; if you provide slots, use unique valid numbers. The successful result provides an exact imageReference and Markdown example, such as ![Aquarell eines Baums](attachment://file_generated_abc). Use that exact reference exactly once in your final response at the intended position; never invent or alter a reference. If the result says any references were omitted, do not claim they were used.`
+      : 'Generate one new image from a user-approved prompt. No reference images are available in this chat, so omit referenceSlots; do not guess or invent reference slots. The successful result provides an exact imageReference and Markdown example, such as ![Aquarell eines Baums](attachment://file_generated_abc). Use that exact reference exactly once in your final response at the intended position; never invent or alter a reference.',
     parameters: toolParameters({
       prompt: {
         type: 'string',
@@ -118,12 +112,14 @@ export function buildGenerateImageTool(
         minLength: 1,
         maxLength: MAX_ALT_TEXT_LENGTH,
       },
-      referenceSlots: {
-        type: 'array',
-        description: 'Optional unique 1-based slots for recent active chat images.',
-        items: { type: 'integer' },
-        maxItems: SLOT_LIST_LIMIT,
-      },
+      ...(hasReferenceImages && {
+        referenceSlots: {
+          type: 'array',
+          description: 'Optional unique 1-based slots for recent active chat images.',
+          items: { type: 'integer' },
+          maxItems: SLOT_LIST_LIMIT,
+        },
+      }),
     }),
   };
 
@@ -142,11 +138,15 @@ export function buildGenerateImageTool(
     if (requestLocked) {
       return { error: 'An image request has already been started for this answer.' };
     }
-    const { prompt, altText, referenceSlots } = parsed.data;
+    const { prompt, altText, referenceSlots: requestedReferenceSlots } = parsed.data;
     if (handlerOptions?.abortSignal?.aborted) {
       return { error: 'The image request was cancelled before generation started.' };
     }
     const references = [...options.references].slice(-SLOT_LIST_LIMIT);
+    const referenceSlots = references.length === 0 ? [] : requestedReferenceSlots;
+    if (new Set(referenceSlots).size !== referenceSlots.length) {
+      return { error: 'Reference slots must be unique.' };
+    }
     if (referenceSlots.some((slot) => slot > references.length)) {
       return { error: 'A selected reference image is unavailable.' };
     }
@@ -187,12 +187,11 @@ export function buildGenerateImageTool(
         options.model.id,
         prompt,
         options.apiKeyId,
-        useReferences
-          ? {
-              size: options.model.imageGenerationConfig?.aspectRatio?.quadratic ?? 'auto',
-              inputImages: compatibleInputImages,
-            }
-          : { size: options.model.imageGenerationConfig?.aspectRatio?.quadratic ?? 'auto' },
+        {
+          size: options.model.imageGenerationConfig?.aspectRatio?.quadratic ?? 'auto',
+          ...(useReferences ? { inputImages: compatibleInputImages } : {}),
+          abortSignal: handlerOptions?.abortSignal,
+        },
         options.safetyModelName,
       );
       await dbInsertConversationUsage({
@@ -216,11 +215,24 @@ export function buildGenerateImageTool(
         }),
       );
       const first = result.data[0];
-      if (!first) return { error: 'The image provider returned no image.' };
+      if (!first) {
+        return { error: 'The image provider returned no image.' };
+      }
+      handlerOptions?.abortSignal?.throwIfAborted();
       const data = await sharp(Buffer.from(first, 'base64')).png().toBuffer();
-      await options.stageImage({ data, altText });
+      handlerOptions?.abortSignal?.throwIfAborted();
+      const { fileId } = await options.stageImage({ data, altText });
+      const imageReference = getDocumentAttachmentReference(fileId);
+      const escapedAltText = altText
+        .replaceAll('\\', '\\\\')
+        .replaceAll('[', '\\[')
+        .replaceAll(']', '\\]')
+        .replaceAll('\n', ' ')
+        .replaceAll('\r', ' ');
       return {
-        placeholder: GENERATED_IMAGE_PLACEHOLDER,
+        fileId,
+        imageReference,
+        markdown: `![${escapedAltText}](${imageReference})`,
         altText,
         usedReferences: useReferences,
         omittedReferenceCount,
@@ -228,6 +240,9 @@ export function buildGenerateImageTool(
     } catch (error) {
       if (!providerStarted) {
         requestLocked = false;
+      }
+      if (handlerOptions?.abortSignal?.aborted) {
+        return { error: 'The image request was cancelled.' };
       }
       if (error instanceof TokenPointsExceededError) {
         return { error: 'The image could not be generated because the usage budget is exhausted.' };

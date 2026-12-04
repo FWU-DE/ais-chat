@@ -1,6 +1,5 @@
 import type { ToolErrorResult, ToolResult } from '@ais-chat/ai-core/chat/types';
 import { mergeToolCallTextIntoFinalMessages } from '@shared/conversation/merge-tool-call-text';
-import { conversationGeneratedImageSchema } from '@shared/db/schema';
 import { ConversationMessageModel } from '@shared/db/types';
 import { logError } from '@shared/logging/logging';
 
@@ -109,8 +108,6 @@ export function convertMessageModelToMessage(
       activitySteps: activityByMessageId.get(message.id),
       toolCalls: message.toolCalls ?? undefined,
       toolCallId: message.toolCallId ?? undefined,
-      generatedImage: conversationGeneratedImageSchema.safeParse(message.parameters?.generatedImage)
-        .data,
     };
   });
 }

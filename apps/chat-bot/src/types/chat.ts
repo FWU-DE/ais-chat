@@ -1,5 +1,4 @@
 import { CONVERSATION_ROLES } from '@ais-chat/ai-core/chat/types';
-import { conversationGeneratedImageSchema } from '@shared/db/schema';
 import { isToolRelatedMessage } from '@shared/utils/tool-related-message';
 import z from 'zod';
 
@@ -32,7 +31,10 @@ export const chatMessageSchema = z.object({
   activitySteps: z.array(aiActivityStepSchema).optional(),
   toolCalls: z.array(z.any()).optional(),
   toolCallId: z.string().optional(),
-  generatedImage: conversationGeneratedImageSchema.optional(),
+  generatedImageFileId: z
+    .string()
+    .regex(/^file_generated_[A-Za-z0-9_-]+$/)
+    .optional(),
 });
 
 /**

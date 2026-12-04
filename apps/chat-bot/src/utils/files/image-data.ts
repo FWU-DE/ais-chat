@@ -1,21 +1,4 @@
-export function getImageContentType(type: string): string {
-  const normalized = type.toLowerCase();
-  if (normalized.startsWith('image/')) return normalized;
-
-  switch (normalized) {
-    case 'jpg':
-    case 'jpeg':
-      return 'image/jpeg';
-    case 'svg':
-      return 'image/svg+xml';
-    case 'png':
-      return 'image/png';
-    case 'webp':
-      return 'image/webp';
-    default:
-      return 'application/octet-stream';
-  }
-}
+export { getImageContentType } from '@shared/utils/image-content-type';
 
 export async function streamToBase64(stream: NodeJS.ReadableStream): Promise<string> {
   const buffer = await streamToBuffer(stream);

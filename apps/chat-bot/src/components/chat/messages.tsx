@@ -58,10 +58,7 @@ export function Messages({
   // even once the message placeholder exists for early activity steps (status: 'streaming').
   const showLoadingAnimation =
     isLoading ||
-    (status === 'streaming' &&
-      lastMessage?.role === 'assistant' &&
-      lastMessage.content === '' &&
-      lastMessage.generatedImage === undefined);
+    (status === 'streaming' && lastMessage?.role === 'assistant' && lastMessage.content === '');
 
   return (
     <div className={containerClassName}>

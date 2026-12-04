@@ -8,7 +8,6 @@ import {
   GenerationTimeoutError,
   isKnownAiGenerationError,
 } from '@ais-chat/ai-core/errors';
-import { conversationGeneratedImageSchema } from '@shared/db/schema';
 import { BusinessError } from '@shared/error/business-error';
 import { UnexpectedError } from '@shared/error/unexpected-error';
 import { logError } from '@shared/logging';
@@ -29,7 +28,8 @@ export type ChatStreamEvent =
     }
   | {
       type: 'generated_image';
-      image: import('@shared/db/schema').ConversationGeneratedImage;
+      fileId: string;
+      content: string;
     };
 
 export function encodeChatStreamEvent(event: ChatStreamEvent): string {
@@ -49,8 +49,11 @@ export function decodeChatStreamEvent(chunk: string): ChatStreamEvent | null {
     }
 
     if (event.type === 'generated_image') {
-      const parsedImage = conversationGeneratedImageSchema.safeParse(event.image);
-      return parsedImage.success ? { type: 'generated_image', image: parsedImage.data } : null;
+      return typeof event.fileId === 'string' &&
+        /^file_generated_[A-Za-z0-9_-]+$/.test(event.fileId) &&
+        typeof event.content === 'string'
+        ? { type: 'generated_image', fileId: event.fileId, content: event.content }
+        : null;
     }
 
     if (
@@ -105,7 +108,8 @@ const DEFAULT_IDLE_TIMEOUT_MS = 3 * 60 * 1000;
 export function createTextStream({
   maxDurationMs = DEFAULT_MAX_DURATION_MS,
   idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS,
-}: { maxDurationMs?: number; idleTimeoutMs?: number } = {}): {
+  requestSignal,
+}: { maxDurationMs?: number; idleTimeoutMs?: number; requestSignal?: AbortSignal } = {}): {
   stream: ReadableStream<string>;
   signal: AbortSignal;
   update: (text: string) => void;
@@ -126,6 +130,7 @@ export function createTextStream({
   function clearTimers() {
     clearTimeout(maxDurationTimer);
     clearTimeout(idleTimer);
+    requestSignal?.removeEventListener('abort', onRequestAbort);
   }
 
   function resetIdleTimer() {
@@ -170,6 +175,10 @@ export function createTextStream({
     }
   }
 
+  function onRequestAbort() {
+    abandon('client disconnected from the chat request');
+  }
+
   const stream = new ReadableStream<string>(
     {
       start(c) {
@@ -183,7 +192,12 @@ export function createTextStream({
     new CountQueuingStrategy({ highWaterMark: MAX_QUEUED_CHUNKS }),
   );
 
-  resetIdleTimer();
+  if (requestSignal?.aborted) {
+    onRequestAbort();
+  } else {
+    requestSignal?.addEventListener('abort', onRequestAbort, { once: true });
+    resetIdleTimer();
+  }
 
   return {
     stream,
@@ -243,20 +257,32 @@ export function createTextStream({
  */
 export async function* readTextStream(
   stream: ReadableStream<string>,
+  signal?: AbortSignal,
 ): AsyncGenerator<string, void, unknown> {
   const reader = stream.getReader();
+  const cancelReader = () => reader.cancel().catch(() => undefined);
+  const onAbort = () => {
+    void cancelReader();
+  };
 
   try {
+    if (signal?.aborted) {
+      return;
+    }
+    signal?.addEventListener('abort', onAbort, { once: true });
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done || signal?.aborted) {
+        break;
+      }
       if (value !== undefined) {
         yield value;
       }
     }
   } finally {
+    signal?.removeEventListener('abort', onAbort);
     // Cancels only when the stream is still readable, so an abandoned stream reaches its producer.
-    await reader.cancel().catch(() => undefined);
+    await cancelReader();
     reader.releaseLock();
   }
 }

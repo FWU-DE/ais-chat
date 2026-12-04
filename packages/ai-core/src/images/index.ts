@@ -28,11 +28,13 @@ export async function generateImageWithBilling(
   options?: ImageGenerationRequestOptions,
   safetyModelName?: string,
 ) {
+  options?.abortSignal?.throwIfAborted();
   const model = await getImageModelById(modelId);
 
   await assertApiKeyCanUseModel(apiKeyId, model, 'image');
 
   try {
+    options?.abortSignal?.throwIfAborted();
     if (safetyModelName && model.safetyFilterEnabled) {
       const safetyImages = (options?.inputImages ?? []).map((image) => ({
         type: 'image' as const,
@@ -51,6 +53,7 @@ export async function generateImageWithBilling(
       );
     }
 
+    options?.abortSignal?.throwIfAborted();
     const imageResponse = await generateImage(model, prompt, options);
 
     const priceInCents = await billImageGenerationUsageToApiKey(
@@ -68,6 +71,7 @@ export async function generateImageWithBilling(
       priceInCents,
     };
   } catch (error) {
+    options?.abortSignal?.throwIfAborted();
     throw normalizeAiGenerationError(error, 'Image generation failed');
   }
 }
