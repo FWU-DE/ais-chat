@@ -285,6 +285,7 @@ export function ChatBox({
             fileName={fileName}
             fileMapping={fileMapping}
             messageFileMapping={messageFileMapping}
+            conversationId={conversationId}
             sharedChat={sharedChat}
           />
         ))}
