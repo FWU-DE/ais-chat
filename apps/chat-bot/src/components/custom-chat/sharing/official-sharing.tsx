@@ -53,15 +53,21 @@ export function useOfficialSharing({
   async function handleOfficialChange(checked: boolean) {
     setIsPending(true);
     setIsGlobal(checked);
-    const result = await updateOfficialSharingAction({ entityRef, isGlobal: checked });
-    if (result.success) {
-      setFederalStateIds(result.value.federalStateIds);
-      savedFederalStateIds.current = result.value.federalStateIds;
-    } else {
+    try {
+      const result = await updateOfficialSharingAction({ entityRef, isGlobal: checked });
+      if (result.success) {
+        setFederalStateIds(result.value.federalStateIds);
+        savedFederalStateIds.current = result.value.federalStateIds;
+      } else {
+        setIsGlobal(!checked);
+        toast.error(t('official-error'));
+      }
+    } catch {
       setIsGlobal(!checked);
       toast.error(t('official-error'));
+    } finally {
+      setIsPending(false);
     }
-    setIsPending(false);
   }
 
   async function saveFederalStates() {
@@ -72,17 +78,23 @@ export function useOfficialSharing({
     }
 
     setIsPending(true);
-    const result = await updateOfficialTemplateMappingsAction({
-      entityRef,
-      federalStateIds: selected,
-    });
-    if (result.success) {
-      savedFederalStateIds.current = result.value.federalStateIds;
-    } else {
+    try {
+      const result = await updateOfficialTemplateMappingsAction({
+        entityRef,
+        federalStateIds: selected,
+      });
+      if (result.success) {
+        savedFederalStateIds.current = result.value.federalStateIds;
+      } else {
+        setFederalStateIds(saved);
+        toast.error(t('official-error'));
+      }
+    } catch {
       setFederalStateIds(saved);
       toast.error(t('official-error'));
+    } finally {
+      setIsPending(false);
     }
-    setIsPending(false);
   }
 
   return {
