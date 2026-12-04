@@ -254,6 +254,7 @@ export async function sendLearningScenarioMessage({
         await sharedChatConversation.persistResponse({
           assistantMessageId,
           agentLoopMessages,
+          reasoningSummary: aiActivity.getReasoningSummary(),
         });
         await persistUsage({ usage, priceInCents, modelUsages });
         done();

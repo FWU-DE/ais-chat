@@ -250,6 +250,7 @@ export async function sendCharacterMessage({
         await sharedChatConversation.persistResponse({
           assistantMessageId,
           agentLoopMessages,
+          reasoningSummary: aiActivity.getReasoningSummary(),
         });
         await persistUsage({ usage, priceInCents, modelUsages });
         done();
