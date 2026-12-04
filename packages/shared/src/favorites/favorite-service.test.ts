@@ -23,7 +23,7 @@ vi.mock('@shared/db/functions/user-favorites', () => ({
   dbGetUserFavoriteEntityIds: vi.fn(),
 }));
 
-const user = { id: generateUUID(), schoolIds: [] as string[] };
+const user = { id: generateUUID(), schoolIds: [] as string[], federalStateId: 'DE-TEST' };
 
 function buildEntity(overrides: Record<string, unknown> = {}) {
   return {
