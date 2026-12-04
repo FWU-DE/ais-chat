@@ -248,7 +248,6 @@ function createUser(): UserAndContext {
         isCustomGptEnabled: true,
         isShareTemplateWithSchoolEnabled: true,
         isImageGenerationEnabled: true,
-        isWebSearchEnabled: true,
         isCalculatorEnabled: true,
       },
     },

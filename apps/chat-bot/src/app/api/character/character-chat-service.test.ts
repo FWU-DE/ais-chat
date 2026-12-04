@@ -24,7 +24,6 @@ const mocks = vi.hoisted(() => ({
   convertToAiCoreMessagesMock: vi.fn(),
   determineImageAttachmentTypeForModelMock: vi.fn(),
   enrichMessagesWithImageDataMock: vi.fn(),
-  getMostRecentUserMessageMock: vi.fn(),
   limitChatHistoryMock: vi.fn(),
   annotateMessageAttachmentNamesMock: vi.fn(),
   logErrorMock: vi.fn(),
@@ -111,7 +110,6 @@ vi.mock('../chat/utils', () => ({
   convertToAiCoreMessages: mocks.convertToAiCoreMessagesMock,
   determineImageAttachmentTypeForModel: mocks.determineImageAttachmentTypeForModelMock,
   enrichMessagesWithImageData: mocks.enrichMessagesWithImageDataMock,
-  getMostRecentUserMessage: mocks.getMostRecentUserMessageMock,
   limitChatHistory: mocks.limitChatHistoryMock,
   annotateMessageAttachmentNames: mocks.annotateMessageAttachmentNamesMock,
 }));
@@ -225,8 +223,8 @@ beforeEach(() => {
   mocks.combineSharedRelatedFilesMock.mockResolvedValue([]);
   mocks.persistSharedChatResponseMock.mockResolvedValue(undefined);
   mocks.prepareSharedChatConversationMock.mockImplementation(
-    ({ clientMessages }: { clientMessages: ChatMessage[] }) => ({
-      messages: clientMessages,
+    ({ userMessage }: { userMessage: ChatMessage }) => ({
+      messages: [userMessage],
       persistResponse: mocks.persistSharedChatResponseMock,
     }),
   );
@@ -239,9 +237,6 @@ beforeEach(() => {
   );
   mocks.annotateMessageAttachmentNamesMock.mockImplementation(
     (incomingMessages: ChatMessage[]) => incomingMessages,
-  );
-  mocks.getMostRecentUserMessageMock.mockImplementation((incomingMessages: ChatMessage[]) =>
-    incomingMessages.filter((m) => m.role === 'user').at(-1),
   );
   mocks.determineImageAttachmentTypeForModelMock.mockReturnValue('url');
   mocks.createImageAttachmentsForConversationMock.mockResolvedValue([]);
@@ -282,7 +277,7 @@ describe('sendCharacterMessage', () => {
     const result = await sendCharacterMessage({
       characterId: character.id,
       inviteCode: 'invite-code',
-      messages,
+      userMessage: messages[0]!,
     });
 
     await collectStream(result.stream);
@@ -310,7 +305,7 @@ describe('sendCharacterMessage', () => {
     await sendCharacterMessage({
       characterId: character.id,
       inviteCode: 'invite-code',
-      messages,
+      userMessage: messages[0]!,
       fileIds: ['file-1', 'file-2'],
       sharedSessionId: 'session-1',
     });
@@ -325,30 +320,16 @@ describe('sendCharacterMessage', () => {
 
   it('passes allowWebTools=false to buildTools when websearch is disabled', async () => {
     const { sendCharacterMessage } = await import('./character-chat-service');
-    mocks.getUserAndContextByUserIdMock.mockResolvedValue({
-      ...teacherUserAndContext,
-      federalState: {
-        ...teacherUserAndContext.federalState,
-        featureToggles: {
-          isWebSearchEnabled: false,
-        },
-      },
-    });
     mocks.isWebSearchEnabledForEntityMock.mockReturnValue(false);
     mocks.buildToolsMock.mockReturnValue({ toolRegistry: {} });
 
     await sendCharacterMessage({
       characterId: character.id,
       inviteCode: 'invite-code',
-      messages,
+      userMessage: messages[0]!,
     });
 
-    expect(mocks.isWebSearchEnabledForEntityMock).toHaveBeenCalledWith({
-      featureToggles: expect.objectContaining({
-        isWebSearchEnabled: false,
-      }),
-      entity: character,
-    });
+    expect(mocks.isWebSearchEnabledForEntityMock).toHaveBeenCalledWith(character);
     expect(mocks.buildToolsMock).toHaveBeenCalledWith(
       expect.objectContaining({
         allowWebTools: false,

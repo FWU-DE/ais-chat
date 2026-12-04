@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => {
   const returning = vi.fn();
   const tx = {
     update: vi.fn(() => ({ set: vi.fn(() => ({ where: vi.fn(() => ({ returning })) })) })),
-    delete: vi.fn(() => ({ where: vi.fn() })),
+    delete: vi.fn(() => ({ where: vi.fn(() => ({ returning })) })),
   };
   return {
     returning,

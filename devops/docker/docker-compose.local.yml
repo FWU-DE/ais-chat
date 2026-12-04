@@ -105,8 +105,9 @@ services:
       start_period: 40s
 
   xberg:
-    image: ghcr.io/xberg-io/xberg:1.4.2-core
+    image: ghcr.io/xberg-io/xberg:1.5.4-core
     environment:
+      XBERG_API_TOKEN: ais-chat-xberg-token
       XBERG_MAX_REQUEST_BODY_BYTES: '26214400'
       XBERG_MAX_MULTIPART_FIELD_BYTES: '26214400'
     ports:
@@ -124,7 +125,7 @@ services:
       retries: 3
 
   gotenberg:
-    image: gotenberg/gotenberg:9.9.3-chromium
+    image: gotenberg/gotenberg:9.11.0-chromium
     command:
       - gotenberg
       - --api-port=8002

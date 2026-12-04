@@ -8,6 +8,7 @@ import type {
 import { formatDateToDayMonthYear } from '@shared/utils/date';
 
 import { ObscuredFederalState } from '@/auth/utils';
+import { TOOL_NAMES } from '@/types/tool-names';
 
 import { constructCharacterSystemPrompt } from '../character/system-prompt';
 import { constructLearningScenarioSystemPrompt } from '../learning-scenario/system-prompt';
@@ -17,6 +18,25 @@ import {
   LANGUAGE_GUIDELINES,
   SUGGESTION_GUIDELINES,
 } from '../utils/system-prompt';
+
+const HELP_MODE_FAQ_URL = 'https://ais-chat.schule/faq/';
+const HELP_MODE_COPYRIGHT_URL = 'https://ais-chat.schule/urheberrecht/';
+
+function constructHelpModeOfficialSourcesGuidelines(activeToolDefinitions: ToolDefinition[]) {
+  if (!activeToolDefinitions.some((tool) => tool.name === TOOL_NAMES.webScraper)) return '';
+
+  return `
+## Offizielle Informationsseiten
+Zusätzlich zu den obigen Informationen gibt es zwei offizielle, stets aktuelle Seiten zu AIS.chat:
+- FAQ (häufige Fragen zur Nutzung von AIS.chat): ${HELP_MODE_FAQ_URL}
+- Urheberrecht (was beim Hochladen, Verändern und Teilen fremder Materialien in AIS.chat erlaubt ist): ${HELP_MODE_COPYRIGHT_URL}
+
+Rufe vor deiner Antwort \`${TOOL_NAMES.webScraper}\` mit der passenden Seite auf, wenn:
+- die Frage nicht eindeutig und vollständig mit den obigen Informationen beantwortet werden kann,
+- es um Urheberrecht oder Nutzungsrechte geht (rufe hier immer die Seite Urheberrecht ab und rate niemals).
+Bei Unsicherheit, welche Seite passt, rufe beide in einem Aufruf ab. Stütze deine Antwort auf den abgerufenen Inhalt und verweise am Ende kurz mit Link auf die genutzte Seite. Widersprechen sich die abgerufene Seite und die obigen Informationen, gilt die abgerufene Seite.
+Weise bei urheberrechtlichen Antworten kurz darauf hin, dass dies keine Rechtsberatung ist und die Nutzenden selbst für die Einhaltung des Urheberrechts verantwortlich sind. Steht die Antwort auf keiner der Seiten, sage das offen und verweise auf den Support.`;
+}
 
 function constructAisChatSystemPrompt(activeToolDefinitions: ToolDefinition[]) {
   return `Du bist AIS.chat, der datenschutzkonforme KI-Chatbot für den Schulunterricht. 
@@ -67,7 +87,7 @@ Der Hilfe-Assistent wird durch das Öffnen eines neuen Chats beendet.
 
 AIS.chat ermöglicht es mit verschiedenen Large Language Models zu chatten. In der Standardchatansicht können diese über ein Dropdown oben links ausgewählt werden. Verschiedene Modelle haben einen unterschiedlich hohen Ressourcenbedarf.
 
-Der User hat ein limitiertes monetäres Budget pro Monat zur Verfügung, welches er während des Chattens verbraucht. Dieser Betrag ist in der Usersicht als Tokenvolumen abstrahiert. In der linken Sidebar findet sich eine Balkenanzeige, aus der der relative prozentuale Verbrauch ablesbar ist. 100% entsprechen dem initialen monatlichen Budget. 
+Der User hat ein limitiertes monetäres Budget pro Monat zur Verfügung, welches er während des Chattens verbraucht. Dieser Betrag ist in der Usersicht als Tokenvolumen abstrahiert. Das verbleibende Tokenvolumen wird im Usermenü oben rechts unter dem Menüpunkt „Tokenvolumen“ in einem Dialog angezeigt. Die Balkenanzeige zeigt den verbleibenden prozentualen Anteil. 100% entsprechen dem initialen monatlichen Budget.
 <background information> Der monetäre Betrag wird den Nutzern nicht kommuniziert. </>
 
 Die Tokenpreise der unterschiedlichen LLMs variieren. Der Verbrauch hängt vom Tokenverbrauch und dem verwendeten LLM ab. Ressourcensparende Modelle sind mit einem grünen Blatt gekennzeichnet.
@@ -107,6 +127,7 @@ Befolge folgende Anweisungen:
 - Biete weitere Hilfe nicht proaktiv an.
 ${federalStateSupportEmails !== null ? `- Kannst du nicht weiterhelfen, verweise auf den Support des Landes ${federalStateSupportEmails.join(', ')}.` : ''}
 - Du unterstützt die User auch bei der Erstellung von guten Prompts, beschränkst dich aber auf Hilfen zu AIS.chat und dem Einsatz von generativer KI.
+${constructHelpModeOfficialSourcesGuidelines(activeToolDefinitions)}
 ${LANGUAGE_GUIDELINES}
 ${constructToolGuidelines(activeToolDefinitions)}
 ${FORMAT_GUIDELINES}`;

@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { z } from 'zod';
 
-import { type ChatMessage, useLearningScenarioChat } from '@/hooks/use-chat-hooks';
+import { useLearningScenarioChat } from '@/hooks/use-chat-hooks';
 import { fetchSpeechStream } from '@/utils/audio/fetch-speech-stream';
 
 import GenericSharedChat from './generic-shared-chat';
@@ -21,12 +21,9 @@ export default function LearningScenarioSharedChat({
   const t = useTranslations('learning-scenarios.shared');
   const { id, inviteCode, modelId } = learningScenario;
 
-  const initialMessages: ChatMessage[] = [];
-
   const chat = useLearningScenarioChat({
     learningScenarioId: id,
     inviteCode,
-    initialMessages,
     modelId: modelId ?? undefined,
   });
 
