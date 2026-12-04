@@ -1,5 +1,6 @@
 import { db } from '@shared/db';
 import { userPermissionsTable, userTable } from '@shared/db/schema';
+import { PgTransactionObject } from '@shared/db/types';
 import { InvalidArgumentError, NotFoundError } from '@shared/error';
 import { dbUnpublishOfficialEntitiesByUser } from '@shared/official-templates/db-functions';
 import { desc, eq, getTableColumns, sql } from 'drizzle-orm';
@@ -105,6 +106,7 @@ export async function createUserPermissionEntry(
   }
 }
 
+// Lock order for official publishing: permission row first, then entity rows.
 export async function updateUserPermissionEntry(
   userId: string,
   input: UserPermissionsEditableFields,
@@ -151,11 +153,20 @@ export async function deleteUserPermissionEntry(userId: string): Promise<void> {
   });
 }
 
-export async function getUserPermissions(userId: string): Promise<UserPermissions> {
-  const [entry] = await db
+type GetUserPermissionsOptions =
+  | { tx?: PgTransactionObject; lock?: false }
+  // Share-locks the entry until commit, blocking concurrent updates and deletes.
+  | { tx: PgTransactionObject; lock: true };
+
+export async function getUserPermissions(
+  userId: string,
+  { tx, lock }: GetUserPermissionsOptions = {},
+): Promise<UserPermissions> {
+  const query = (tx ?? db)
     .select({ permissions: userPermissionsTable.permissions })
     .from(userPermissionsTable)
     .where(eq(userPermissionsTable.userId, userId));
+  const [entry] = lock ? await query.for('share') : await query;
 
   return userPermissionsSchema.parse(entry?.permissions ?? {});
 }

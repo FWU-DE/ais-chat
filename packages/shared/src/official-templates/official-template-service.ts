@@ -5,6 +5,7 @@ import { dbGetAssistantById } from '@shared/db/functions/assistants';
 import { dbGetCharacterById } from '@shared/db/functions/character';
 import { dbGetFederalStates } from '@shared/db/functions/federal-state';
 import { dbGetLearningScenarioById } from '@shared/db/functions/learning-scenario';
+import { PgTransactionObject } from '@shared/db/types';
 import { assertEntityType, EntityRef } from '@shared/entities/entity-types';
 import {
   checkParameterUUID,
@@ -35,8 +36,13 @@ async function allowedToCreateOfficialTemplates(user: Pick<UserModel, 'id'>): Pr
   return permissions.createOfficialTemplates === true;
 }
 
-async function verifyAllowedToCreateOfficialTemplates(user: Pick<UserModel, 'id'>) {
-  if (!(await allowedToCreateOfficialTemplates(user))) {
+// Locks the permission row before any entity row, matching the order used on revocation.
+async function verifyAllowedToCreateOfficialTemplates(
+  user: Pick<UserModel, 'id'>,
+  tx: PgTransactionObject,
+) {
+  const permissions = await getUserPermissions(user.id, { tx, lock: true });
+  if (permissions.createOfficialTemplates !== true) {
     throw new ForbiddenError('Not authorized to create official templates');
   }
 }
@@ -112,18 +118,19 @@ export async function updateOfficialSharing({
   isGlobal: boolean;
   user: Pick<UserModel, 'id'>;
 }): Promise<OfficialSharingState> {
-  await verifyAllowedToCreateOfficialTemplates(user);
   const entity = await getEntityForOfficialSharing(entityRef, user);
   const parsedIsGlobal = z.boolean().parse(isGlobal);
 
-  if (entity.isGlobal !== parsedIsGlobal) {
-    await db.transaction(async (tx) => {
-      await dbSetEntityIsGlobal(entityRef, parsedIsGlobal, tx);
-      if (!parsedIsGlobal) {
-        await dbReplaceEntityTemplateMappings(entityRef, [], tx);
-      }
-    });
-  }
+  await db.transaction(async (tx) => {
+    await verifyAllowedToCreateOfficialTemplates(user, tx);
+    if (entity.isGlobal === parsedIsGlobal) {
+      return;
+    }
+    await dbSetEntityIsGlobal(entityRef, parsedIsGlobal, tx);
+    if (!parsedIsGlobal) {
+      await dbReplaceEntityTemplateMappings(entityRef, [], tx);
+    }
+  });
 
   return {
     isGlobal: parsedIsGlobal,
@@ -143,7 +150,6 @@ export async function updateOfficialTemplateMappings({
   federalStateIds: string[];
   user: Pick<UserModel, 'id'>;
 }): Promise<OfficialSharingState> {
-  await verifyAllowedToCreateOfficialTemplates(user);
   const entity = await getEntityForOfficialSharing(entityRef, user);
   if (!entity.isGlobal) {
     throw new InvalidArgumentError('Entity is not shared officially');
@@ -155,7 +161,10 @@ export async function updateOfficialTemplateMappings({
     throw new InvalidArgumentError('Unknown federal state');
   }
 
-  await db.transaction((tx) => dbReplaceEntityTemplateMappings(entityRef, uniqueIds, tx));
+  await db.transaction(async (tx) => {
+    await verifyAllowedToCreateOfficialTemplates(user, tx);
+    await dbReplaceEntityTemplateMappings(entityRef, uniqueIds, tx);
+  });
 
   return { isGlobal: true, federalStateIds: uniqueIds };
 }

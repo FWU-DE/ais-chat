@@ -196,10 +196,12 @@ describe('official-template-service', () => {
 
     it('throws ForbiddenError without the createOfficialTemplates permission', async () => {
       mocks.getUserPermissions.mockResolvedValue({});
+      mocks.dbGetAssistantById.mockResolvedValue(buildEntity({ isGlobal: true }));
 
       await expect(
         updateOfficialTemplateMappings({ entityRef, federalStateIds: ['DE-BY'], user }),
       ).rejects.toThrow(ForbiddenError);
+      expect(mocks.dbReplaceEntityTemplateMappings).not.toHaveBeenCalled();
     });
   });
 });
