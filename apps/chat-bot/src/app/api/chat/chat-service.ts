@@ -13,6 +13,7 @@ import {
   getCharacterForChatSession,
   getCharacterForExistingConversation,
 } from '@shared/characters/character-service';
+import { HELP_MODE_ASSISTANT_ID } from '@shared/db/const';
 import {
   dbDeleteRegeneratedConversationMessage,
   dbGetConversationAndMessages,
@@ -68,7 +69,7 @@ import {
   getChatTitle,
   limitChatHistory,
 } from './utils';
-import { isWebSearchEnabledForEntity } from './websearch';
+import { isWebSearchAvailable, isWebSearchEnabledForEntity } from './websearch';
 
 // Exports for testing
 export { handleRegenerationProcessing, prepareMessageForProcessing };
@@ -382,12 +383,14 @@ export async function sendChatMessage({
     activeLearningScenario?.attachedLinks ??
     [];
 
-  const allowWebTools = isWebSearchEnabledForEntity({
-    featureToggles: user.federalState.featureToggles,
-    entity: activeCharacter ??
-      activeLearningScenario ??
-      activeAssistant ?? { isWebSearchEnabled: true },
-  });
+  const allowWebTools =
+    activeAssistant?.id === HELP_MODE_ASSISTANT_ID
+      ? isWebSearchAvailable()
+      : isWebSearchEnabledForEntity(
+          activeCharacter ??
+            activeLearningScenario ??
+            activeAssistant ?? { isWebSearchEnabled: true },
+        );
 
   // Update last used model
   await dbUpdateLastUsedModelByUserId({ modelName: definedModel.name, userId: user.id });

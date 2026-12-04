@@ -52,7 +52,6 @@ const mockFederalState = (): FederalStateModel =>
       isCustomGptEnabled: true,
       isShareTemplateWithSchoolEnabled: true,
       isImageGenerationEnabled: true,
-      isWebSearchEnabled: true,
     },
     designConfiguration: null,
     appName: null,

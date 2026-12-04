@@ -9,6 +9,7 @@ import { dbGetRelatedFiles } from '@shared/db/functions/files';
 import { dbUpdateUserTermsVersion } from '@shared/db/functions/user';
 import { UserSettings, userSettingsSchema } from '@shared/db/schema';
 import { trackInfoBannerView } from '@shared/info-banners/info-banner-service';
+import { getRemainingTokenVolumePercentageByUser } from '@shared/users/user-budget-service';
 import { updateUserSettings } from '@shared/users/user-settings-service';
 
 import { requireAuth } from '@/auth/requireAuth';
@@ -85,4 +86,13 @@ export async function updateUserSettingsAction({ settings }: { settings: UserSet
     const parsedSettings = userSettingsSchema.parse(settings);
     return updateUserSettings({ userId: user.id, settings: parsedSettings });
   })();
+}
+
+export async function getTokenVolumeAction() {
+  const { user, federalState } = await requireAuth();
+
+  return runServerAction(
+    'getTokenVolumeAction',
+    getRemainingTokenVolumePercentageByUser,
+  )({ user, federalState });
 }

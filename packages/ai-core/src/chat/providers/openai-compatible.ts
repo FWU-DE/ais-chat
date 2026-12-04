@@ -35,6 +35,20 @@ type ToolCallAccumulator = {
   arguments: string;
 };
 
+function createToolCallAccumulator(): ToolCallAccumulator {
+  return { id: '', callId: '', name: '', arguments: '' };
+}
+
+function applyFunctionCallItem(
+  toolCall: ToolCallAccumulator,
+  item: OpenAI.Responses.ResponseFunctionToolCall,
+) {
+  toolCall.id = item.id ?? item.call_id;
+  toolCall.callId = item.call_id;
+  toolCall.name = item.name;
+  toolCall.arguments = item.arguments;
+}
+
 export async function* streamOpenAICompatibleAgenticResponse({
   client,
   messages,
@@ -83,40 +97,33 @@ export async function* streamOpenAICompatibleAgenticResponse({
           part: { itemId: chunk.item_id, summaryIndex: chunk.summary_index },
         };
       } else if (chunk.type === 'response.function_call_arguments.delta') {
-        const existingToolCall = toolCalls.get(chunk.output_index) ?? {
-          id: '',
-          callId: '',
-          name: '',
-          arguments: '',
-        };
+        const existingToolCall = toolCalls.get(chunk.output_index) ?? createToolCallAccumulator();
 
         existingToolCall.arguments += chunk.delta;
         toolCalls.set(chunk.output_index, existingToolCall);
       } else if (chunk.type === 'response.function_call_arguments.done') {
-        const existingToolCall = toolCalls.get(chunk.output_index) ?? {
-          id: '',
-          callId: '',
-          name: '',
-          arguments: '',
-        };
+        const existingToolCall = toolCalls.get(chunk.output_index) ?? createToolCallAccumulator();
 
         existingToolCall.arguments = chunk.arguments;
+        toolCalls.set(chunk.output_index, existingToolCall);
+      } else if (
+        chunk.type === 'response.output_item.added' &&
+        chunk.item.type === 'function_call'
+      ) {
+        // Calls without arguments (e.g. Llama) may never emit argument or done events.
+        const existingToolCall = toolCalls.get(chunk.output_index) ?? createToolCallAccumulator();
+        const streamedArguments = existingToolCall.arguments;
+
+        applyFunctionCallItem(existingToolCall, chunk.item);
+        existingToolCall.arguments = streamedArguments || chunk.item.arguments;
         toolCalls.set(chunk.output_index, existingToolCall);
       } else if (
         chunk.type === 'response.output_item.done' &&
         chunk.item.type === 'function_call'
       ) {
-        const existingToolCall = toolCalls.get(chunk.output_index) ?? {
-          id: '',
-          callId: '',
-          name: '',
-          arguments: '',
-        };
+        const existingToolCall = toolCalls.get(chunk.output_index) ?? createToolCallAccumulator();
 
-        existingToolCall.id = chunk.item.id ?? chunk.item.call_id;
-        existingToolCall.callId = chunk.item.call_id;
-        existingToolCall.name = chunk.item.name;
-        existingToolCall.arguments = chunk.item.arguments;
+        applyFunctionCallItem(existingToolCall, chunk.item);
         toolCalls.set(chunk.output_index, existingToolCall);
       } else if (
         (chunk.type === 'response.completed' ||

@@ -108,7 +108,7 @@ export function buildTools({
     sourceUrls,
     attachedLinks,
   });
-  const generateDocumentTool = buildGenerateDocumentTool();
+  const generateDocumentTool = buildGenerateDocumentTool({ includePlots: !!jsxgraphTool });
   // Each tool is built into its own named const and merged via conditional spread (instead of one
   // object with possibly-undefined values filtered afterwards), so TypeScript can drop disabled
   // tools and still infer each key's specific ToolRegistration<T> without a type assertion.
