@@ -7,6 +7,7 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { type ChatStatus, type UIMessage } from '@/types/chat';
 import { TOOL_NAMES } from '@/types/tool-names';
 import { replacePlotBlocks } from '@/utils/code-blocks';
+import { getChatReplyHtml } from '@/utils/files/chat-clipboard';
 import type { SharedChatDocumentContext } from '@/utils/files/generated-document';
 import { isImageFile } from '@/utils/files/generic';
 import { cn } from '@/utils/tailwind';
@@ -81,6 +82,7 @@ export function ChatBox({
   const { isAtLeast } = useBreakpoints();
   const tCommon = useTranslations('common');
   const [isTextVisible, setIsTextVisible] = useState(false);
+  const markdownRef = useRef<HTMLDivElement>(null);
 
   const userClassName =
     message.role === 'user'
@@ -211,6 +213,14 @@ export function ChatBox({
     <MessageActions
       message={message}
       plainText={plainText}
+      getHtml={() => {
+        const content = markdownRef.current;
+        if (!content) {
+          return undefined;
+        }
+
+        return getChatReplyHtml(content);
+      }}
       status={status}
       conversationId={conversationId}
       characterName={characterName}
@@ -249,7 +259,7 @@ export function ChatBox({
 
   const messageContent = (
     <PlotStreamingContext.Provider value={status === 'streaming' && isLastNonUser}>
-      <MarkdownDisplay>{message.content}</MarkdownDisplay>
+      <MarkdownDisplay contentRef={markdownRef}>{message.content}</MarkdownDisplay>
       <SelectionBarrier />
     </PlotStreamingContext.Provider>
   );
