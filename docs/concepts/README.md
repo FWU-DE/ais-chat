@@ -6,9 +6,18 @@ implementing related features; open the linked doc for full details.
 <!-- prettier-ignore -->
 | Doc | Use when |
 |-----|----------|
+| [authentication-and-authorization.md](authentication-and-authorization.md) | Changing login, logout, session handling, VIDIS profile claims, access checks or admin roles |
+| [content-suspension.md](content-suspension.md) | Changing how users report shared content or how admins suspend it |
+| [dependency-updates.md](dependency-updates.md) | Updating dependencies, reviewing Dependabot PRs or fixing vulnerable transitive dependencies |
+| [documentation.md](documentation.md) | Writing or placing documentation (language, location, diagrams) |
+| [git-workflow.md](git-workflow.md) | Creating pull requests, reviewing code or changing CI workflows |
+| [error-handling.md](error-handling.md) | Throwing or handling errors in services, server actions, route handlers or server components |
+| [observability.md](observability.md) | Adding logs, metrics or Sentry instrumentation, or changing what telemetry data is sent |
+| [testing.md](testing.md) | Writing unit, e2e or load tests, or deciding which test type to use |
+| [web-scraping.md](web-scraping.md) | Changing how web pages are scraped (Crawl4AI, Readability fallback, content filtering) |
 | [tool-calls.md](tool-calls.md) | Adding or modifying chat tools in `apps/chat-bot/src/app/api/chat/tools/` (tool registration, AI Activity integration) |
 | [ai-activity.md](ai-activity.md) | Changing how tool calls and reasoning are shown to users (step building, streaming, reload, rendering) |
-| [ui-layout.md](ui-layout.md) | Building or changing responsive UI layouts (Tailwind breakpoints, mobile-first design, element reordering across breakpoints) |
+| [ui-layout.md](ui-layout.md) | Building or changing UI (UI goals, themes, Tailwind breakpoints, mobile-first design, element reordering across breakpoints) |
 | [api-design.md](api-design.md) | Adding or modifying API routes |
 | [popularity.md](popularity.md) | Changing how assistants, characters and learning scenarios are ranked by popularity |
 | [local-env.md](local-env.md) | Adding or changing env vars, or touching dev scripts and env loading |

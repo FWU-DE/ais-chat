@@ -182,8 +182,9 @@ After making any file changes:
 ### Naming Conventions
 
 - `camelCase` for variables and functions
-- `PascalCase` for classes and interfaces
+- `PascalCase` for classes, interfaces and React components
 - `UPPER_SNAKE_CASE` for constants
+- `kebab-case` for folders and files
 
 ### Comments
 
