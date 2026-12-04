@@ -19,7 +19,7 @@ export type MultipleSelectDropdownOptionGroup<T extends string = string> = {
 };
 
 const multipleSelectDropdownTriggerVariants = cva(
-  'border-input hover:border-primary/60 focus-visible:border-ring focus-visible:ring-ring/50 flex w-full items-center justify-between rounded-lg border bg-transparent px-2.5 text-left text-sm outline-none focus-visible:ring-3',
+  'border-input hover:border-primary/60 focus-visible:border-ring focus-visible:ring-ring/50 flex w-full items-center justify-between rounded-lg border bg-transparent px-2.5 text-left text-sm outline-none focus-visible:ring-3 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
   {
     variants: {
       size: {
@@ -48,6 +48,7 @@ type MultipleSelectDropdownProps<T extends string = string> = VariantProps<
   contentClassName?: string;
   showSelectAll?: boolean;
   selectAllLabel?: string;
+  disabled?: boolean;
 };
 
 export function MultipleSelectDropdown<T extends string = string>({
@@ -64,6 +65,7 @@ export function MultipleSelectDropdown<T extends string = string>({
   showSelectAll = true,
   selectAllLabel = 'Alle auswählen',
   size = 'default',
+  disabled = false,
 }: MultipleSelectDropdownProps<T>) {
   const [isOpen, setIsOpenState] = useState(false);
   // The trigger click and Radix can both report the same close in one event.
@@ -144,6 +146,7 @@ export function MultipleSelectDropdown<T extends string = string>({
           }}
           aria-label={label}
           data-testid={testId}
+          disabled={disabled}
           className={multipleSelectDropdownTriggerVariants({ size })}
         >
           <span className="truncate text-muted-foreground">{selectedLabel}</span>

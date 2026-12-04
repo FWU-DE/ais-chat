@@ -146,6 +146,7 @@ export function OfficialFederalStatesSelect({
       selectAllLabel={t('official-federal-states-select-all')}
       testId="official-federal-states-select"
       size="sm"
+      disabled={officialSharing.isPending}
     />
   );
 }
