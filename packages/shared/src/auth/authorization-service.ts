@@ -1,9 +1,11 @@
+import { HELP_MODE_ASSISTANT_ID } from '@shared/db/const';
 import { UserRole } from '@shared/db/schema';
 import { ForbiddenError } from '@shared/error';
 
 import { UserModel } from './user-model';
 
 type AuthorizedItem = {
+  id?: string;
   isSchoolShared: boolean;
   isCommunityShared: boolean;
   isGlobal: boolean;
@@ -29,6 +31,8 @@ export function verifyReadAccess<T extends AuthorizedItem>({
   if (item.hasLinkAccess && !item.suspended) return;
   // allow access if shared with the community
   if (item.isCommunityShared && !item.suspended) return;
+  // the help assistant is available to everyone and has no federal state mappings
+  if (item.id === HELP_MODE_ASSISTANT_ID && !item.suspended) return;
   // allow access if shared globally with the user's federal state
   if (
     item.isGlobal &&
