@@ -17,6 +17,7 @@ export async function AdminAppSidebar() {
           <SidebarItem label="Statische Modelle" href={ROUTES.app.staticModels} />
           <SidebarItem label="Webseitenpakete" href={ROUTES.app.urlPresets} />
           <SidebarItem label="Aufgaben" href={ROUTES.app.scheduledTasks} />
+          <SidebarItem label="Berechtigungen" href={ROUTES.app.userPermissions} />
         </>
       )}
       {canAccessApp && <SidebarItem label="Vorlagen" href={ROUTES.app.templates} />}

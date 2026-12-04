@@ -4,6 +4,7 @@ import {
   llmModelPriceMetadataSchema,
 } from '@ais-chat/shared-core/schemas/llm-model-price-metadata';
 import { logError } from '@shared/logging';
+import type { UserPermissions } from '@shared/user-permissions/user-permission';
 import { isNull, sql } from 'drizzle-orm';
 import {
   boolean,
@@ -766,6 +767,28 @@ export const userSettingsSelectSchema = createSelectSchema(userSettingsTable).ex
 });
 
 export type UserSettingsSelectModel = z.infer<typeof userSettingsSelectSchema>;
+
+/**
+ * Schema for table user_permissions
+ *
+ * Additional feature permissions for chat-bot users, managed by admins.
+ * user_id has no FK so permissions can be granted before the user's first login.
+ */
+export const userPermissionsTable = pgTable('user_permissions', {
+  userId: uuid('user_id').primaryKey(),
+  permissions: jsonb('permissions').$type<UserPermissions>().notNull().default({}),
+  note: text('note'),
+  createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
+  // Admin Keycloak user id, admins are not stored in user_entity
+  createdBy: uuid('created_by').notNull(),
+  createdByName: text('created_by_name').notNull(),
+  updatedAt: timestamp('updated_at', { mode: 'date', withTimezone: true })
+    .defaultNow()
+    .notNull()
+    .$onUpdateFn(() => new Date()),
+  updatedBy: uuid('updated_by').notNull(),
+  updatedByName: text('updated_by_name').notNull(),
+});
 
 /** Generic project-wide JSON configuration object; services validate each key's value schema. */
 export type ConfigurationValue = Record<string, unknown>;

@@ -4,6 +4,7 @@ import NextAuth, { NextAuthResult } from 'next-auth';
 import KeycloakProvider from 'next-auth/providers/keycloak';
 
 import { AUTH_COOKIES } from '@/auth/cookies';
+import { getAdminDisplayNameFromClaims } from '@/auth/display-name';
 import { AdminRole, getAdminRoleFromClaims } from '@/auth/roles';
 import { env } from '@/consts/env';
 
@@ -27,6 +28,7 @@ declare module 'next-auth' {
   interface Session {
     idToken?: string; // needed for logout at identity provider (keycloak)
     adminRole?: AdminRole;
+    displayName?: string;
   }
 }
 
@@ -67,15 +69,20 @@ const result = NextAuth({
       const idToken =
         account?.id_token ?? (typeof token.id_token === 'string' ? token.id_token : undefined);
       const idTokenClaims = idToken ? getClaimsFromToken(idToken) : {};
-      const adminRole = getAdminRoleFromClaims({
-        ...profile,
-        ...idTokenClaims,
-      });
+      const claims = { ...profile, ...idTokenClaims };
+      const adminRole = getAdminRoleFromClaims(claims);
       if (adminRole) {
         token.adminRole = adminRole;
       } else {
         delete token.adminRole;
       }
+      const displayName = getAdminDisplayNameFromClaims(claims);
+      if (displayName) {
+        token.displayName = displayName;
+      } else {
+        delete token.displayName;
+      }
+
       return token;
     },
     async session({ session, token }) {
@@ -88,6 +95,9 @@ const result = NextAuth({
       }
       if (token?.adminRole) {
         session.adminRole = token.adminRole as AdminRole;
+      }
+      if (typeof token?.displayName === 'string') {
+        session.displayName = token.displayName;
       }
       return session;
     },
