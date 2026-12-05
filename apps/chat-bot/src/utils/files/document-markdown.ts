@@ -8,15 +8,19 @@ import { getValidPlotSpec, type PlotSpec } from '@/utils/plot/plot-spec';
 
 import { type PlotImage, renderPlotImage, waitForPlotActivation } from './plot-image';
 
-const MAX_PLOTS = 10;
+// Mirrors the plot limit of the PDF request schema; the other formats have no limit.
+export const MAX_PLOTS = 10;
 
 // Renders each distinct, valid jsxgraph-json block to a PNG keyed by its code;
 // plots can only be drawn in the browser, so they are embedded as images.
-export async function renderDocumentPlots(root: Root): Promise<Map<string, PlotImage>> {
+export async function renderDocumentPlots(
+  root: Root,
+  { maxPlots = Number.POSITIVE_INFINITY }: { maxPlots?: number } = {},
+): Promise<Map<string, PlotImage>> {
   const specs = new Map<string, PlotSpec>();
   visit(root, 'code', (node) => {
     const spec = node.lang === PLOT_LANGUAGE ? getValidPlotSpec(node.value) : undefined;
-    if (spec !== undefined && specs.size < MAX_PLOTS) {
+    if (spec !== undefined && specs.size < maxPlots) {
       specs.set(node.value, spec);
     }
   });

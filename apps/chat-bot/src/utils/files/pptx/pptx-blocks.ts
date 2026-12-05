@@ -1,7 +1,5 @@
 import type { RootContent, Table } from 'mdast';
 
-import { PLOT_LANGUAGE } from '@/utils/code-blocks';
-
 import { collectInline, createParagraph, createRun, type InlineResult } from './pptx-inline';
 import {
   BODY_FONT_SIZE,
@@ -20,7 +18,7 @@ import { createListUnits } from './pptx-lists';
 import { registerEquation } from './pptx-math';
 import { BODY_FONT, BODY_WIDTH, HEADING_FONT, MARGIN_X } from './pptx-themes';
 import type { BuildContext, RunStyle, Unit } from './pptx-types';
-import { createImageUnit, createImageUnits, createTextUnit } from './pptx-units';
+import { createImageUnits, createTextUnit } from './pptx-units';
 
 // Maps GFM tables to addTable rows; split by estimated height because we paginate ourselves.
 function createTableUnits(table: Table, context: BuildContext): Unit[] {
@@ -122,10 +120,6 @@ export function createBlockUnits(
     case 'blockquote':
       return block.children.flatMap((child) => createBlockUnits(child, context, true));
     case 'code': {
-      const plot = block.lang === PLOT_LANGUAGE ? context.plots.get(block.value) : undefined;
-      if (plot !== undefined) {
-        return [createImageUnit(plot)];
-      }
       const paragraphs = block.value
         .split('\n')
         .map((line) =>
