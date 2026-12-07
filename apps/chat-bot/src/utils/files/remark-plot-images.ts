@@ -5,49 +5,30 @@ import { visit } from 'unist-util-visit';
 import { PLOT_LANGUAGE } from '@/utils/code-blocks';
 import { replacePlotBlocksWithImages } from '@/utils/plot/replace-plot-blocks';
 
+import { arrayBufferToBase64 } from './document-images';
 import { renderDocumentPlots } from './document-markdown';
-import type { PlotImage } from './plot-image';
 
-type RemarkPlotImagesOptions = {
-  // Receives the rendered image of every replaced plot, keyed by the url of its image node.
-  images: Map<string, PlotImage>;
-  // Language for plot blocks that could not be rendered, e.g. one a syntax highlighter knows.
-  fallbackLang?: string;
-  // Plots beyond this number stay code blocks; unlimited by default.
-  maxPlots?: number;
-};
+export const PLOT_PLACEHOLDER = '[Grafik konnte nicht dargestellt werden]';
 
-// Replaces each plot block that can be rendered by an image node; other plot blocks stay code.
-export const remarkPlotImages: Plugin<[RemarkPlotImagesOptions], Root> = ({
-  images,
-  fallbackLang,
-  maxPlots,
-}) => {
-  const urlsByCode = new Map<string, string>();
-
+// Replaces each plot block by an image node with the PNG as data url, or by a placeholder if it can't be rendered.
+export const remarkPlotImages: Plugin<[], Root> = () => {
   return async (root) => {
-    const plotImages = await renderDocumentPlots(root, { maxPlots });
+    const plotImages = await renderDocumentPlots(root);
 
     replacePlotBlocksWithImages(root, (code) => {
       const image = plotImages.get(code);
-      if (image === undefined) {
-        return undefined;
-      }
-      let url = urlsByCode.get(code);
-      if (url === undefined) {
-        url = `plot:${urlsByCode.size}`;
-        urlsByCode.set(code, url);
-      }
-      images.set(url, image);
-      return url;
+      return image === undefined
+        ? undefined
+        : `data:image/png;base64,${arrayBufferToBase64(image.data)}`;
     });
 
-    if (fallbackLang !== undefined) {
-      visit(root, 'code', (node) => {
-        if (node.lang === PLOT_LANGUAGE) {
-          node.lang = fallbackLang;
-        }
-      });
-    }
+    visit(root, 'code', (node, index, parent) => {
+      if (node.lang === PLOT_LANGUAGE && parent !== undefined && index !== undefined) {
+        parent.children[index] = {
+          type: 'paragraph',
+          children: [{ type: 'text', value: PLOT_PLACEHOLDER }],
+        };
+      }
+    });
   };
 };

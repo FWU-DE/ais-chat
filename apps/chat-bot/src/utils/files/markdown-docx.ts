@@ -29,7 +29,6 @@ import { getCodeTitle } from '@/utils/code-blocks';
 import { type DocumentImageReferences, loadDocumentImage } from '@/utils/files/document-images';
 import { isImageFile } from '@/utils/files/generic';
 
-import type { PlotImage } from './plot-image';
 import { remarkPlotImages } from './remark-plot-images';
 
 // Preinstalled on Windows, macOS and iPadOS, and the font of the PDF export.
@@ -279,21 +278,12 @@ export function formatConversationExport({
   return { markdownBlocks };
 }
 
-// Registers the plots with their logical size; the PNG is rendered at twice that size.
-const plotImagesPlugin =
-  (plotImages: ReadonlyMap<string, PlotImage>): RemarkDocxPlugin =>
-  async ({ images }) => {
-    for (const [url, image] of plotImages) {
-      images.set(url, { type: 'png', ...image });
-    }
-    return {};
-  };
-
-function createDocxOptions(
-  imageReferences: DocumentImageReferences,
-  plotImages: ReadonlyMap<string, PlotImage>,
-): DocxOptions {
+function createDocxOptions(imageReferences: DocumentImageReferences): DocxOptions {
   const loadImage = async (reference: string) => {
+    // Rendered plots are embedded as data urls and must not be downscaled.
+    if (reference.startsWith('data:')) {
+      return (await fetch(reference)).arrayBuffer();
+    }
     return (await loadDocumentImage(imageReferences.get(reference) ?? reference)).data;
   };
 
@@ -301,7 +291,6 @@ function createDocxOptions(
     plugins: [
       htmlPlugin(),
       latexPlugin(),
-      plotImagesPlugin(plotImages),
       imagePlugin({ load: loadImage }),
       paddedCodeBlockPlugin,
       styledBlocksPlugin,
@@ -348,14 +337,12 @@ export async function markdownToDocxBlob(
   exportDocument: ConversationExport,
   options?: MarkdownToDocxOptions,
 ): Promise<Blob> {
-  const plotImages = new Map<string, PlotImage>();
   const processor = unified()
     .use(remarkParse)
     .use(RemarkMathPlugin)
     .use(remarkGfm)
-    // shikiPlugin only highlights json, not jsxgraph-json
-    .use(remarkPlotImages, { images: plotImages, fallbackLang: 'json' })
-    .use(remarkDocx, createDocxOptions(options?.imageReferences ?? new Map(), plotImages));
+    .use(remarkPlotImages)
+    .use(remarkDocx, createDocxOptions(options?.imageReferences ?? new Map()));
   const roots = exportDocument.markdownBlocks.map(({ markdown }) => {
     return processor.parse(markdown) as Root;
   });
