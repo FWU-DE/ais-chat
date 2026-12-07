@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { arrayBufferToBase64, loadDocumentImage } from './document-images';
+import {
+  arrayBufferToBase64,
+  getDocumentAttachmentReference,
+  loadDocumentImage,
+  mapDocumentAttachmentReference,
+} from './document-images';
 import { createConversationExportMessages, formatConversationExport } from './markdown-docx';
 
 describe('formatConversationExport', () => {
@@ -81,6 +86,74 @@ describe('createConversationExportMessages', () => {
         images: [{ alt: 'Foto.png', url: '/preview/image-1' }],
       },
     ]);
+  });
+
+  it('keeps generated-image references on their assistant message block', () => {
+    const [message] = createConversationExportMessages({
+      messages: [
+        {
+          id: 'assistant-1',
+          role: 'assistant',
+          content: '![Boat](attachment://file_generated_attached)',
+          generatedImageFileId: 'file_generated_parameter',
+        },
+      ],
+      fileMapping: new Map([
+        [
+          'assistant-1',
+          [
+            { id: 'file_generated_attached', name: 'generated_image.png' },
+            { id: 'file_generated_not-image', name: 'generated_image.pdf' },
+            { id: 'file_uploaded_image', name: 'uploaded.png' },
+          ],
+        ],
+      ]),
+      imageUrl: (file) => `/image/${file.id}`,
+    });
+
+    expect(message).toMatchObject({
+      images: [{ alt: 'uploaded.png', url: '/image/file_uploaded_image' }],
+    });
+    expect(message?.imageReferences).toEqual(
+      new Map([
+        [
+          getDocumentAttachmentReference('file_generated_attached'),
+          '/image/file_generated_attached',
+        ],
+        [
+          getDocumentAttachmentReference('file_generated_parameter'),
+          '/api/files/file_generated_parameter/scaled-image?width=768&height=768',
+        ],
+      ]),
+    );
+
+    const exportDocument = formatConversationExport({
+      messages: message ? [message] : [],
+      createdAt: '2026-11-19T10:00:00.000Z',
+      modelName: 'Modell',
+    });
+    expect(
+      exportDocument.markdownBlocks.find((block) => block.markdown === message?.content),
+    ).toMatchObject({ imageReferences: message?.imageReferences });
+  });
+
+  it('ignores malformed generated-image file IDs and keeps ordinary image files', () => {
+    const [message] = createConversationExportMessages({
+      messages: [
+        {
+          id: 'assistant-1',
+          role: 'assistant',
+          content: 'Antwort',
+          generatedImageFileId: 'file_generated/invalid',
+        },
+      ],
+      fileMapping: new Map([
+        ['assistant-1', [{ id: 'file_generated/invalid', name: 'generated.png' }]],
+      ]),
+    });
+
+    expect(message).toMatchObject({ images: [{ alt: 'generated.png' }] });
+    expect(message?.imageReferences).toBeUndefined();
   });
 });
 
@@ -228,6 +301,31 @@ describe('loadDocumentImage', () => {
       '# Konversation: Meine Konversation',
     );
     expect(markdownBlocks.map(({ markdown }) => markdown)).toContain('### AIS.chat:');
+  });
+});
+
+describe('mapDocumentAttachmentReference', () => {
+  it('maps direct and encoded attachment references', () => {
+    const references = new Map([
+      ['https://example.com/image.png', '/image.png'],
+      [getDocumentAttachmentReference('image with space.png'), '/generated-image.png'],
+    ]);
+
+    expect(mapDocumentAttachmentReference('https://example.com/image.png', references)).toBe(
+      '/image.png',
+    );
+    expect(mapDocumentAttachmentReference('attachment://image with space.png', references)).toBe(
+      '/generated-image.png',
+    );
+  });
+
+  it('returns undefined for unmapped URLs and malformed attachment references', () => {
+    const references = new Map<string, string>();
+
+    expect(mapDocumentAttachmentReference('https://example.com/missing.png', references)).toBe(
+      undefined,
+    );
+    expect(mapDocumentAttachmentReference('attachment://%E0%A4%A', references)).toBeUndefined();
   });
 });
 

@@ -46,6 +46,24 @@ describe('encodeChatStreamEvent / decodeChatStreamEvent', () => {
     expect(decodeChatStreamEvent(encodeChatStreamEvent(event))).toEqual(event);
   });
 
+  it('round-trips generated-image events and rejects invalid generated file IDs', () => {
+    const event: ChatStreamEvent = {
+      type: 'generated_image',
+      fileId: 'file_generated_image-1',
+      content: 'A boat in fog.',
+    };
+
+    expect(decodeChatStreamEvent(encodeChatStreamEvent(event))).toEqual(event);
+    expect(
+      decodeChatStreamEvent(
+        `${'\u001e'}${JSON.stringify({ ...event, fileId: 'file_uploaded_image-1' })}`,
+      ),
+    ).toBeNull();
+    expect(
+      decodeChatStreamEvent(`${'\u001e'}${JSON.stringify({ ...event, content: null })}`),
+    ).toBeNull();
+  });
+
   it('returns null for plain text chunks and malformed events', () => {
     expect(decodeChatStreamEvent('just some streamed text')).toBeNull();
     expect(decodeChatStreamEvent('\u001enot json')).toBeNull();
@@ -78,6 +96,29 @@ describe('serializeStreamError', () => {
 });
 
 describe('createTextStream', () => {
+  it('abandons immediately when the incoming request is already aborted', async () => {
+    const request = new AbortController();
+    request.abort();
+
+    const { stream, signal, update } = createTextStream({ requestSignal: request.signal });
+    update('ignored');
+
+    expect(signal.aborted).toBe(true);
+    expect((signal.reason as Error).message).toBe('client disconnected from the chat request');
+    await expect(readAll(stream)).resolves.toEqual([]);
+  });
+
+  it('abandons the stream when its incoming request is aborted', async () => {
+    const request = new AbortController();
+    const { stream, signal, update } = createTextStream({ requestSignal: request.signal });
+    update('Partial');
+    request.abort();
+
+    expect(signal.aborted).toBe(true);
+    expect((signal.reason as Error).message).toBe('client disconnected from the chat request');
+    await expect(readAll(stream)).resolves.toEqual(['Partial']);
+  });
+
   it('streams updates to the consumer until done', async () => {
     const { stream, update, done } = createTextStream();
 
@@ -244,6 +285,34 @@ describe('createTextStream', () => {
 });
 
 describe('readTextStream', () => {
+  it('stops reading when the supplied signal is already aborted', async () => {
+    const { stream, signal, update } = createTextStream();
+    update('ignored');
+    const request = new AbortController();
+    request.abort();
+
+    const chunks: string[] = [];
+    for await (const chunk of readTextStream(stream, request.signal)) {
+      chunks.push(chunk);
+    }
+
+    expect(chunks).toEqual([]);
+    expect(signal.aborted).toBe(true);
+  });
+
+  it('cancels the source stream when the supplied signal is aborted while reading', async () => {
+    const { stream, signal, update } = createTextStream();
+    const request = new AbortController();
+    update('first');
+    const reader = readTextStream(stream, request.signal);
+
+    await expect(reader.next()).resolves.toEqual({ value: 'first', done: false });
+    request.abort();
+
+    await expect(reader.next()).resolves.toMatchObject({ done: true });
+    expect(signal.aborted).toBe(true);
+  });
+
   it('aborts the signal when the consumer stops reading early', async () => {
     const { stream, signal, update } = createTextStream();
 

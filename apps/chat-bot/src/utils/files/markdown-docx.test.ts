@@ -1,12 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { renderPlotImageMock, waitForPlotActivationMock, activateLivePlotsMock, restoreMock } =
-  vi.hoisted(() => ({
-    renderPlotImageMock: vi.fn(),
-    waitForPlotActivationMock: vi.fn(),
-    activateLivePlotsMock: vi.fn(),
-    restoreMock: vi.fn(),
-  }));
+const {
+  bakeAiBadgeMock,
+  loadDocumentImageMock,
+  renderPlotImageMock,
+  waitForPlotActivationMock,
+  activateLivePlotsMock,
+  restoreMock,
+} = vi.hoisted(() => ({
+  bakeAiBadgeMock: vi.fn(),
+  loadDocumentImageMock: vi.fn(),
+  renderPlotImageMock: vi.fn(),
+  waitForPlotActivationMock: vi.fn(),
+  activateLivePlotsMock: vi.fn(),
+  restoreMock: vi.fn(),
+}));
 
 vi.mock('./plot-image', () => ({
   renderPlotImage: renderPlotImageMock,
@@ -15,11 +23,22 @@ vi.mock('./plot-image', () => ({
 vi.mock('@/components/chat/plot/live-plots', () => ({
   activateLivePlots: activateLivePlotsMock,
 }));
-vi.mock('@/utils/files/document-images', () => ({
-  loadDocumentImage: vi.fn(),
+vi.mock('@/utils/files/document-images', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/files/document-images')>()),
+  loadDocumentImage: loadDocumentImageMock,
 }));
+vi.mock('@/utils/images/bake-ai-badge', () => ({ bakeAiBadge: bakeAiBadgeMock }));
+
+import aiBadge from '@/assets/ai-badge.png';
+import { getDocumentAttachmentReference } from '@/utils/files/document-images';
 
 const { markdownToDocxBlob } = await import('./markdown-docx');
+const tinyPng = Uint8Array.from(
+  atob(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  ),
+  (char) => char.charCodeAt(0),
+).buffer;
 
 async function convert(markdown: string[]) {
   const blob = await markdownToDocxBlob({ markdownBlocks: markdown.map((m) => ({ markdown: m })) });
@@ -32,6 +51,8 @@ describe('markdownToDocxBlob', () => {
     vi.clearAllMocks();
     activateLivePlotsMock.mockReturnValue(restoreMock);
     waitForPlotActivationMock.mockResolvedValue(undefined);
+    bakeAiBadgeMock.mockResolvedValue(new Blob(['watermarked'], { type: 'image/png' }));
+    loadDocumentImageMock.mockResolvedValue({ data: tinyPng });
   });
 
   it('creates a docx archive with the word mime type', async () => {
@@ -63,6 +84,28 @@ describe('markdownToDocxBlob', () => {
 
     expect(activateLivePlotsMock).not.toHaveBeenCalled();
     expect(waitForPlotActivationMock).not.toHaveBeenCalled();
+  });
+
+  it('embeds generated images using the shared AI badge asset', async () => {
+    const fileId = 'file_generated_docx';
+    const sourceUrl = `/api/files/${fileId}/scaled-image?width=768&height=768`;
+    const badgeBlobUrl = 'blob:watermarked-generated-image';
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue(badgeBlobUrl);
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    await markdownToDocxBlob({
+      markdownBlocks: [
+        {
+          markdown: `![Boat](${getDocumentAttachmentReference(fileId)}) ![External](https://example.com/external.png)`,
+          imageReferences: new Map([[getDocumentAttachmentReference(fileId), sourceUrl]]),
+        },
+      ],
+    });
+
+    expect(bakeAiBadgeMock).toHaveBeenCalledWith(sourceUrl, aiBadge.src);
+    expect(loadDocumentImageMock).toHaveBeenCalledWith(badgeBlobUrl);
+    expect(loadDocumentImageMock).toHaveBeenCalledWith('https://example.com/external.png');
+    expect(revokeObjectURL).toHaveBeenCalledWith(badgeBlobUrl);
   });
 
   it('renders valid plot blocks as images and restores live plots', async () => {

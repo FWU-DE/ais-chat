@@ -5,7 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { UserAndContext } from '@/auth/types';
 import type { ChatMessage } from '@/types/chat';
+import { TOOL_NAMES } from '@/types/tool-names';
 import { decodeChatStreamEvent } from '@/utils/streaming';
+
+import type { GeneratedImageToolOptions } from './tools/generate-image-tool';
 
 const buildToolsOutput = {
   toolRegistry: {
@@ -40,10 +43,12 @@ const mocks = vi.hoisted(() => ({
   determineImageAttachmentTypeForModelMock: vi.fn(),
   dbGetConversationAndMessagesMock: vi.fn(),
   dbGetOrCreateConversationMock: vi.fn(),
+  dbGetRecentOwnedConversationImagesMock: vi.fn(),
   dbUpdateConversationTitleMock: vi.fn(),
   dbDeleteRegeneratedConversationMessageMock: vi.fn(),
   dbInsertChatContentMock: vi.fn(),
   dbInsertChatContentBatchMock: vi.fn(),
+  dbInsertGeneratedImageFileMock: vi.fn(),
   dbInsertConversationUsageMock: vi.fn(),
   dbUpdateLastUsedModelByUserIdMock: vi.fn(),
   dbGetAttachedFileByEntityIdMock: vi.fn(),
@@ -69,6 +74,10 @@ const mocks = vi.hoisted(() => ({
   getLearningScenarioForExistingConversationMock: vi.fn(),
   getAssistantForNewChatMock: vi.fn(),
   getAssistantForExistingConversationMock: vi.fn(),
+  getAvailableImageModelsForFederalStateMock: vi.fn(),
+  getDefaultImageModelMock: vi.fn(),
+  uploadFileToS3Mock: vi.fn(),
+  deleteFileFromS3Mock: vi.fn(),
 }));
 
 vi.mock('@ais-chat/ai-core', () => ({
@@ -113,13 +122,26 @@ vi.mock('../utils/model-circuit-breaker', () => ({
   getChatModelSelection: mocks.getChatModelSelectionMock,
 }));
 
+vi.mock('@shared/image-generation/image-generation-service', () => ({
+  getAvailableImageModelsForFederalState: mocks.getAvailableImageModelsForFederalStateMock,
+  getDefaultImageModel: mocks.getDefaultImageModelMock,
+}));
+
+vi.mock('@shared/s3', () => ({
+  deleteFileFromS3: mocks.deleteFileFromS3Mock,
+  uploadFileToS3: mocks.uploadFileToS3Mock,
+}));
+vi.mock('@shared/random/randomService', () => ({ cnanoid: () => 'image-id' }));
+
 vi.mock('@shared/db/functions/chat', () => ({
   dbGetConversationAndMessages: mocks.dbGetConversationAndMessagesMock,
   dbGetOrCreateConversation: mocks.dbGetOrCreateConversationMock,
+  dbGetRecentOwnedConversationImages: mocks.dbGetRecentOwnedConversationImagesMock,
   dbUpdateConversationTitle: mocks.dbUpdateConversationTitleMock,
   dbDeleteRegeneratedConversationMessage: mocks.dbDeleteRegeneratedConversationMessageMock,
   dbInsertChatContent: mocks.dbInsertChatContentMock,
   dbInsertChatContentBatch: mocks.dbInsertChatContentBatchMock,
+  dbInsertGeneratedImageFile: mocks.dbInsertGeneratedImageFileMock,
 }));
 
 vi.mock('@shared/db/functions/token-usage', () => ({
@@ -208,6 +230,14 @@ const auxiliaryModel = {
   name: 'Auxiliary model',
   provider: 'mock-provider',
   supportedImageFormats: [],
+};
+
+const imageModel = {
+  id: 'image-model',
+  name: 'Image model',
+  provider: 'mock-provider',
+  supportedImageFormats: ['png'],
+  imageGenerationConfig: { aspectRatio: { quadratic: '1024x1024' } },
 };
 
 const safetyModel = {
@@ -303,6 +333,10 @@ beforeEach(() => {
         return [null, { model: auxiliaryModel, apiKeyId: 'api-aux' }];
       }
 
+      if (modelId === imageModel.id) {
+        return [null, { model: imageModel, apiKeyId: 'api-image' }];
+      }
+
       throw new Error(`Unexpected model id: ${modelId}`);
     },
   );
@@ -315,6 +349,12 @@ beforeEach(() => {
     }),
   );
   mocks.dbGetOrCreateConversationMock.mockResolvedValue(conversation as never);
+  mocks.dbGetRecentOwnedConversationImagesMock.mockResolvedValue([]);
+  mocks.dbInsertGeneratedImageFileMock.mockResolvedValue(undefined);
+  mocks.getAvailableImageModelsForFederalStateMock.mockResolvedValue([]);
+  mocks.getDefaultImageModelMock.mockResolvedValue(undefined);
+  mocks.uploadFileToS3Mock.mockResolvedValue(undefined);
+  mocks.deleteFileFromS3Mock.mockResolvedValue(undefined);
   let conversationLookupCount = 0;
   mocks.dbGetConversationAndMessagesMock.mockImplementation(async () => {
     conversationLookupCount += 1;
@@ -489,6 +529,107 @@ describe('sendChatMessage', () => {
         }),
       ]),
     );
+  });
+
+  it('enables image generation in standard teacher chats and persists the image atomically', async () => {
+    const activeConversation = {
+      ...conversation,
+      type: 'chat',
+      characterId: null,
+      learningScenarioId: null,
+      assistantId: null,
+    };
+    const teacher = createUser();
+    mocks.dbGetOrCreateConversationMock.mockResolvedValueOnce(activeConversation as never);
+    mocks.getAvailableImageModelsForFederalStateMock.mockResolvedValue([imageModel]);
+    mocks.getDefaultImageModelMock.mockResolvedValue(imageModel);
+    let imageGenerationOptions: GeneratedImageToolOptions | undefined;
+    mocks.buildToolsMock.mockImplementationOnce(
+      (params: { imageGeneration?: GeneratedImageToolOptions }) => {
+        imageGenerationOptions = params.imageGeneration;
+        return buildToolsOutput as never;
+      },
+    );
+    mocks.runAgentLoopMock.mockImplementationOnce(
+      ({ onToolResult, onComplete }: Parameters<typeof runAgentLoop>[0]) => {
+        void (async () => {
+          const staged = await imageGenerationOptions!.stageImage({
+            data: Buffer.from('generated image'),
+            altText: 'A red boat',
+          });
+          const imageReference = `attachment://${encodeURIComponent(staged.fileId)}`;
+          const markdown = `![A red boat](${imageReference})`;
+          const result = {
+            fileId: staged.fileId,
+            imageReference,
+            markdown,
+            altText: 'A red boat',
+            usedReferences: false,
+            omittedReferenceCount: 0,
+          };
+
+          onToolResult?.({ toolCallId: 'image-call', name: TOOL_NAMES.generateImage, result });
+          await onComplete?.({
+            usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+            priceInCents: 1,
+            modelId: mainModel.id,
+            modelUsages: [],
+            agentLoopMessages: [
+              {
+                role: 'assistant',
+                content: 'I am creating the image.',
+                toolCalls: [{ id: 'image-call', name: TOOL_NAMES.generateImage, arguments: '{}' }],
+              },
+              { role: 'tool', content: JSON.stringify(result), toolCallId: 'image-call' },
+              { role: 'assistant', content: markdown },
+            ],
+          } as never);
+        })();
+      },
+    );
+
+    const { sendChatMessage } = await import('./chat-service');
+    const result = await sendChatMessage({
+      conversationId: conversation.id,
+      messages,
+      modelId: mainModel.id,
+      user: teacher,
+    });
+    const stream = await collectStream(result.stream);
+
+    expect(mocks.getAvailableImageModelsForFederalStateMock).toHaveBeenCalledWith({
+      federalStateId: teacher.federalState.id,
+    });
+    expect(mocks.getDefaultImageModelMock).toHaveBeenCalledWith({
+      imageModels: [imageModel],
+      federalStateId: teacher.federalState.id,
+    });
+    expect(imageGenerationOptions).toMatchObject({ model: imageModel, apiKeyId: 'api-image' });
+    expect(mocks.dbGetRecentOwnedConversationImagesMock).toHaveBeenCalledWith({
+      conversationId: activeConversation.id,
+      userId: teacher.id,
+      limit: 4,
+    });
+    expect(mocks.dbInsertGeneratedImageFileMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        image: expect.objectContaining({
+          fileId: 'file_generated_image-id',
+          size: Buffer.from('generated image').length,
+          conversationMessageId: result.messageId,
+        }),
+        messages: expect.arrayContaining([
+          expect.objectContaining({
+            id: result.messageId,
+            parameters: {
+              generatedImage: { fileId: 'file_generated_image-id', altText: 'A red boat' },
+            },
+          }),
+        ]),
+      }),
+    );
+    expect(mocks.dbInsertChatContentBatchMock).not.toHaveBeenCalled();
+    expect(stream).toContain('"type":"generated_image"');
+    expect(stream).toContain('file_generated_image-id');
   });
 
   it('persists usage that was already billed when the generation fails', async () => {
