@@ -38,7 +38,6 @@ export type SlideDraft = { title?: PhrasingContent[]; blocks: RootContent[] };
 export type BuildContext = {
   theme: PptxTheme;
   images: ReadonlyMap<string, ImageSource>;
-  plots: ReadonlyMap<string, ImageSource>;
   definitions: ReadonlyMap<string, string>;
   equations: Equation[];
 };

@@ -16,7 +16,12 @@ import {
 } from '@/types/ai-activity';
 import { type ChatMessage } from '@/types/chat';
 
-import { createAiActivityCollector } from './ai-activity';
+import { type AiActivityOptions, createAiActivityCollector } from './ai-activity';
+
+type ActivitySourceMessage = Pick<
+  ConversationMessageModel,
+  'id' | 'role' | 'content' | 'toolCalls' | 'toolCallId' | 'reasoningSummary'
+>;
 
 // A tool's own `parsePersistedResult` isn't trusted to handle malformed/legacy persisted data
 // defensively, so a throw here is treated like a parsed `ToolErrorResult`: the step still gets
@@ -37,12 +42,13 @@ function parsePersistedResultSafely(
  * Reconstructs AI activity steps from persisted messages by replaying them through the same
  * collector used for live streaming.
  */
-function getActivitySteps(
-  messages: Array<ConversationMessageModel>,
+export function getActivitySteps(
+  messages: Array<ActivitySourceMessage>,
+  options?: AiActivityOptions,
 ): Map<string, AiActivityStep[]> {
   const activityByMessageId = new Map<string, AiActivityStep[]>();
   const toolNameByCallId = new Map<string, AiActivityToolName>();
-  let collector = createAiActivityCollector();
+  let collector = createAiActivityCollector(options);
 
   for (const message of messages) {
     if (message.role === 'assistant' && message.toolCalls?.length) {
@@ -80,7 +86,7 @@ function getActivitySteps(
         activityByMessageId.set(message.id, collector.getSteps());
       }
 
-      collector = createAiActivityCollector();
+      collector = createAiActivityCollector(options);
     }
   }
 

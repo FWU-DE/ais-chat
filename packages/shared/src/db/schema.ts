@@ -1016,6 +1016,7 @@ export const sharedChatConversationMessageTable = pgTable(
     // Intentionally json, not jsonb: conversion rewrites this large table and holds a lock on deploy, making the app unavailable for a potentially long time.
     toolCalls: json('tool_calls').$type<ToolCall[]>(),
     toolCallId: text('tool_call_id'),
+    reasoningSummary: text('reasoning_summary'),
     createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

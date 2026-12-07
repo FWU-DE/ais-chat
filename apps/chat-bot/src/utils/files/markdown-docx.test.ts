@@ -15,7 +15,8 @@ vi.mock('./plot-image', () => ({
 vi.mock('@/components/chat/plot/live-plots', () => ({
   activateLivePlots: activateLivePlotsMock,
 }));
-vi.mock('@/utils/files/document-images', () => ({
+vi.mock('@/utils/files/document-images', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/files/document-images')>()),
   loadDocumentImage: vi.fn(),
 }));
 
