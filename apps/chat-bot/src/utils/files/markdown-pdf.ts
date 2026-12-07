@@ -7,7 +7,7 @@ import {
   type DocumentImageReferences,
   loadDocumentImage,
 } from './document-images';
-import { getReferencedImageSources, renderDocumentPlots } from './document-markdown';
+import { getReferencedImageSources, MAX_PLOTS, renderDocumentPlots } from './document-markdown';
 import type { SharedChatDocumentRequest } from './generated-document';
 
 // This is an endpoint instead of a server action, because the default limit of server actions
@@ -32,10 +32,12 @@ export async function markdownToPdfBlob(
         };
       }),
   );
-  const plots = [...(await renderDocumentPlots(root))].map(([code, image]) => ({
-    code,
-    data: arrayBufferToBase64(image.data),
-  }));
+  const plots = [...(await renderDocumentPlots(root, { maxPlots: MAX_PLOTS }))].map(
+    ([code, image]) => ({
+      code,
+      data: arrayBufferToBase64(image.data),
+    }),
+  );
   const response = await fetch(
     sharedChat === undefined
       ? '/api/generate-document/pdf'

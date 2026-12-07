@@ -12,8 +12,8 @@ import { SKIP, visit } from 'unist-util-visit';
 import { z } from 'zod';
 
 import { env } from '@/env';
-import { PLOT_LANGUAGE } from '@/utils/code-blocks';
 import { MAX_FILE_NAME_LENGTH } from '@/utils/files/generated-document-format';
+import { replacePlotBlocksWithImages } from '@/utils/plot/replace-plot-blocks';
 
 import { PDF_STYLES } from './pdf-styles';
 
@@ -83,14 +83,7 @@ function embedPlots(plots: PdfRequest['plots']) {
   const plotMap = new Map(plots.map((plot) => [plot.code, `data:image/png;base64,${plot.data}`]));
 
   return () => (tree: Root) => {
-    visit(tree, 'code', (node, index, parent) => {
-      const url = node.lang === PLOT_LANGUAGE ? plotMap.get(node.value) : undefined;
-      if (parent === undefined || index === undefined || url === undefined) return;
-      parent.children[index] = {
-        type: 'paragraph',
-        children: [{ type: 'image', url, alt: 'Plot' }],
-      };
-    });
+    replacePlotBlocksWithImages(tree, (code) => plotMap.get(code), 'Plot');
   };
 }
 
