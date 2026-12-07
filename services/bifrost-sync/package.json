@@ -8,6 +8,7 @@
     "build": "tsup",
     "check-types": "tsc --noEmit",
     "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint . --max-warnings 0"
   },
@@ -24,6 +25,7 @@
     "@types/node": "24.19.4",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.8.1",
+    "testcontainers": "12.2.2",
     "tsup": "9.0.0",
     "tsx": "4.23.15",
     "typescript": "6.0.3",

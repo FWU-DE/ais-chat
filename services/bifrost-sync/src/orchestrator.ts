@@ -46,6 +46,7 @@ export class Orchestrator {
     private readonly store: StateStore,
     private readonly options: OrchestratorOptions,
     private readonly log: Logger,
+    private readonly sync: typeof syncAll = syncAll,
   ) {}
 
   whenIdle(): Promise<void> {
@@ -157,7 +158,7 @@ export class Orchestrator {
   private async execute(run: RunState, request: SyncRequest, writer: Instance): Promise<void> {
     let outcome: RunOutcome;
     try {
-      const errors = await syncAll(
+      const errors = await this.sync(
         {
           baseUrl: writer.baseUrl,
           username: this.options.adminUsername,

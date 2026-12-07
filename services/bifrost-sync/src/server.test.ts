@@ -7,7 +7,6 @@ let h: Harness;
 
 beforeEach(async () => {
   h = await createHarness();
-  h.seedBaseline();
 });
 afterEach(() => h.close());
 
@@ -76,7 +75,7 @@ describe('POST /v1/syncs validation', () => {
     await h.runToEnd();
 
     expect((await h.status()).lastRun?.result).toBe('ok');
-    expect(h.cluster.db.providers.size).toBe(0);
+    expect(h.sync).toHaveBeenCalledWith(expect.any(Object), []);
   });
 
   test.each([
@@ -148,7 +147,7 @@ describe('GET /v1/status and /metrics', () => {
   });
 
   test('a new service instance reports the same phase from the persisted state', async () => {
-    h.cluster.faults = [(r) => r.method !== 'GET'];
+    h.sync.mockResolvedValue([{ provider: 'pa', step: 'provider', message: 'HTTP 500' }]);
     await h.post(syncRequest());
     await h.runToEnd();
 

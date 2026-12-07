@@ -79,3 +79,9 @@ For a host process, set `SYNC_MODE=local`, `BIFROST_ADMIN_URL`, `BIFROST_ADMIN_U
 After interrupted writes, local recovery marks the run `failed` without advancing the hash. Retry the desired config after Bifrost is healthy. Local mode addresses one Bifrost instance only; multiple instances outside Kubernetes are not supported.
 
 The Admin app still uses the direct-write path. This PR supplies the service API, not the Admin caller or a `BIFROST_SYNC_URL` switch.
+
+## Tests
+
+`pnpm --filter @ais-chat/bifrost-sync-service test` runs Docker-free unit tests. Orchestrator tests mock the sync boundary with Vitest; the cluster fake models pod metadata and restarts, not Bifrost's database or HTTP API.
+
+`pnpm --filter @ais-chat/bifrost-sync-service test:integration` requires Docker and starts an isolated Bifrost container through Testcontainers, using the image version and config from local Compose. It checks provider/key writes, persistence after restart, stale-provider deletion and virtual-key access; it does not exercise Kubernetes rollouts or call real LLM providers.

@@ -184,6 +184,8 @@ jobs:
         run: pnpm --filter @ais-chat/api-database run db:migrate
       - name: Check unit tests
         run: pnpm run test:coverage
+      - name: Check Bifrost integration
+        run: pnpm --filter @ais-chat/bifrost-sync-service test:integration
 
       - name: Upload coverage results to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1

@@ -5,14 +5,9 @@ import { createHarness, type Harness, SECRET, syncRequest } from './test/harness
 import type { State } from './types';
 
 let h: Harness;
-const failWritesOn =
-  (provider: string) => (r: { method: string; body?: Record<string, unknown> }) =>
-    r.method === 'POST' && r.body?.provider === provider;
-const writes = () => h.cluster.requests.filter((r) => r.method !== 'GET');
 
 beforeEach(async () => {
   h = await createHarness();
-  h.seedBaseline();
 });
 afterEach(() => h.close());
 
@@ -22,13 +17,12 @@ describe('sync', () => {
     await h.runToEnd();
     expect((await h.status()).lastRun?.result).toBe('ok');
     expect((await h.status()).lastSyncedHash).toBe('hash-target');
-    expect(new Set(writes().map((r) => r.pod))).toEqual(new Set(['bifrost-a']));
+    expect(h.sync).toHaveBeenCalledExactlyOnceWith(
+      { baseUrl: 'http://bifrost-a:8080', username: 'admin', password: 'admin-test-password' },
+      syncRequest().providers,
+    );
     expect(h.cluster.patches).toHaveLength(1);
-    for (const name of ['bifrost-c', 'bifrost-d']) {
-      const pod = h.cluster.podByName(name);
-      expect([...pod.memory.providers.keys()].sort()).toEqual(['pa', 'pb', 'pd']);
-      expect(pod.memory.providers.get('pa')!.keys[0]!.value).toBe(SECRET.a2);
-    }
+    expect(h.cluster.instances.map((pod) => pod.name)).toEqual(['bifrost-c', 'bifrost-d']);
   });
 
   test('the steps follow the phases', async () => {
@@ -44,7 +38,9 @@ describe('sync', () => {
   });
 
   test('partial failure ends failed and restarts all pods without rollback', async () => {
-    h.cluster.faults = [failWritesOn('pd')];
+    h.sync.mockResolvedValueOnce([
+      { provider: 'pd', step: 'provider', message: 'Bifrost responded with HTTP 500' },
+    ]);
     await h.post(syncRequest());
     await h.runToEnd();
     const status = await h.status();
@@ -53,10 +49,9 @@ describe('sync', () => {
       { provider: 'pd', step: 'provider', message: 'Bifrost responded with HTTP 500' },
     ]);
     expect(status.lastSyncedHash).toBeUndefined();
-    expect(h.cluster.db.providers.get('pa')!.keys[0]!.value).toBe(SECRET.a2);
+    expect(h.sync).toHaveBeenCalledTimes(1);
     expect(h.cluster.patches).toHaveLength(1);
     expect(h.logs.some((line) => line.level === 'error' && line.msg === 'run failed')).toBe(true);
-    h.cluster.faults = [];
     expect((await h.post(syncRequest())).statusCode).toBe(202);
     await h.runToEnd();
     expect((await h.status()).lastRun?.result).toBe('ok');
@@ -68,9 +63,79 @@ describe('sync', () => {
     await h.runToEnd();
     expect((await h.status()).phase).toBe('failed');
     expect((await h.status()).lastRun?.note).toContain('rollout:');
-    h.cluster.requests.length = 0;
+    h.sync.mockClear();
     expect((await h.post(syncRequest())).statusCode).toBe(409);
-    expect(h.cluster.requests).toHaveLength(0);
+    expect(h.sync).not.toHaveBeenCalled();
+  });
+});
+
+describe('single-pod and local sync', () => {
+  const singlePod = async (restartPods = true) => {
+    await h.close();
+    h = await createHarness({ replicas: 1, restartPods });
+  };
+
+  test('successful single-pod sync skips restart and allows subsequent writes', async () => {
+    await singlePod();
+    await h.post(syncRequest());
+    await h.runToEnd();
+    expect((await h.status()).lastSyncedHash).toBe('hash-target');
+    expect(h.store.state.podsAtLastWrite).toEqual([]);
+    expect(h.cluster.patches).toHaveLength(0);
+    expect((await h.post(syncRequest({ contentHash: 'next' }))).statusCode).toBe(202);
+    await h.runToEnd();
+    expect(h.sync).toHaveBeenCalledTimes(2);
+    expect(h.cluster.patches).toHaveLength(0);
+  });
+
+  test('a failed single-pod write still restarts in Kubernetes mode', async () => {
+    await singlePod();
+    h.sync.mockRejectedValue(new Error('write failed'));
+    await h.post(syncRequest());
+    await h.runToEnd();
+    expect((await h.status()).phase).toBe('failed');
+    expect(h.cluster.patches).toHaveLength(1);
+  });
+
+  test.each(['scaling', 'replacement', 'not-ready'] as const)(
+    'restarts when %s changes the single-pod precondition during writes',
+    async (change) => {
+      await singlePod();
+      h.sync.mockImplementation(() => {
+        if (change === 'scaling') h.cluster.replicas = 2;
+        else if (change === 'replacement') h.cluster.replaceOnePod('bifrost-a');
+        else h.cluster.setReady('bifrost-a', false);
+        return Promise.resolve([]);
+      });
+      await h.post(syncRequest());
+      await h.runToEnd();
+      expect(h.cluster.patches).toHaveLength(1);
+    },
+  );
+
+  test('local failures never restart and can be retried', async () => {
+    await singlePod(false);
+    h.sync.mockRejectedValueOnce(new Error('write failed'));
+    await h.post(syncRequest());
+    await h.runToEnd();
+    expect((await h.status()).phase).toBe('failed');
+    expect(h.cluster.patches).toHaveLength(0);
+    expect((await h.post(syncRequest())).statusCode).toBe(202);
+    await h.runToEnd();
+    expect((await h.status()).phase).toBe('idle');
+    expect(h.cluster.patches).toHaveLength(0);
+  });
+
+  test('local interrupted writes become failed without restarting', async () => {
+    await singlePod(false);
+    h.store.state = {
+      phase: 'syncing',
+      run: { id: 'interrupted', startedAt: new Date().toISOString(), step: 'sync' },
+    };
+    await h.orchestrator.recover();
+    expect((await h.status()).phase).toBe('failed');
+    expect(h.cluster.patches).toHaveLength(0);
+    expect(h.sync).not.toHaveBeenCalled();
   });
 });
 
@@ -79,13 +144,13 @@ describe('hash and preconditions', () => {
     await h.post(syncRequest());
     await h.runToEnd();
     const before = JSON.stringify(h.store.state);
-    h.cluster.requests.length = 0;
+    h.sync.mockClear();
     h.cluster.setReady('bifrost-d', false);
     h.cluster.rolloutBlocked = true;
     const response = await h.post(syncRequest());
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ unchanged: true });
-    expect(h.cluster.requests).toHaveLength(0);
+    expect(h.sync).not.toHaveBeenCalled();
     expect(h.cluster.patches).toHaveLength(1);
     expect(JSON.stringify(h.store.state)).toBe(before);
   });
@@ -104,13 +169,16 @@ describe('hash and preconditions', () => {
     h.cluster.restartFailures = [new KubeError(403, 'PATCH', '/deployments/bifrost')];
     await h.post(syncRequest({ contentHash: 'hash-new' }));
     await h.runToEnd();
-    await h.cluster.replaceAllPods();
+    h.cluster.replaceAllPods();
     expect((await h.post(syncRequest())).statusCode).toBe(202);
     await h.runToEnd();
   });
 
   test('lets only one parallel start through', async () => {
+    const writing = Promise.withResolvers<[]>();
+    h.sync.mockReturnValue(writing.promise);
     const responses = await Promise.all(Array.from({ length: 6 }, () => h.post(syncRequest())));
+    writing.resolve([]);
     expect(responses.filter((r) => r.statusCode === 202)).toHaveLength(1);
     expect(responses.filter((r) => r.statusCode === 409)).toHaveLength(5);
     await h.runToEnd();
@@ -122,7 +190,7 @@ describe('hash and preconditions', () => {
     h.cluster.setReady('bifrost-b', true);
     h.cluster.rolloutBlocked = true;
     expect((await h.post(syncRequest())).statusCode).toBe(409);
-    expect(writes()).toHaveLength(0);
+    expect(h.sync).not.toHaveBeenCalled();
   });
 
   test('rejects fewer pods than the Deployment wants', async () => {
@@ -144,9 +212,9 @@ describe('hash and preconditions', () => {
     await h.runToEnd();
     expect(h.store.state.podsAtLastWrite).toEqual(oldPods);
     expect((await h.post(syncRequest())).json().stalePods).toEqual(['bifrost-a', 'bifrost-b']);
-    await h.cluster.replaceOnePod('bifrost-a');
+    h.cluster.replaceOnePod('bifrost-a');
     expect((await h.post(syncRequest())).json().stalePods).toEqual(['bifrost-b']);
-    await h.cluster.replaceAllPods();
+    h.cluster.replaceAllPods();
     expect((await h.post(syncRequest())).statusCode).toBe(202);
     await h.runToEnd();
   });
@@ -260,7 +328,7 @@ describe('restart retries and recovery', () => {
 });
 
 test('logs and status contain no keys, tokens, passwords or upstream response bodies', async () => {
-  h.cluster.faults = [failWritesOn('pd')];
+  h.sync.mockRejectedValue(new Error(`boom ${SECRET.a1}`));
   await h.post(syncRequest());
   await h.runToEnd();
   const output = JSON.stringify({ logs: h.logs, status: await h.status(), state: h.store.state });
