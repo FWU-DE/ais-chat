@@ -155,8 +155,8 @@ Nachteile:
 - höherer RAM-/CPU-Verbrauch
 - Client darf nicht beliebiges HTML an das Backend senden
 
-Die aktuelle Variante sendet daher nur Markdown (und Titel + geprüfte Bilddaten) an den Backend-Service.
-Das HTML wird erst serverseitig mit Remark/Rehype erzeugt und anschließend von Chromium gerendert.
+Die aktuelle Variante sendet daher kein HTML und kein Markdown an den Backend-Service, sondern nur die `toolCallId` (und geprüfte Bilddaten).
+Das HTML wird erst serverseitig mit Remark/Rehype aus dem gespeicherten Toolcall erzeugt und anschließend von Chromium gerendert.
 
 ##### PDF: Betriebsvarianten für Chromium
 
@@ -179,15 +179,15 @@ schon zur Verfügung gestellt werden. Der Service hat keine eigene Authentifizie
   `remark-pdf` und `pdfmake` (clientseitig) lieferten bei Tabellen, Formeln und Seitenumbrüchen deutlich
   schlechtere Alternativen. Gotenberg läuft als eigener Container.
 - **Plots und Bilder kommen vom Client:** JSXGraph und Canvas laufen nur im Browser, und die
-  Bild-URLs mit Session sind dort verfügbar. Der Server bekommt Markdown plus Data-URLs und führt
-  nie Client-HTML aus, da dies dann wieder ein Security Risiko darstellen würde.
+  Bild-URLs mit Session sind dort verfügbar. Der Server bekommt Data-URLs und führt nie
+  Client-HTML aus, da dies dann wieder ein Security Risiko darstellen würde.
 - **Nur referenzierte Bilder werden übertragen:** verhindert Fehler durch unbenutzte Uploads und
   hält die Anfrage unter den Limits.
-- **Autorisierung in Shared Chats über die `toolCallId`:** Der Client sendet nur die ID des
-  Aufrufs. Der Server liest Markdown aus dem entsprechenden Toolcall. Das verhindert, dass der
-  anonyme Endpunkt als freier PDF-Dienst genutzt wird. Verworfen wurden die
-  Varianten das Markdown mitzuschicken und mit den gespeicherten Argumenten zu vergleichen, da dies
-  mehr Daten überträgt.
+- **Inhalt über die `toolCallId` statt Markdown vom Client:** Der Client sendet nur die ID des
+  Aufrufs. Der Server liest Markdown und Titel aus dem gespeicherten Toolcall. Das verhindert, dass
+  ein Endpunkt als freier PDF-Dienst genutzt wird, und das PDF entspricht immer dem angezeigten
+  Dokument. Verworfen wurde, das Markdown mitzuschicken und mit den gespeicherten Argumenten zu
+  vergleichen, da dies mehr Daten überträgt.
 - **Download erst nach dem Speichern möglich:** Die Unterhaltung wird am Ende des Streams gespeichert und erst dann wird der
   Button für den Download angezeigt. Würde der Button früher erscheinen, würden noch Informationen fehlen.
 - **API-Endpunkt statt Server Action:** Eine Server Action könnte ein `Uint8Array` unverändert

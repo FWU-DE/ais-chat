@@ -12,7 +12,8 @@ User request
 → tool call holds format, title and content
 → AI Activity stores the document data
 → client shows the file attachment
-→ on click: client builds DOCX, HTML or PPTX itself; for PDF it sends Markdown to the server
+→ on click: client builds DOCX, HTML or PPTX itself; for PDF it sends the tool call ID plus images
+  and plots to the server
 → download
 ```
 
@@ -22,17 +23,19 @@ The diagram shows what happens on click per format. DOCX, HTML and PPTX are buil
 ```mermaid
 flowchart LR
     subgraph client["Client (browser)"]
-        start["Download click<br/>createGeneratedDocumentBlob"]
+        start["Download click"]
+        generated["generated-document.ts<br/>createGeneratedDocumentBlob"]
         docx["markdown-docx.ts<br/>via remark-docx"]
         html["html-document.ts"]
         pptx["markdown-pptx.ts<br/>via PptxGenJs"]
         pdf["markdown-pdf.ts"]
         blob["Blob"]
         download["Download"]
-        start -->|DOCX| docx
-        start -->|HTML| html
-        start -->|PPTX| pptx
-        start -->|PDF| pdf
+        start --> generated
+        generated -->|DOCX| docx
+        generated -->|HTML| html
+        generated -->|PPTX| pptx
+        generated -->|PDF| pdf
         docx --> blob
         html --> blob
         pptx --> blob
@@ -41,17 +44,66 @@ flowchart LR
 
     subgraph server["Server"]
         api["/api/generate-document/pdf"]
-        sharedApi["/api/v1/shared-chat/<br/>generate-document/pdf<br/>(loads Markdown by toolCallId)"]
+        sharedApi["/api/v1/shared-chat"]
         render["pdf-service.ts"]
         gotenberg["Gotenberg"]
-        api --> render
-        sharedApi --> render
-        render --> gotenberg
+        api <--> render
+        sharedApi <--> render
+        render <--> gotenberg
     end
 
-    pdf -->|"signed in: Markdown, title, images, plots"| api
-    pdf -->|"shared chat: toolCallId, images, plots"| sharedApi
-    gotenberg -->|PDF| blob
+    pdf -->|"authenticated: conversationId, toolCallId, images, plots"| api
+    pdf -->|"shared chat: session, toolCallId, images, plots"| sharedApi
+    api --> blob
+    sharedApi --> blob
+```
+
+The sequence diagram shows the whole life of a document, from the request to the download.
+
+```mermaid
+sequenceDiagram
+    actor User
+    box rgba(128, 128, 128, 0.15) Frontend
+        participant Client as Client (browser)
+    end
+    box rgba(128, 128, 128, 0.15) Backend
+        participant Chat as Chat route
+        participant Pdf as PDF endpoints<br/>/api/generate-document/pdf (regular chat)<br/>/api/v1/shared-chat/generate-document/pdf (shared chat)
+        participant DB
+        participant Gotenberg
+    end
+    participant LLM
+
+    rect rgba(59, 130, 246, 0.15)
+        Note over User,LLM: 1. Generation: the LLM writes the content
+        User->>Client: Asks for a document
+        Client->>Chat: Chat request
+        Chat->>LLM: Messages and tools
+        LLM-->>Chat: generate_document call with format, title, content
+        Chat->>Chat: Validate arguments
+        Chat-->>Client: Tool result (status, fileName, format) and AI Activity step
+        Chat->>DB: Save conversation with tool call
+        Chat-->>Client: Stream finished
+        Client->>User: Show file attachment with download button
+    end
+
+    rect rgba(34, 197, 94, 0.15)
+        Note over User,Gotenberg: 2. Download on click
+        User->>Client: Click download
+        alt DOCX, HTML or PPTX: built in the browser
+            Client->>Client: Build file from the content of the step
+        else PDF: rendered on the server
+            rect rgba(249, 115, 22, 0.2)
+                Client->>Pdf: toolCallId, { conversation - regular chat / session - shared chat } , images, plots
+                Pdf->>DB: Load tool call
+                DB-->>Pdf: Markdown and title
+                Pdf->>Gotenberg: Sanitized HTML
+                Gotenberg-->>Pdf: PDF
+                Pdf-->>Client: PDF response
+            end
+        end
+        Client->>User: Download
+    end
 ```
 
 - The LLM writes the content. The handler only validates the arguments with Zod and returns metadata (`{ status: 'created', fileName, format }`).
@@ -64,7 +116,7 @@ flowchart LR
 - `createGeneratedDocumentBlob` in `generated-document.ts` is the entry point for the download and passes
   the content to the correct format renderer.
 - The download button appears only after the message stream has finished (the conversation is saved
-  at the end of the stream and the shared-chat PDF route reads it from the database).
+  at the end of the stream and both PDF routes read it from the database).
 
 ## Prompt
 
@@ -97,6 +149,7 @@ unified → remark-parse → remark-math-extended → remark-gfm → remark-docx
 
 ```text
 Click → client (markdown-pdf.ts) → POST /api/generate-document/pdf (signed in) or /api/v1/shared-chat/generate-document/pdf
+→ route loads Markdown and title from the stored tool call
 → pdf-service.ts (Markdown → sanitized HTML) → Gotenberg (Chromium) → PDF blob → download
 ```
 
@@ -104,23 +157,32 @@ Click → client (markdown-pdf.ts) → POST /api/generate-document/pdf (signed i
 
 - The Markdown is parsed once with `remark-parse`; image targets and plot blocks are read from the tree
   and images are loaded and sent as Base64.
-- Signed in, the client sends `markdown`, `title`, `images` and `plots`. In a shared chat it sends to
-  `/api/v1/shared-chat/generate-document/pdf` invite code, entity, session and the `toolCallId`
-  of the document (the activity step ID) plus `images` and `plots`, but neither Markdown nor title.
+- The client never sends Markdown or title, only the `toolCallId` of the document (the activity step
+  ID) plus `images` and `plots`. Signed in it adds the `conversationId`; in a shared chat it adds
+  invite code, entity and session (`DocumentSource` in `generated-document.ts`).
 
 **Server (`pdf-service.ts`, `route.ts`, `pdf-response.ts`)**
 
+- `createPdfResponse` is shared by both routes. It picks the `generate_document` call with the
+  `toolCallId` from the loaded tool calls (`getGeneratedDocumentData`), requires format `pdf` and
+  renders it. `pdfAssetsSchema` validates `images` and `plots`.
 - Markdown is turned into HTML with remark/rehype. Two own plugins (`resolveImageReferences`,
   `embedPlots`) swap in the data URLs and plot images sent by the client; unknown images are dropped.
 - `rehype-sanitize` allows only `data:` for `src`, so external image URLs never reach the PDF.
 - The HTML goes to Gotenberg (`/forms/chromium/convert/html`) with options set in `pdf-service.ts`.
 
-**Shared chats (`shared-chat-document-service.ts`)**
+**Document lookup**
 
-- There is no signed-in user, so the route accepts no Markdown. `getSharedChatDocument` loads
-  Markdown and title from the stored `generate_document` call with the given `toolCallId`.
-- It checks that the shared chat is active, the session belongs to invite code and entity, and the
-  call was stored with a successful result. Otherwise the route answers 403.
+- Neither route accepts Markdown. Signed in, `dbGetConversationToolCalls` reads the call from the
+  user's own conversation (`conversationId` and `userId`).
+- In a shared chat the route first checks that the shared chat is neither deleted nor suspended and
+  that the session belongs to invite code and entity. Then `dbGetSharedChatConversationToolCalls`
+  reads the call.
+- Only the one assistant message with the call is loaded (JSON containment on `tool_calls`, cast to
+  `jsonb` because the column is `json`), not the whole conversation. If nothing matches the route
+  answers 403.
+- Calls that were never executed are accepted too: the content is still the model's own output from
+  this conversation.
 - Images and plots in the body are not checked against the conversation. They are limited in size and
   number and pass the sanitizer only as data URLs.
 
