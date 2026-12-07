@@ -43,4 +43,4 @@ Guidelines:
 - Write diagrams in Mermaid (see [mermaid-diagrams.md](concepts/mermaid-diagrams.md)).
 - Do not document deployment or infrastructure details; they are not part of this public repository.
 
-The REST API reference is generated from the code (OpenAPI) and served by `apps/api` at `/docs`.
+The REST API reference is generated from the code (OpenAPI) and served by `apps/api` at `/docs`. Feature specs and the spec-driven workflow are described in [specs/README.md](../specs/README.md).
