@@ -344,7 +344,7 @@ export async function getActiveLearningScenarioShareData({
   federalState,
 }: {
   learningScenarioId: string;
-  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds' | 'federalStateId'>;
   federalState: FederalStateModel;
 }): Promise<{
   expiredAt: Date | null;
@@ -436,7 +436,7 @@ export async function shareLearningScenario({
 }: {
   learningScenarioId: string;
   data: LearningScenarioShareValues;
-  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds' | 'federalStateId'>;
 }) {
   checkParameterUUID(learningScenarioId);
   // Authorization check: user must be a teacher and must have access to the learning scenario
@@ -519,7 +519,7 @@ export async function extendLearningScenarioShareExpiration({
 }: {
   learningScenarioId: string;
   additionalTimeInMinutes: number;
-  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds' | 'federalStateId'>;
 }) {
   checkParameterUUID(learningScenarioId);
   requireTeacherRole(user.userRole);
@@ -576,7 +576,7 @@ export async function updateLearningScenarioShareTokenPointsLimit({
 }: {
   learningScenarioId: string;
   tokenPointsPercentageLimit: number;
-  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds' | 'federalStateId'>;
 }) {
   checkParameterUUID(learningScenarioId);
   requireTeacherRole(user.userRole);
@@ -633,7 +633,7 @@ export async function getLearningScenarioForEditView({
   federalState,
 }: {
   learningScenarioId: string;
-  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds' | 'federalStateId'>;
   federalState: FederalStateModel;
 }): Promise<{
   learningScenario: LearningScenarioOptionalShareDataModel;
@@ -706,7 +706,7 @@ export async function getLearningScenarioForChatSession({
   user,
 }: {
   learningScenarioId: string;
-  user: Pick<UserModel, 'id' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'schoolIds' | 'federalStateId'>;
 }) {
   checkParameterUUID(learningScenarioId);
   const learningScenario = await dbGetLearningScenarioById({ learningScenarioId });
@@ -723,7 +723,7 @@ export async function getLearningScenarioForExistingConversation({
 }: {
   learningScenarioId: string;
   conversationId: string;
-  user: Pick<UserModel, 'id' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'schoolIds' | 'federalStateId'>;
 }) {
   checkParameterUUID(learningScenarioId, conversationId);
   const learningScenario = await dbGetLearningScenarioByIdForConversation({
@@ -752,7 +752,7 @@ export async function getFilesForLearningScenario({
   user,
 }: {
   learningScenarioId: string;
-  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds' | 'federalStateId'>;
 }): Promise<FileModel[]> {
   checkParameterUUID(learningScenarioId);
   requireTeacherRole(user.userRole);
@@ -994,7 +994,7 @@ export async function createNewLearningScenarioFromTemplate({
 }: {
   originalLearningScenarioId: string;
 
-  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds' | 'federalStateId'>;
   duplicateLearningScenarioName?: string;
 }) {
   checkParameterUUID(originalLearningScenarioId);
@@ -1029,7 +1029,7 @@ export async function downloadFileFromLearningScenario({
 }: {
   learningScenarioId: string;
   fileId: string;
-  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'userRole' | 'schoolIds' | 'federalStateId'>;
 }) {
   checkParameterUUID(learningScenarioId);
   requireTeacherRole(user.userRole);

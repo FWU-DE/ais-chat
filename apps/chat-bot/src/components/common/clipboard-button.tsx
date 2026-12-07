@@ -12,6 +12,7 @@ import { useToast } from './toast';
 
 type CopyToClipboardButtonProps = {
   text: string;
+  getHtml?: () => string | undefined;
   className?: string;
   children?: ReactNode;
   variant?: ComponentProps<typeof Button>['variant'];
@@ -21,8 +22,17 @@ type CopyToClipboardButtonProps = {
   defaultIcons?: boolean;
 };
 
+function supportsRichClipboard(clipboard: Clipboard | undefined): boolean {
+  return (
+    typeof clipboard?.write === 'function' &&
+    typeof ClipboardItem !== 'undefined' &&
+    (ClipboardItem.supports?.('text/html') ?? true)
+  );
+}
+
 export default function CopyToClipboardButton({
   text,
+  getHtml,
   className,
   children,
   variant = 'ghost',
@@ -50,8 +60,20 @@ export default function CopyToClipboardButton({
   }, [isCopied]);
 
   const handleCopy = async () => {
+    const clipboard = navigator.clipboard;
+    const richClipboardAvailable = supportsRichClipboard(clipboard);
     try {
-      await navigator.clipboard.writeText(text);
+      const html = richClipboardAvailable ? getHtml?.() : undefined;
+      if (html) {
+        await clipboard.write([
+          new ClipboardItem({
+            'text/html': new Blob([html], { type: 'text/html' }),
+            'text/plain': new Blob([text], { type: 'text/plain' }),
+          }),
+        ]);
+      } else {
+        await clipboard.writeText(text);
+      }
       setIsCopied(true);
       toast.success(t('copy-clipboard-success'));
     } catch {

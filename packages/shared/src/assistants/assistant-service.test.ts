@@ -11,7 +11,6 @@ import {
   dbGetCommunityGpts,
   dbGetGlobalGpts,
   dbGetGptsByAssociatedSchools,
-  dbGetGptsByUser,
 } from '@shared/db/functions/assistants';
 import { dbGetRelatedAssistantFiles } from '@shared/db/functions/files';
 import { AssistantSelectModel } from '@shared/db/schema';
@@ -48,7 +47,6 @@ vi.mock('../db/functions/assistants', () => ({
   dbGetCommunityGpts: vi.fn(),
   dbGetGlobalGpts: vi.fn(),
   dbGetGptsByAssociatedSchools: vi.fn(),
-  dbGetGptsByUser: vi.fn(),
 }));
 vi.mock('../db/functions/files', () => ({
   dbGetRelatedAssistantFiles: vi.fn(),
@@ -819,6 +817,7 @@ describe('assistant-service', () => {
         const mockAssistant: Partial<AssistantSelectModel> = {
           userId: ownerUser.id,
           isGlobal,
+          templateFederalStateIds: [differentUser.federalStateId],
         };
 
         (dbGetAssistantById as MockedFunction<typeof dbGetAssistantById>).mockResolvedValue(
@@ -913,6 +912,7 @@ describe('assistant-service', () => {
         const mockAssistant: Partial<AssistantSelectModel> = {
           userId: ownerUser.id,
           isGlobal,
+          templateFederalStateIds: [differentUser.federalStateId],
         };
 
         (dbGetAssistantById as MockedFunction<typeof dbGetAssistantById>).mockResolvedValue(
@@ -1119,11 +1119,12 @@ describe('assistant-service', () => {
         hasLinkAccess: false,
         suspended: false,
         ownerSchoolIds: [],
+        templateFederalStateIds: [user.federalStateId],
       } as unknown as AssistantSelectModel;
 
-      (dbGetGptsByUser as MockedFunction<typeof dbGetGptsByUser>).mockResolvedValue([
-        privateAssistant,
-      ] as never);
+      (dbGetAssistantsByUserId as MockedFunction<typeof dbGetAssistantsByUserId>).mockResolvedValue(
+        [privateAssistant] as never,
+      );
       (
         dbGetGptsByAssociatedSchools as MockedFunction<typeof dbGetGptsByAssociatedSchools>
       ).mockResolvedValue([schoolAssistant] as never);
@@ -1154,6 +1155,7 @@ describe('assistant-service', () => {
         hasLinkAccess: false,
         suspended: false,
         ownerSchoolIds: [],
+        templateFederalStateIds: [user.federalStateId],
       } as unknown as AssistantSelectModel;
       const suspendedAssistant = {
         ...visibleAssistant,
@@ -1295,7 +1297,9 @@ describe('assistant-service', () => {
           ownerSchoolIds: user.schoolIds,
         } as AssistantSelectModel;
 
-        (dbGetGptsByUser as MockedFunction<typeof dbGetGptsByUser>).mockResolvedValue([] as never);
+        (
+          dbGetAssistantsByUserId as MockedFunction<typeof dbGetAssistantsByUserId>
+        ).mockResolvedValue([] as never);
         (
           dbGetGptsByAssociatedSchools as MockedFunction<typeof dbGetGptsByAssociatedSchools>
         ).mockResolvedValue([schoolAndCommunityAssistant] as never);

@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./bifrost-provider-sync": "./src/bifrost-provider-sync/index.ts",
+    "./bifrost-provider-sync/core": "./src/bifrost-provider-sync/core.ts",
     "./bifrost-provider-sync/error": "./src/bifrost-provider-sync/error.ts",
     "./llm-model": "./src/llm-model/index.ts",
     "./memory-cache": "./src/memory-cache.ts",
@@ -42,13 +43,13 @@
     "@ais-chat/eslint-config": "workspace:*",
     "@ais-chat/typescript-config": "workspace:*",
     "@dotenvx/dotenvx": "2.38.2",
-    "@types/node": "24.19.2",
+    "@types/node": "24.19.4",
     "@types/pg": "8.23.1",
-    "@vitest/coverage-v8": "5.1.1",
+    "@vitest/coverage-v8": "5.1.2",
     "drizzle-kit": "0.31.11",
     "eslint": "10.8.1",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   }
 }

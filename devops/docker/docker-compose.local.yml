@@ -125,7 +125,7 @@ services:
       retries: 3
 
   gotenberg:
-    image: gotenberg/gotenberg:9.9.3-chromium
+    image: gotenberg/gotenberg:9.11.0-chromium
     command:
       - gotenberg
       - --api-port=8002
@@ -151,7 +151,7 @@ services:
 
   # RustFS - S3-compatible object storage
   rustfs:
-    image: rustfs/rustfs:1.0.6
+    image: rustfs/rustfs:1.0.7
     restart: unless-stopped
     environment:
       RUSTFS_ADDRESS: 0.0.0.0:9000
@@ -185,7 +185,7 @@ services:
         condition: service_healthy
 
   bifrost:
-    image: ghcr.io/maximhq/bifrost:v2.6.0
+    image: ghcr.io/maximhq/bifrost:v2.8.0
     restart: unless-stopped
     environment:
       BIFROST_ADMIN_USERNAME: admin

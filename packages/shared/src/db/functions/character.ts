@@ -7,6 +7,7 @@ import {
   arrayOverlaps,
   desc,
   eq,
+  exists,
   getTableColumns,
   gte,
   inArray,
@@ -81,11 +82,30 @@ function latestCharacterShare(user: Pick<UserModel, 'id'>, scope: ShareScope) {
     .as('latest_share');
 }
 
+const templateFederalStateIds = sql<
+  string[]
+>`coalesce((select array_agg(${characterTemplateMappingTable.federalStateId}) from ${characterTemplateMappingTable} where ${characterTemplateMappingTable.characterId} = ${characterTable.id}), '{}'::text[])`;
+
+function isMappedToFederalState(federalStateId: string) {
+  return exists(
+    db
+      .select({ id: characterTemplateMappingTable.characterId })
+      .from(characterTemplateMappingTable)
+      .where(
+        and(
+          eq(characterTemplateMappingTable.characterId, characterTable.id),
+          eq(characterTemplateMappingTable.federalStateId, federalStateId),
+        ),
+      ),
+  );
+}
+
 function baseCharacterQuery() {
   return db
     .select({
       ...getTableColumns(characterTable),
       ownerSchoolIds: userTable.schoolIds,
+      templateFederalStateIds,
     })
     .from(characterTable)
     .innerJoin(userTable, eq(characterTable.userId, userTable.id));
@@ -103,6 +123,7 @@ function baseCharacterWithShareQuery(share: ReturnType<typeof latestCharacterSha
       manuallyStoppedAt: share.manuallyStoppedAt,
       startedBy: share.userId,
       ownerSchoolIds: userTable.schoolIds,
+      templateFederalStateIds,
     })
     .from(characterTable)
     .innerJoin(userTable, eq(characterTable.userId, userTable.id));
@@ -412,19 +433,10 @@ export async function dbGetAllAccessibleCharacters({
   const activeShare = latestCharacterShare(user, 'active');
   return baseCharacterWithShareQuery(activeShare)
     .leftJoin(activeShare, eq(activeShare.characterId, characterTable.id))
-    .leftJoin(
-      characterTemplateMappingTable,
-      eq(characterTemplateMappingTable.characterId, characterTable.id),
-    )
     .where(
       and(
         or(
-          and(
-            eq(characterTable.userId, user.id),
-            eq(characterTable.isSchoolShared, false),
-            eq(characterTable.isCommunityShared, false),
-            eq(characterTable.isGlobal, false),
-          ),
+          eq(characterTable.userId, user.id),
           user.schoolIds && user.schoolIds.length > 0
             ? and(
                 eq(characterTable.isSchoolShared, true),
@@ -432,10 +444,7 @@ export async function dbGetAllAccessibleCharacters({
               )
             : undefined,
           eq(characterTable.isCommunityShared, true),
-          and(
-            eq(characterTable.isGlobal, true),
-            eq(characterTemplateMappingTable.federalStateId, federalStateId),
-          ),
+          and(eq(characterTable.isGlobal, true), isMappedToFederalState(federalStateId)),
         ),
         excludeDeletedCharacters({ includeDeleted }),
       ),
@@ -573,17 +582,22 @@ export async function dbGetGlobalCharacterByName({
 }
 
 export async function dbSetCharacterSuspended({ characterId }: { characterId: string }) {
-  const [updatedCharacter] = await db
-    .update(characterTable)
-    .set({
-      suspended: true,
-      isSchoolShared: false,
-      isCommunityShared: false,
-      isGlobal: false,
-      hasLinkAccess: false,
-    })
-    .where(eq(characterTable.id, characterId))
-    .returning();
+  const [updatedCharacter] = await db.transaction(async (tx) => {
+    await tx
+      .delete(characterTemplateMappingTable)
+      .where(eq(characterTemplateMappingTable.characterId, characterId));
+    return tx
+      .update(characterTable)
+      .set({
+        suspended: true,
+        isSchoolShared: false,
+        isCommunityShared: false,
+        isGlobal: false,
+        hasLinkAccess: false,
+      })
+      .where(eq(characterTable.id, characterId))
+      .returning();
+  });
 
   if (!updatedCharacter) {
     throw new NotFoundError('Character not found');

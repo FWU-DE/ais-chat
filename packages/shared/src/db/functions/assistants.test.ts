@@ -1,17 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({
-  select: vi.fn(),
-  update: vi.fn(),
-  insert: vi.fn(),
-}));
+const mocks = vi.hoisted(() => {
+  const db = {
+    select: vi.fn(),
+    update: vi.fn(),
+    insert: vi.fn(),
+    delete: vi.fn(() => ({ where: vi.fn() })),
+    transaction: vi.fn((callback: (tx: unknown) => unknown) => callback(db)),
+  };
+  return db;
+});
 
 vi.mock('..', () => ({
-  db: {
-    select: mocks.select,
-    update: mocks.update,
-    insert: mocks.insert,
-  },
+  db: mocks,
 }));
 
 import { NotFoundError } from '@shared/error';
