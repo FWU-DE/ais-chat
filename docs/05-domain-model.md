@@ -150,7 +150,7 @@ erDiagram
         uuid conversation_id
         uuid user_id
         uuid model_id "or tool_call_name"
-        int costs_in_cent
+        double costs_in_cent "fractional cents"
     }
 ```
 
