@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   buildMathCalculateToolMock: vi.fn(),
   buildJsxgraphToolMock: vi.fn(),
   buildListModelsToolMock: vi.fn(),
+  buildGenerateImageToolMock: vi.fn(),
 }));
 
 vi.mock('./tools/web-search-tool', () => ({
@@ -53,6 +54,11 @@ vi.mock('./tools/jsxgraph-tool', () => ({
 vi.mock('./tools/list-models-tool', () => ({
   buildListModelsTool: mocks.buildListModelsToolMock,
   listModelsActivity: { createStep: vi.fn() },
+}));
+
+vi.mock('./tools/generate-image-tool', () => ({
+  buildGenerateImageTool: mocks.buildGenerateImageToolMock,
+  generateImageActivity: { createStep: vi.fn() },
 }));
 
 const modelSelection = { modelIds: ['model-1'] as [string, ...string[]], modelName: 'model-1' };
