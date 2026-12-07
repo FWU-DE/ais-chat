@@ -42,6 +42,8 @@ import { getValidPlotSpec } from '@/utils/plot/plot-spec';
 
 import { renderPlotImage, waitForPlotActivation } from './plot-image';
 
+// Preinstalled on Windows, macOS and iPadOS, and the font of the PDF export.
+const DOCUMENT_FONT = 'Arial';
 const PARAGRAPH_SPACER = '\u200B';
 const TABLE_CELL_PADDING = 80;
 const CODE_BLOCK_HORIZONTAL_PADDING = 160;
@@ -136,46 +138,6 @@ const paddedCodeBlockPlugin: RemarkDocxPlugin = (() => {
     };
   };
 })();
-
-// Barlow has no glyphs for arrows, check marks or ballot boxes, so those runs get a symbol font.
-const SYMBOL_FONT = 'Segoe UI Symbol';
-const SYMBOL_PATTERN = /([\u2190-\u21FF\u2600-\u27BF\u2B00-\u2BFF]+)/u;
-
-type SymbolRunContext = {
-  style: {
-    bold?: boolean;
-    italic?: boolean;
-    strike?: boolean;
-    inlineCode?: boolean;
-    link?: boolean;
-  };
-  rtl?: boolean;
-};
-
-function createSymbolRuns(value: string, { style, rtl }: SymbolRunContext, inlineCode = false) {
-  return value
-    .split(SYMBOL_PATTERN)
-    .filter((text) => text !== '')
-    .map(
-      (text) =>
-        new TextRun({
-          text,
-          bold: style.bold,
-          italics: style.italic,
-          strike: style.strike,
-          highlight: style.inlineCode || inlineCode ? 'lightGray' : undefined,
-          style: style.link ? 'Hyperlink' : undefined,
-          rightToLeft: rtl ? true : undefined,
-          font: SYMBOL_PATTERN.test(text) ? SYMBOL_FONT : undefined,
-        }),
-    );
-}
-
-// remark-docx renders inline code through its own text builder, so it needs the same override.
-export const symbolFontPlugin: RemarkDocxPlugin = async () => ({
-  text: ({ value }, context) => createSymbolRuns(value, context),
-  inlineCode: ({ value }, context) => createSymbolRuns(value, context, true),
-});
 
 const styledBlocksPlugin: RemarkDocxPlugin = async () => ({
   thematicBreak: () =>
@@ -461,7 +423,6 @@ function createDocxOptions(): DocxOptions {
       plotPlugin,
       paddedCodeBlockPlugin,
       styledBlocksPlugin,
-      symbolFontPlugin,
     ],
     spacing: 80,
     thematicBreak: 'line',
@@ -474,17 +435,17 @@ function createDocxOptions(): DocxOptions {
     styles: {
       default: {
         document: {
-          run: { font: 'Barlow', size: 22 },
+          run: { font: DOCUMENT_FONT, size: 22 },
         },
-        title: { run: { font: 'Barlow SemiBold', size: 40 } },
-        heading1: { run: { font: 'Barlow SemiBold', size: 28 } },
+        title: { run: { font: DOCUMENT_FONT, bold: true, size: 40 } },
+        heading1: { run: { font: DOCUMENT_FONT, bold: true, size: 28 } },
         heading2: {
-          run: { font: 'Barlow SemiBold', size: 22 },
+          run: { font: DOCUMENT_FONT, bold: true, size: 22 },
         },
         heading3: {
-          run: { font: 'Barlow', size: 18, bold: false, italics: true, color: '666666' },
+          run: { font: DOCUMENT_FONT, size: 18, bold: false, italics: true, color: '666666' },
         },
-        listParagraph: { run: { font: 'Barlow', size: 22 } },
+        listParagraph: { run: { font: DOCUMENT_FONT, size: 22 } },
       },
       characterStyles: [
         {
