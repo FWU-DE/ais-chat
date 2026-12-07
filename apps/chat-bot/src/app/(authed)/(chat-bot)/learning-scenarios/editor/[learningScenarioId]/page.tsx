@@ -2,11 +2,12 @@ import { getCommunityTemplateRequestWithEvents } from '@shared/community-templat
 import { WebSource } from '@shared/db/types';
 import { getLearningScenarioForEditView } from '@shared/learning-scenarios/learning-scenario-service';
 import { getSpeechModelVoices } from '@shared/llm-models/llm-model-service';
+import { getOfficialSharingEditorData } from '@shared/official-templates/official-template-service';
 import { type Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 
-import { isWebSearchAvailableForFederalState } from '@/app/api/chat/websearch';
+import { isWebSearchAvailable } from '@/app/api/chat/websearch';
 import { requireAuth } from '@/auth/requireAuth';
 import { DefaultPageLayout } from '@/components/layout/default-page-layout';
 import { handleErrorInServerComponent } from '@/error/handle-error-in-server-component';
@@ -53,6 +54,11 @@ export default async function Page(
     user,
   }).catch(handleErrorInServerComponent);
 
+  const officialSharing = await getOfficialSharingEditorData({
+    entityRef: { entityType: 'learningScenario', entityId: learningScenarioId },
+    user,
+  }).catch(handleErrorInServerComponent);
+
   const initialLinks = learningScenario.attachedLinks
     .filter((l) => l && l !== '')
     .map(
@@ -78,9 +84,10 @@ export default async function Page(
         usedBudget={usedBudget ?? 0}
         maxBudget={maxBudget ?? 500}
         budgetUsedBySharedChat={budgetUsedBySharedChat}
-        isWebSearchAvailable={isWebSearchAvailableForFederalState(federalState.featureToggles)}
+        isWebSearchAvailable={isWebSearchAvailable()}
         isSpeechAvailable={isSpeechAvailable}
         speechVoices={speechVoices}
+        officialSharing={officialSharing}
       />
     </DefaultPageLayout>
   );

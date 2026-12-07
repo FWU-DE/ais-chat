@@ -1,10 +1,12 @@
 import { arrayBufferToBase64 } from './document-images';
 
 const GENERATED_IMAGE_SELECTOR = 'img[data-chat-generated-image]';
+const GENERATED_IMAGE_SOURCE_PATTERN =
+  /^\/api\/files\/file_generated_[A-Za-z0-9_-]+\/scaled-image\?/;
 
 async function loadGeneratedImage(image: HTMLImageElement): Promise<Blob> {
   const source = image.getAttribute('src');
-  if (!source || !/^\/api\/files\/file_generated_[A-Za-z0-9_-]+\/scaled-image\?/.test(source)) {
+  if (!source || !GENERATED_IMAGE_SOURCE_PATTERN.test(source)) {
     throw new Error('Missing generated image source');
   }
 
@@ -19,52 +21,44 @@ async function loadGeneratedImage(image: HTMLImageElement): Promise<Blob> {
   return blob;
 }
 
-async function createRichReply(content: HTMLElement): Promise<Blob> {
+export async function getChatReplyHtml(content: HTMLElement): Promise<string> {
   const clone = content.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll('button, img:not([data-chat-generated-image])').forEach((node) => {
-    node.remove();
-  });
+  clone
+    .querySelectorAll('[data-copy-exclude], button, iframe, img:not([data-chat-generated-image])')
+    .forEach((element) => element.remove());
 
   await Promise.all(
     Array.from(
       clone.querySelectorAll<HTMLImageElement>(GENERATED_IMAGE_SELECTOR),
       async (image) => {
-        const blob = await loadGeneratedImage(image);
-        const data = arrayBufferToBase64(await blob.arrayBuffer());
+        const data = arrayBufferToBase64(await (await loadGeneratedImage(image)).arrayBuffer());
         image.src = `data:image/png;base64,${data}`;
         image.removeAttribute('data-chat-generated-image');
       },
     ),
   );
 
-  return new Blob([clone.innerHTML], { type: 'text/html' });
+  clone
+    .querySelectorAll<HTMLInputElement>('.task-list-item > input[type="checkbox"]')
+    .forEach((checkbox) => {
+      checkbox.replaceWith(clone.ownerDocument.createTextNode(checkbox.checked ? '☑' : '☐'));
+    });
+  clone.querySelectorAll('input').forEach((element) => element.remove());
+
+  // The paste target does not have the chat's Tailwind styles.
+  clone.querySelectorAll<HTMLParagraphElement>('p.whitespace-pre-wrap').forEach((paragraph) => {
+    paragraph.style.whiteSpace = 'pre-wrap';
+  });
+
+  return clone.innerHTML;
 }
 
-export async function copyChatReply(content: HTMLElement | null, plainText: string) {
-  const clipboard = navigator.clipboard;
-  if (!content) {
-    await clipboard.writeText(plainText);
-    return;
-  }
-
+export async function copyChatReplyImageOnly(content: HTMLElement): Promise<void> {
   const image = content.querySelector<HTMLImageElement>(GENERATED_IMAGE_SELECTOR);
-  const richCopyAvailable =
-    typeof ClipboardItem !== 'undefined' && typeof clipboard?.write === 'function';
-  if (!richCopyAvailable) {
-    if (image) {
-      throw new Error('Image clipboard copy is not supported');
-    }
-    await clipboard.writeText(plainText);
-    return;
+  if (!image) {
+    throw new Error('No rendered generated image to copy');
   }
-
-  // Give the browser the clipboard item during the click, before the image fetch completes.
-  const item =
-    image && !plainText.trim()
-      ? new ClipboardItem({ 'image/png': loadGeneratedImage(image) })
-      : new ClipboardItem({
-          'text/html': createRichReply(content),
-          'text/plain': new Blob([plainText], { type: 'text/plain' }),
-        });
-  await clipboard.write([item]);
+  await navigator.clipboard.write([
+    new ClipboardItem({ 'image/png': await loadGeneratedImage(image) }),
+  ]);
 }

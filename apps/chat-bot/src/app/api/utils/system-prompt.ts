@@ -18,6 +18,17 @@ function hasTool(activeTools: ToolDefinition[], toolName: ToolName) {
   return activeTools.some((tool) => tool.name === toolName);
 }
 
+// Not part of generate-document-description.ts: the model decides whether to ask before it picks the
+// tool. With the rule in the description, models (esp. Claude) guessed a format instead of asking.
+export const DOCUMENT_FORMAT_RULE =
+  '- Wenn die Nutzerin oder der Nutzer eine Datei möchte, aber das Format (DOCX, PDF, HTML oder PPTX) nicht nennt, frage zuerst kurz nach dem gewünschten Format und nenne die Optionen DOCX, PDF, HTML und PPTX zur Auswahl. Rate das Format nicht und erstelle die Datei erst nach der Antwort. Ist der Inhalt unklar, stelle vorher kurze Rückfragen dazu.';
+
+// Kept in the system prompt: the final agent iteration runs without tool definitions but still writes the answer.
+export const DOCUMENT_RESULT_RULE =
+  '- Nach dem Erstellen einer Datei mit `' +
+  TOOL_NAMES.generateDocument +
+  '`: Der Download-Button wird in der Oberfläche automatisch direkt unter deiner Antwort angezeigt. Erzeuge daher KEINEN Download-Link und keinen Platzhalter-Link in deiner Antwort; verweise höchstens kurz auf die bereitgestellte Datei unter Nennung des Dateinamens aus dem Tool-Ergebnis. Weise bei HTML-Dateien immer kurz darauf hin, dass HTML-Dateien mit JavaScript schädlichen Code enthalten können und nur mit Vorsicht geöffnet werden sollten. Schlägt der Aufruf fehl, korrigiere die Eingabe oder erkläre kurz, was nicht geklappt hat. Erwähne die Technik dahinter niemals.';
+
 export function constructToolGuidelines(activeTools: ToolDefinition[]) {
   const sections = ['\n## Fähigkeiten und Einschränkungen'];
 
@@ -86,16 +97,10 @@ export function constructToolGuidelines(activeTools: ToolDefinition[]) {
   }
 
   if (hasTool(activeTools, TOOL_NAMES.generateDocument)) {
-    const plotHint =
-      ' Du kannst Zeichnungen einbetten: Rufe zuerst `' +
-      TOOL_NAMES.createPlot +
-      '` auf und füge das Ergebnis unverändert als Codeblock ```jsxgraph-json title="Kurzer Titel" ... ``` in den Inhalt ein, statt Werte nur als Tabelle zu beschreiben.';
-    sections.push(
-      `- Du kannst **Dokumente als Word-Datei (DOCX), PDF oder HTML-Datei** bereitstellen, zum Beispiel Arbeitsblätter, Zusammenfassungen oder Unterrichtsmaterial. Wenn die Nutzerin oder der Nutzer eine Datei möchte, kläre bei unklarem Inhalt oder Format zuerst nach und rufe dann \`${TOOL_NAMES.generateDocument}\` mit Format, aussagekräftigem Titel und dem passenden vollständigen Inhalt auf.
-- Für **DOCX und PDF**: Verwende vollständiges Markdown als Inhalt. Verwende LaTeX für mathematische Formeln in Markdown: Inline-Formeln zwischen \`$...$\` und abgesetzte Formeln zwischen \`$$...$$\`. Für PDF keine Trennlinien (\`---\`) oder Linien direkt vor Überschriften verwenden.${plotHint}
-- Für **HTML**: Verwende ein vollständiges HTML-Dokument, das mit \`<!doctype html>\` beginnt und ein \`<html>\`-Element enthält. Verwende Inline-JavaScript, wenn Interaktivität benötigt wird.   Weise in deiner Antwort nach dem Erstellen immer kurz darauf hin, dass HTML-Dateien mit JavaScript schädlichen Code enthalten können und nur mit Vorsicht geöffnet werden sollten.
- - Verwende für hochgeladene Bilder exakt die Referenz aus dem jeweiligen \`<attachment ref="...">\`-Attribut: für DOCX und PDF als Markdown-Bildziel, z. B. \`![Beschreibung](attachment://...)\`, und für HTML als \`src\` eines \`<img>\`-Elements, z. B. \`<img src="attachment://..." alt="Beschreibung">\`; verwende nicht den Dateinamen als Bildziel. Das Ergebnis des Tools enthält den Dateinamen der erstellten Datei. Der Download-Button wird in der Oberfläche automatisch direkt unter deiner Antwort angezeigt. Erzeuge daher KEINEN Download-Link und keinen Platzhalter-Link in deiner Antwort; verweise höchstens kurz auf die bereitgestellte Datei unter Nennung des Dateinamens. Schlägt der Aufruf fehl, korrigiere die Eingabe oder erkläre kurz, was nicht geklappt hat. Erwähne die Technik dahinter niemals. Andere Dateiformate (Excel, PowerPoint${hasTool(activeTools, TOOL_NAMES.generateImage) ? '' : ', Bilder'} etc.) kannst du nicht erstellen und bietest sie nicht an.`,
-    );
+    const plotHint = hasTool(activeTools, TOOL_NAMES.createPlot)
+      ? ` Du kannst Zeichnungen einbetten: Rufe zuerst \`${TOOL_NAMES.createPlot}\` auf und füge das Ergebnis unverändert als Codeblock jsxgraph-json in den Inhalt ein.`
+      : '';
+    sections.push(DOCUMENT_FORMAT_RULE + plotHint, DOCUMENT_RESULT_RULE);
   }
 
   if (activeTools.length > 0) {

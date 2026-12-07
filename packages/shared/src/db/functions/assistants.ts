@@ -34,11 +34,16 @@ function excludeDeletedAssistants(options?: IncludeDeletedOption) {
   return options?.includeDeleted ? undefined : eq(assistantTable.isDeleted, false);
 }
 
+const templateFederalStateIds = sql<
+  string[]
+>`coalesce((select array_agg(${assistantTemplateMappingTable.federalStateId}) from ${assistantTemplateMappingTable} where ${assistantTemplateMappingTable.assistantId} = ${assistantTable.id}), '{}'::text[])`;
+
 function baseAssistantQuery() {
   return db
     .select({
       ...getTableColumns(assistantTable),
       ownerSchoolIds: sql<string[]>`coalesce(${userTable.schoolIds}, '{}'::text[])`,
+      templateFederalStateIds,
     })
     .from(assistantTable)
     .leftJoin(userTable, eq(assistantTable.userId, userTable.id));
@@ -272,17 +277,22 @@ export async function dbUpsertAssistant({
 }
 
 export async function dbSetAssistantSuspended({ assistantId }: { assistantId: string }) {
-  const [updatedAssistant] = await db
-    .update(assistantTable)
-    .set({
-      suspended: true,
-      isSchoolShared: false,
-      isCommunityShared: false,
-      isGlobal: false,
-      hasLinkAccess: false,
-    })
-    .where(eq(assistantTable.id, assistantId))
-    .returning();
+  const [updatedAssistant] = await db.transaction(async (tx) => {
+    await tx
+      .delete(assistantTemplateMappingTable)
+      .where(eq(assistantTemplateMappingTable.assistantId, assistantId));
+    return tx
+      .update(assistantTable)
+      .set({
+        suspended: true,
+        isSchoolShared: false,
+        isCommunityShared: false,
+        isGlobal: false,
+        hasLinkAccess: false,
+      })
+      .where(eq(assistantTable.id, assistantId))
+      .returning();
+  });
 
   if (!updatedAssistant) {
     throw new NotFoundError('Assistant not found');

@@ -41,7 +41,7 @@ export async function setFavorite({
   user,
 }: EntityRef & {
   isFavorite: boolean;
-  user: Pick<UserModel, 'id' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'schoolIds' | 'federalStateId'>;
 }) {
   assertEntityType(entityType);
   checkParameterUUID(entityId);

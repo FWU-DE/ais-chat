@@ -7,7 +7,6 @@ import type { WebSearchModel, WebSearchResult, WebSearchScope } from '@shared/db
 import { logError } from '@shared/logging';
 import { LinkupClient, type TextSearchResult } from 'linkup-sdk';
 
-import { UserAndContext } from '@/auth/types';
 import {
   WEBSEARCH_RESULT_LENGTH_LIMIT,
   WEBSEARCH_RESULTS_LIMIT,
@@ -37,22 +36,18 @@ function normalizeIncludedDomains(domains: string[]): string[] {
   return domains.map((domain) => domain.trim()).filter((domain) => domain.length > 0);
 }
 
-export function isWebSearchAvailableForFederalState(featureToggles: {
-  isWebSearchEnabled?: boolean;
-}): boolean {
-  return (featureToggles.isWebSearchEnabled ?? false) && !!env.linkupApiKey;
+export function isWebSearchAvailable(): boolean {
+  return !!env.linkupApiKey;
 }
 
 export function resolveWebSearchConfig({
-  user,
   assistantId,
   webSearchSettings,
 }: {
-  user: UserAndContext;
   assistantId?: string;
   webSearchSettings?: WebSearchModel;
 }): WebSearchConfig {
-  if (!isWebSearchAvailableForFederalState(user.federalState.featureToggles)) {
+  if (!isWebSearchAvailable()) {
     return DISABLED_WEB_SEARCH_CONFIG;
   }
 
@@ -71,21 +66,8 @@ export function resolveWebSearchConfig({
   return ENABLED_ALL_WEB_CONFIG;
 }
 
-export function isWebSearchEnabledForEntity({
-  featureToggles,
-  entity,
-}: {
-  featureToggles: { isWebSearchEnabled?: boolean | undefined };
-  entity: { isWebSearchEnabled: boolean };
-}): boolean {
-  if (
-    isWebSearchAvailableForFederalState(featureToggles) &&
-    featureToggles?.isWebSearchEnabled === true &&
-    entity.isWebSearchEnabled === true
-  )
-    return true;
-
-  return false;
+export function isWebSearchEnabledForEntity(entity: { isWebSearchEnabled: boolean }): boolean {
+  return isWebSearchAvailable() && entity.isWebSearchEnabled === true;
 }
 
 async function recordWebSearchUsage({

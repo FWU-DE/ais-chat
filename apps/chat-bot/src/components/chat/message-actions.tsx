@@ -16,6 +16,7 @@ import ShowAudioPlayerButton from './speech/show-audio-player-button';
 export function MessageActions({
   message,
   plainText,
+  getHtml,
   status,
   conversationId,
   characterName,
@@ -37,12 +38,13 @@ export function MessageActions({
 }: {
   message: UIMessage;
   plainText: string;
+  getHtml: () => string | undefined | Promise<string | undefined>;
+  copyContent?: () => Promise<void>;
+  copyDisabled: boolean;
   status: ChatStatus;
   conversationId?: string;
   characterName?: string;
   files: ConversationDownloadFile[];
-  copyContent?: () => Promise<void>;
-  copyDisabled: boolean;
   regenerateMessage: () => void;
   canRegenerateMessage: boolean;
   isSpeechModelEnabled: boolean;
@@ -70,6 +72,7 @@ export function MessageActions({
     >
       <CopyToClipboardButton
         text={plainText}
+        getHtml={getHtml}
         copyContent={copyContent}
         size="icon-sm"
         title={tCommon('message-copy')}

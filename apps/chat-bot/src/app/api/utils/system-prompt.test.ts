@@ -4,7 +4,12 @@ import { describe, expect, it } from 'vitest';
 
 import { TOOL_NAMES } from '@/types/tool-names';
 
-import { constructToolGuidelines } from './system-prompt';
+import { buildGenerateDocumentGuidelines } from '../chat/tools/generate-document-description';
+import {
+  constructToolGuidelines,
+  DOCUMENT_FORMAT_RULE,
+  DOCUMENT_RESULT_RULE,
+} from './system-prompt';
 
 function tool(name: string): ToolDefinition {
   return { name, description: '', parameters: toolParameters({}) };
@@ -19,13 +24,27 @@ describe('constructToolGuidelines', () => {
     expect(constructToolGuidelines([tool(toolName)])).not.toEqual(baseGuidelines);
   });
 
-  it('describes document generation with formulas and attachment references', () => {
+  it('keeps the format question and the post-generation answer rules in the system prompt', () => {
     const guidelines = constructToolGuidelines([tool(TOOL_NAMES.generateDocument)]);
 
-    expect(guidelines).toContain(TOOL_NAMES.generateDocument);
-    expect(guidelines).toContain('attachment://');
-    expect(guidelines).toContain('![Beschreibung](attachment://...)');
-    expect(guidelines).toContain('<img src="attachment://..." alt="Beschreibung">');
-    expect(guidelines).toContain('$');
+    expect(guidelines).toContain(DOCUMENT_FORMAT_RULE);
+    expect(guidelines).toContain(DOCUMENT_RESULT_RULE);
+  });
+
+  it('describes formulas and attachment references in the tool guidelines', () => {
+    const guidelines = buildGenerateDocumentGuidelines({ includePlots: true });
+
+    expect(guidelines).toContain('![Description](attachment://...)');
+    expect(guidelines).toContain('<img src="attachment://..." alt="Description">');
+    expect(guidelines).toContain('$...$');
+  });
+
+  it('mentions the plot tool in the document guidelines only when plots are enabled', () => {
+    expect(buildGenerateDocumentGuidelines({ includePlots: true })).toContain(
+      TOOL_NAMES.createPlot,
+    );
+    expect(buildGenerateDocumentGuidelines({ includePlots: false })).not.toContain(
+      TOOL_NAMES.createPlot,
+    );
   });
 });

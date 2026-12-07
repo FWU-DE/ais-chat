@@ -144,10 +144,7 @@ export async function sendCharacterMessage({
     federalStateId: teacherUserAndContext.federalState.id,
   });
 
-  const allowWebTools = isWebSearchEnabledForEntity({
-    featureToggles: teacherUserAndContext.federalState.featureToggles,
-    entity: character,
-  });
+  const allowWebTools = isWebSearchEnabledForEntity(character);
 
   // Prune messages
   const prunedMessages = limitChatHistory(
@@ -253,6 +250,7 @@ export async function sendCharacterMessage({
         await sharedChatConversation.persistResponse({
           assistantMessageId,
           agentLoopMessages,
+          reasoningSummary: aiActivity.getReasoningSummary(),
         });
         await persistUsage({ usage, priceInCents, modelUsages });
         done();

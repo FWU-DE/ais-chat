@@ -321,12 +321,6 @@ describe('sendLearningScenarioMessage', () => {
 
   it('passes allowWebTools=false to buildTools when websearch is disabled', async () => {
     const { sendLearningScenarioMessage } = await import('./learning-scenario-chat-service');
-    mocks.getUserAndContextByUserIdMock.mockResolvedValue({
-      ...teacherUserAndContext,
-      federalState: {
-        ...teacherUserAndContext.federalState,
-      },
-    });
     mocks.isWebSearchEnabledForEntityMock.mockReturnValue(false);
     mocks.buildToolsMock.mockReturnValue({ toolRegistry: {} });
 
@@ -337,9 +331,7 @@ describe('sendLearningScenarioMessage', () => {
     });
 
     expect(mocks.isWebSearchEnabledForEntityMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        entity: expect.objectContaining({ id: learningScenario.id }),
-      }),
+      expect.objectContaining({ id: learningScenario.id }),
     );
     expect(mocks.buildToolsMock).toHaveBeenCalledWith(
       expect.objectContaining({

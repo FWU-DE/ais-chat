@@ -120,6 +120,8 @@
     "default-voice-label": "Standardstimme der Sprachausgabe",
     "voice-placeholder": "Stimme auswählen",
     "speech-only-label": "Antworten im Chat primär als Audio",
+    "user-id-label": "Nutzer-ID",
+    "copy-user-id": "Nutzer-ID kopieren",
     "toasts": {
       "save-success": "Die Einstellungen wurden gespeichert.",
       "save-error": "Die Einstellungen konnten nicht gespeichert werden."
@@ -140,6 +142,13 @@
     "copy-link": "Link kopieren",
     "link-copied": "Link in die Zwischenablage kopiert",
     "link-copied-error": "Link konnte nicht kopiert werden",
+    "official": "Offiziell",
+    "official-tooltip": "Wird sofort als offizielle Vorlage in den ausgewählten Bundesländern sicht- und kopierbar, ohne Freigabeprozess. \nÄnderungen sind direkt für alle sichtbar.",
+    "official-federal-states-label": "Bundesländer",
+    "official-federal-states-tooltip": "Die offizielle Vorlage ist nur in den ausgewählten Bundesländern sichtbar.",
+    "official-federal-states-placeholder": "Keine Bundesländer ausgewählt",
+    "official-federal-states-select-all": "Alle auswählen",
+    "official-error": "Die offizielle Freigabe konnte nicht erstellt werden",
     "expired-modal-description": "Der Dialog ist abgelaufen",
     "community-confirmation": {
       "title": "Community-Freigabe bestätigen",

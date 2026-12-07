@@ -12,6 +12,7 @@ import { useToast } from './toast';
 
 type CopyToClipboardButtonProps = {
   text: string;
+  getHtml?: () => string | undefined | Promise<string | undefined>;
   copyContent?: () => Promise<void>;
   className?: string;
   children?: ReactNode;
@@ -23,8 +24,17 @@ type CopyToClipboardButtonProps = {
   disabled?: boolean;
 };
 
+function supportsRichClipboard(clipboard: Clipboard | undefined): boolean {
+  return (
+    typeof clipboard?.write === 'function' &&
+    typeof ClipboardItem !== 'undefined' &&
+    (ClipboardItem.supports?.('text/html') ?? true)
+  );
+}
+
 export default function CopyToClipboardButton({
   text,
+  getHtml,
   copyContent,
   className,
   children,
@@ -48,17 +58,27 @@ export default function CopyToClipboardButton({
       setIsCopied(false);
     }, 2000);
 
-    return () => {
-      clearTimeout(timeout);
-    };
+    return () => clearTimeout(timeout);
   }, [isCopied]);
 
   const handleCopy = async () => {
+    const clipboard = navigator.clipboard;
+    const richClipboardAvailable = supportsRichClipboard(clipboard);
     try {
       if (copyContent) {
         await copyContent();
       } else {
-        await navigator.clipboard.writeText(text);
+        const html = richClipboardAvailable ? await getHtml?.() : undefined;
+        if (html) {
+          await clipboard.write([
+            new ClipboardItem({
+              'text/html': new Blob([html], { type: 'text/html' }),
+              'text/plain': new Blob([text], { type: 'text/plain' }),
+            }),
+          ]);
+        } else {
+          await clipboard.writeText(text);
+        }
       }
       setIsCopied(true);
       toast.success(t('copy-clipboard-success'));

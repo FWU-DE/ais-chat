@@ -15,6 +15,7 @@ import {
   createGeneratedDocumentBlob,
   type SharedChatDocumentContext,
 } from '@/utils/files/generated-document';
+import { PPTX_IMAGE_SIZE } from '@/utils/files/generated-document-format';
 import { isImageFile } from '@/utils/files/generic';
 
 import DisplayFileAttachment from '../display-file-attachment';
@@ -25,7 +26,21 @@ type DocumentImageFile = {
   localUrl?: string;
 };
 
+const DEFAULT_IMAGE_SIZE = 240;
+
+// Blob URLs of local uploads are full size; server URLs (incl. shared chats) get the requested size.
+function withImageSize(url: string, size: number) {
+  if (!url.startsWith('/')) {
+    return url;
+  }
+  const parsed = new URL(url, window.location.origin);
+  parsed.searchParams.set('width', String(size));
+  parsed.searchParams.set('height', String(size));
+  return `${parsed.pathname}${parsed.search}`;
+}
+
 function createImageReferences(
+  size: number,
   fileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>,
   messageFileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>,
 ): DocumentImageReferences {
@@ -38,7 +53,7 @@ function createImageReferences(
         }
         imageReferences.set(
           getDocumentAttachmentReference(file.id),
-          file.localUrl ?? `/api/files/${file.id}/scaled-image?width=240&height=240`,
+          withImageSize(file.localUrl ?? `/api/files/${file.id}/scaled-image`, size),
         );
       }
     }
@@ -49,12 +64,14 @@ function createImageReferences(
 export function GeneratedDocumentAttachment({
   toolCallId,
   document,
+  fileName,
   fileMapping,
   messageFileMapping,
   sharedChat,
 }: {
   toolCallId: string;
   document: AiActivityDocument;
+  fileName: string;
   fileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>;
   messageFileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>;
   sharedChat?: SharedChatDocumentContext;
@@ -71,13 +88,17 @@ export function GeneratedDocumentAttachment({
         await createGeneratedDocumentBlob(
           document.content,
           document.format,
-          createImageReferences(fileMapping, messageFileMapping),
+          createImageReferences(
+            document.format === 'pptx' ? PPTX_IMAGE_SIZE : DEFAULT_IMAGE_SIZE,
+            fileMapping,
+            messageFileMapping,
+          ),
           {
             title: document.title,
             sharedChat: sharedChat && { ...sharedChat, toolCallId },
           },
         ),
-        document.fileName,
+        fileName,
       );
     } catch (error) {
       logError('Generated document could not be created', error, { format: document.format });
@@ -89,11 +110,11 @@ export function GeneratedDocumentAttachment({
 
   return (
     <DisplayFileAttachment
-      fileName={document.fileName}
+      fileName={fileName}
       status={isDownloading ? 'uploading' : 'processed'}
       onDownload={handleDownload}
       downloadDisabled={isDownloading}
-      downloadLabel={tCommon('document.download', { fileName: document.fileName })}
+      downloadLabel={tCommon('document.download', { fileName })}
     />
   );
 }

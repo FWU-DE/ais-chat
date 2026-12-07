@@ -16,6 +16,7 @@ import {
   webSearchScopeSchema,
 } from '@shared/db/schema';
 import { WebSource } from '@shared/db/types';
+import type { OfficialSharingEditorData } from '@shared/official-templates/official-template-service';
 import { Card, CardContent } from '@ui/components/card';
 import { FieldGroup } from '@ui/components/field';
 import { FormField } from '@ui/components/form/form-field';
@@ -53,6 +54,11 @@ import {
 import { CustomChatLicenseInformationEditView } from '@/components/custom-chat/license-information/custom-chat-license-information-edit-view';
 import { CustomChatShareWithLearners } from '@/components/custom-chat/share-with-learners/custom-chat-share-with-learners';
 import { CommunityTemplateRequest } from '@/components/custom-chat/sharing/community-template-request';
+import {
+  OfficialFederalStatesSelect,
+  OfficialSharingCheckbox,
+  useOfficialSharing,
+} from '@/components/custom-chat/sharing/official-sharing';
 import { CustomChatSpeechEditView } from '@/components/custom-chat/speech/custom-chat-speech-edit-view';
 import { resolveInitialVoice } from '@/components/custom-chat/speech/resolve-initial-voice';
 import { CustomChatWebSearchEditView } from '@/components/custom-chat/web-search/custom-chat-web-search-edit-view';
@@ -164,6 +170,7 @@ export function CharacterEdit({
   isSpeechAvailable,
   speechVoices,
   initialIsFavorite,
+  officialSharing,
 }: {
   character: CharacterOptionalShareDataModel;
   relatedFiles: FileModel[];
@@ -177,6 +184,7 @@ export function CharacterEdit({
   isSpeechAvailable: boolean;
   speechVoices: SpeechVoice[];
   initialIsFavorite: boolean;
+  officialSharing: OfficialSharingEditorData | null;
 }) {
   useForceReloadOnBrowserBackButton();
   const router = useRouter();
@@ -309,6 +317,10 @@ export function CharacterEdit({
   const isSchoolShared = useWatch({ control, name: 'isSchoolShared' });
   const isCommunityShared = useWatch({ control, name: 'isCommunityShared' });
   const hasLinkAccess = useWatch({ control, name: 'hasLinkAccess' });
+  const official = useOfficialSharing({
+    entityRef: { entityType: 'character', entityId: character.id },
+    initialData: officialSharing,
+  });
   const showShareInfo =
     (isSchoolShared || isCommunityShared || hasLinkAccess) && !character.suspended;
 
@@ -622,17 +634,28 @@ export function CharacterEdit({
             onShareChange={handleSharingChange}
             sharingPending={isSharingPending}
             suspended={character.suspended}
+            officialSharing={
+              official.isAvailable && (
+                <OfficialSharingCheckbox
+                  officialSharing={official}
+                  disabled={character.suspended}
+                />
+              )
+            }
           >
-            {(isSchoolShared || isCommunityShared || hasLinkAccess) && (
-              <FormField
-                name="author"
-                control={control}
-                label={tCommon('author-form-label')}
-                placeholder={tCommon('author-form-placeholder')}
-                tooltip={tCommon('author-form-tooltip')}
-                testId="character-author-input"
-                onBlur={handleAutoSave}
-              />
+            {(isSchoolShared || isCommunityShared || hasLinkAccess || official.isGlobal) && (
+              <>
+                <FormField
+                  name="author"
+                  control={control}
+                  label={tCommon('author-form-label')}
+                  placeholder={tCommon('author-form-placeholder')}
+                  tooltip={tCommon('author-form-tooltip')}
+                  testId="character-author-input"
+                  onBlur={handleAutoSave}
+                />
+                {official.isGlobal && <OfficialFederalStatesSelect officialSharing={official} />}
+              </>
             )}
           </CustomShareSection>
           {communityTemplateRequest && (

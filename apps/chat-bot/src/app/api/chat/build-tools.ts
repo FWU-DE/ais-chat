@@ -45,8 +45,8 @@ export const toolActivityRegistry = {
   [TOOL_NAMES.retrieveEntireFile]: retrieveEntireFileActivity,
   [TOOL_NAMES.retrieveTextChunks]: retrieveTextChunksActivity,
   [TOOL_NAMES.generateDocument]: generateDocumentActivity,
-  [TOOL_NAMES.listModels]: listModelsActivity,
   [TOOL_NAMES.generateImage]: generateImageActivity,
+  [TOOL_NAMES.listModels]: listModelsActivity,
 } satisfies Record<AiActivityToolName, ToolActivity>;
 
 type BuildToolsParams = {
@@ -116,7 +116,7 @@ export function buildTools({
     sourceUrls,
     attachedLinks,
   });
-  const generateDocumentTool = buildGenerateDocumentTool();
+  const generateDocumentTool = buildGenerateDocumentTool({ includePlots: !!jsxgraphTool });
   const generateImageTool = imageGeneration ? buildGenerateImageTool(imageGeneration) : undefined;
   // Each tool is built into its own named const and merged via conditional spread (instead of one
   // object with possibly-undefined values filtered afterwards), so TypeScript can drop disabled
@@ -130,8 +130,8 @@ export function buildTools({
     ...(retrieveEntireFileTool && { [TOOL_NAMES.retrieveEntireFile]: retrieveEntireFileTool }),
     ...(retrieveTextChunksTool && { [TOOL_NAMES.retrieveTextChunks]: retrieveTextChunksTool }),
     ...(generateDocumentTool && { [TOOL_NAMES.generateDocument]: generateDocumentTool }),
-    ...(listModelsTool && { [TOOL_NAMES.listModels]: listModelsTool }),
     ...(generateImageTool && { [TOOL_NAMES.generateImage]: generateImageTool }),
+    ...(listModelsTool && { [TOOL_NAMES.listModels]: listModelsTool }),
   };
 
   return { toolRegistry };
