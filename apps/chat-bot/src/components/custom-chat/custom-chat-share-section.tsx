@@ -26,6 +26,7 @@ type CustomShareSectionProps<T extends FieldValues> = {
   onShareChange?: (change: { name: Path<T>; checked: boolean }) => void;
   suspended?: boolean;
   sharingPending?: boolean;
+  officialSharing?: ReactNode;
   children?: ReactNode;
 };
 
@@ -38,6 +39,7 @@ export default function CustomShareSection<T extends FieldValues>({
   onShareChange,
   suspended,
   sharingPending,
+  officialSharing,
   children,
 }: CustomShareSectionProps<T>) {
   const t = useTranslations('sharing');
@@ -131,6 +133,7 @@ export default function CustomShareSection<T extends FieldValues>({
               </div>
             </div>
           )}
+          {officialSharing}
           <CheckboxWithInfo
             name={linkSharingName}
             control={control}

@@ -10,6 +10,8 @@ import {
 import { getReferencedImageSources, MAX_PLOTS, renderDocumentPlots } from './document-markdown';
 import type { SharedChatDocumentRequest } from './generated-document';
 
+// This is an endpoint instead of a server action, because the default limit of server actions
+// is 1 MB, which is not enough for larger documents with images/plots.
 export async function markdownToPdfBlob(
   markdown: string,
   imageReferences: DocumentImageReferences = new Map(),

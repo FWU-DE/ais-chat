@@ -41,5 +41,8 @@ export const ROUTES = {
       `/ais-chat-app/suspensions/${entityType}/${entityId}`,
     urlPresets: '/ais-chat-app/url-presets',
     scheduledTasks: '/ais-chat-app/scheduled-tasks',
+    userPermissions: '/ais-chat-app/user-permissions',
+    userPermissionsNew: '/ais-chat-app/user-permissions/new',
+    userPermissionsDetails: (userId: string) => `/ais-chat-app/user-permissions/${userId}`,
   },
 };

@@ -16,6 +16,7 @@ import ShowAudioPlayerButton from './speech/show-audio-player-button';
 export function MessageActions({
   message,
   plainText,
+  getHtml,
   status,
   conversationId,
   characterName,
@@ -35,6 +36,7 @@ export function MessageActions({
 }: {
   message: UIMessage;
   plainText: string;
+  getHtml: () => string | undefined;
   status: ChatStatus;
   conversationId?: string;
   characterName?: string;
@@ -66,6 +68,7 @@ export function MessageActions({
     >
       <CopyToClipboardButton
         text={plainText}
+        getHtml={getHtml}
         size="icon-sm"
         title={tCommon('message-copy')}
         aria-label={tCommon('message-copy')}

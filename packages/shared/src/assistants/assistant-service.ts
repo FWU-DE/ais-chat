@@ -22,7 +22,6 @@ import {
   dbGetCommunityGpts,
   dbGetGlobalGpts,
   dbGetGptsByAssociatedSchools,
-  dbGetGptsByUser,
   dbInsertAssistantFileMapping,
 } from '@shared/db/functions/assistants';
 import {
@@ -80,7 +79,7 @@ export async function getAssistantByUser({
   user,
 }: {
   assistantId: string;
-  user: Pick<UserModel, 'id' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'schoolIds' | 'federalStateId'>;
 }): Promise<{
   assistant: AssistantSelectModel;
   fileMappings: FileModel[];
@@ -120,7 +119,7 @@ export async function getAssistantForNewChat({
   user,
 }: {
   assistantId: string;
-  user: Pick<UserModel, 'id' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'schoolIds' | 'federalStateId'>;
 }) {
   checkParameterUUID(assistantId);
   const assistant = await dbGetAssistantById({ assistantId });
@@ -139,7 +138,7 @@ export async function getAssistantForExistingConversation({
 }: {
   assistantId: string;
   conversationId: string;
-  user: Pick<UserModel, 'id' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'schoolIds' | 'federalStateId'>;
 }) {
   checkParameterUUID(assistantId, conversationId);
   const assistant = await dbGetAssistantByIdForConversation({
@@ -197,16 +196,16 @@ export async function getAssistantsByOverviewFilter({
 
   switch (filter) {
     case 'all': {
-      const [privateAssistants, schoolAssistants, communityAssistants, globalAssistants] =
+      const [ownAssistants, schoolAssistants, communityAssistants, globalAssistants] =
         await Promise.all([
-          dbGetGptsByUser({ user }),
+          dbGetAssistantsByUserId({ user }),
           dbGetGptsByAssociatedSchools({ user }),
           dbGetCommunityGpts(),
           dbGetGlobalGpts({ user }),
         ]);
       // An assistant can match several sharing queries, e.g. school-shared and community-shared
       assistants = uniqueById([
-        ...privateAssistants,
+        ...ownAssistants,
         ...schoolAssistants,
         ...communityAssistants,
         ...globalAssistants,
@@ -385,7 +384,7 @@ export async function getFileMappings({
   user,
 }: {
   assistantId: string;
-  user: Pick<UserModel, 'id' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'schoolIds' | 'federalStateId'>;
 }): Promise<FileModel[]> {
   checkParameterUUID(assistantId);
   const assistant = await dbGetAssistantById({ assistantId });
@@ -613,7 +612,7 @@ export async function downloadFileFromAssistant({
 }: {
   assistantId: string;
   fileId: string;
-  user: Pick<UserModel, 'id' | 'schoolIds'>;
+  user: Pick<UserModel, 'id' | 'schoolIds' | 'federalStateId'>;
 }) {
   checkParameterUUID(assistantId);
   const assistant = await dbGetAssistantById({ assistantId });
