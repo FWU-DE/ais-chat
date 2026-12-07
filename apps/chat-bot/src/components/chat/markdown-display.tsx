@@ -1,6 +1,7 @@
 import 'katex/dist/katex.min.css';
 
 import katex from 'katex';
+import type { Ref } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 import RehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
@@ -15,6 +16,7 @@ import { JSXGRAPH_PLOT_HNAME, rehypeJsxGraphPlot } from './plot/rehype-jsxgraph-
 type MarkdownDisplayProps = {
   children: string;
   className?: string;
+  contentRef?: Ref<HTMLDivElement>;
   /** Per-element Tailwind class overrides, merged over the default styles. */
   elementClassName?: { [Key in keyof Components]?: string };
 };
@@ -26,6 +28,7 @@ const KATEX_RENDER_OPTIONS = {
 export default function MarkdownDisplay({
   children,
   className,
+  contentRef,
   elementClassName,
 }: MarkdownDisplayProps) {
   // remove the top-padding for the immediate sibling element following an hr to ensure the hr has symmetric top/bottom padding
@@ -33,6 +36,7 @@ export default function MarkdownDisplay({
 
   return (
     <div
+      ref={contentRef}
       className={cn(
         'w-full min-w-0 wrap-break-word text-base',
         removeTopPaddingAfterHrClass,
