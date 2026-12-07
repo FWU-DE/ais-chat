@@ -1,22 +1,18 @@
 import { dbGetConversationToolCalls } from '@shared/db/functions/chat';
-import { ForbiddenError } from '@shared/error';
 import { requiredNonEmptyString } from '@shared/utils/zod';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
-import { getGeneratedDocumentData } from '@/app/api/chat/tools/generate-document-tool';
 import { getUser } from '@/auth/utils';
 import { handleErrorInRoute } from '@/error/handle-error-in-route';
 
 import { createPdfResponse } from './pdf-response';
-import { generatePdfFromMarkdown, pdfRequestSchema } from './pdf-service';
+import { pdfAssetsSchema } from './pdf-service';
 
-const conversationPdfRequestSchema = z
-  .object({
-    conversationId: z.uuid(),
-    toolCallId: requiredNonEmptyString('toolCallId is required'),
-  })
-  .extend(pdfRequestSchema.pick({ images: true, plots: true }).shape);
+const conversationPdfRequestSchema = pdfAssetsSchema.extend({
+  conversationId: z.uuid(),
+  toolCallId: requiredNonEmptyString('toolCallId is required'),
+});
 
 export async function POST(request: Request) {
   try {
@@ -33,19 +29,7 @@ export async function POST(request: Request) {
       userId: user.id,
       toolCallId,
     });
-    const document = getGeneratedDocumentData(toolCalls, toolCallId);
-    if (document === undefined) {
-      throw new ForbiddenError('Document does not belong to this conversation');
-    }
-
-    return createPdfResponse(
-      await generatePdfFromMarkdown({
-        markdown: document.content,
-        title: document.title,
-        images,
-        plots,
-      }),
-    );
+    return await createPdfResponse({ toolCalls, toolCallId, images, plots });
   } catch (error) {
     return handleErrorInRoute(error);
   }

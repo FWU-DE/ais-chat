@@ -7,19 +7,15 @@ import { verify } from '@shared/shared-chat';
 import { requiredNonEmptyString } from '@shared/utils/zod';
 import { NextResponse } from 'next/server';
 
-import { getGeneratedDocumentData } from '@/app/api/chat/tools/generate-document-tool';
 import { createPdfResponse } from '@/app/api/generate-document/pdf/pdf-response';
-import {
-  generatePdfFromMarkdown,
-  pdfRequestSchema,
-} from '@/app/api/generate-document/pdf/pdf-service';
+import { pdfAssetsSchema } from '@/app/api/generate-document/pdf/pdf-service';
 import { getSharedChatEntity } from '@/app/api/shared-chat/shared-chat-get-entity';
 import { sharedChatCommonRequestSchema } from '@/app/api/shared-chat/shared-chat-request-schemas';
 import { handleErrorInRoute } from '@/error/handle-error-in-route';
 
 const sharedChatPdfRequestSchema = sharedChatCommonRequestSchema
   .extend({ toolCallId: requiredNonEmptyString('toolCallId is required') })
-  .extend(pdfRequestSchema.pick({ images: true, plots: true }).shape);
+  .extend(pdfAssetsSchema.shape);
 
 export async function POST(request: Request) {
   try {
@@ -42,26 +38,15 @@ export async function POST(request: Request) {
       entityType,
       entityId,
     });
-    const toolCalls =
-      conversation === undefined
-        ? undefined
-        : await dbGetSharedChatConversationToolCalls({
-            conversationId: conversation.id,
-            toolCallId,
-          });
-    const document = getGeneratedDocumentData(toolCalls, toolCallId);
-    if (document === undefined) {
-      throw new ForbiddenError('Document does not belong to this shared chat');
+    if (conversation === undefined) {
+      throw new ForbiddenError('Session does not belong to this shared chat');
     }
+    const toolCalls = await dbGetSharedChatConversationToolCalls({
+      conversationId: conversation.id,
+      toolCallId,
+    });
 
-    return createPdfResponse(
-      await generatePdfFromMarkdown({
-        markdown: document.content,
-        title: document.title,
-        images,
-        plots,
-      }),
-    );
+    return await createPdfResponse({ toolCalls, toolCallId, images, plots });
   } catch (error) {
     return handleErrorInRoute(error);
   }

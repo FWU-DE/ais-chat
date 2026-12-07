@@ -17,6 +17,8 @@ const MARKDOWN = `# Arbeitsblatt Bruchrechnen
 ![Extern](https://example.com/tracker.png)
 `;
 
+const OPTIONS = { pdfDocument: { conversationId: 'conversation-1', toolCallId: 'call-1' } };
+
 async function readBytes(blob: Blob) {
   return new Uint8Array(await blob.arrayBuffer());
 }
@@ -38,6 +40,7 @@ describe('createGeneratedDocumentBlob', () => {
       '<!doctype html><html><body><img src="attachment://file-1"></body></html>',
       'html',
       new Map([['attachment://file-1', '/api/files/file-1/scaled-image']]),
+      OPTIONS,
     );
 
     await expect(blob.text()).resolves.toContain('data:image/png;base64,cG5n');
@@ -49,6 +52,8 @@ describe('createGeneratedDocumentBlob', () => {
     const blob = await createGeneratedDocumentBlob(
       '<!doctype html><html><head><title>Arbeitsblatt</title></head><body><p>Inhalt</p></body></html>',
       'html',
+      undefined,
+      OPTIONS,
     );
 
     await expect(blob.text()).resolves.toContain('<title>Arbeitsblatt</title>');
@@ -63,9 +68,7 @@ describe('createGeneratedDocumentBlob', () => {
       }),
     );
     try {
-      const blob = await createGeneratedDocumentBlob(MARKDOWN, 'pdf', undefined, {
-        pdfDocument: { conversationId: 'conversation-1', toolCallId: 'call-1' },
-      });
+      const blob = await createGeneratedDocumentBlob(MARKDOWN, 'pdf', undefined, OPTIONS);
       const bytes = await readBytes(blob);
 
       expect(blob.type).toBe('application/pdf');
@@ -82,7 +85,7 @@ describe('createGeneratedDocumentBlob', () => {
   it('creates a DOCX (zip) and loads external images from Markdown', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     try {
-      const blob = await createGeneratedDocumentBlob(MARKDOWN, 'docx');
+      const blob = await createGeneratedDocumentBlob(MARKDOWN, 'docx', undefined, OPTIONS);
       const bytes = await readBytes(blob);
 
       expect(blob.type).toBe(
