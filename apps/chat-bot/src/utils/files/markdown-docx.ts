@@ -25,6 +25,7 @@ import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { visit } from 'unist-util-visit';
 
+import aiBadge from '@/assets/ai-badge.png';
 import type { ConversationDownloadFile } from '@/components/chat/conversation-download-context';
 import { activateLivePlots } from '@/components/chat/plot/live-plots';
 import { getPlotKey } from '@/components/chat/plot/rendered-plots';
@@ -36,6 +37,7 @@ import {
   mapDocumentAttachmentReference,
 } from '@/utils/files/document-images';
 import { isImageFile } from '@/utils/files/generic';
+import { bakeAiBadge } from '@/utils/images/bake-ai-badge';
 import { getValidPlotSpec } from '@/utils/plot/plot-spec';
 
 import { renderPlotImage, waitForPlotActivation } from './plot-image';
@@ -325,62 +327,39 @@ export type ConversationExportMessage = {
   role: string;
   content: string;
   images: Array<{ alt: string; url: string }>;
+  imageReferences?: DocumentImageReferences;
+};
+
+export type ConversationExportBlock = {
+  markdown: string;
+  imageReferences?: DocumentImageReferences;
 };
 
 export type ConversationExport = {
-  markdownBlocks: Array<{ markdown: string }>;
-  imageReferences?: DocumentImageReferences;
-  imageReferencesByBlock?: ReadonlyMap<number, DocumentImageReferences>;
+  markdownBlocks: ConversationExportBlock[];
 };
 
 export function createConversationExportMessages({
   messages,
   fileMapping,
   imageUrl = (file) => `/api/files/${file.id}/scaled-image?width=200&height=320`,
+  generatedImageUrl = (fileId) =>
+    `/api/files/${encodeURIComponent(fileId)}/scaled-image?width=768&height=768`,
 }: {
   messages: Array<
     Pick<ConversationExportMessage, 'id' | 'role' | 'content'> & {
       createdAt?: Date;
+      generatedImageFileId?: string;
     }
   >;
   fileMapping: ReadonlyMap<string, ConversationDownloadFile[]>;
   imageUrl?: (file: ConversationDownloadFile) => string;
+  generatedImageUrl?: (fileId: string) => string;
 }): ConversationExportMessage[] {
-  return messages.map(({ id, role, content }) => {
-    return {
-      id,
-      role,
-      content,
-      images: (fileMapping.get(id) ?? [])
-        .filter((file) => isImageFile(file.name))
-        .filter((file) => !file.id.startsWith('file_generated_'))
-        .map((file) => ({
-          alt: file.name,
-          url: imageUrl(file),
-        })),
-    };
-  });
-}
-
-export function createConversationExportImageReferences({
-  messages,
-  fileMapping,
-  imageUrl = (file) =>
-    `/api/files/${encodeURIComponent(file.id)}/scaled-image?width=768&height=768`,
-}: {
-  messages: Array<
-    Pick<ConversationExportMessage, 'id' | 'role'> & { generatedImageFileId?: string }
-  >;
-  fileMapping: ReadonlyMap<string, ConversationDownloadFile[]>;
-  imageUrl?: (file: ConversationDownloadFile) => string;
-}): ReadonlyMap<string, DocumentImageReferences> {
-  const referencesByMessage = new Map<string, Map<string, string>>();
-  for (const message of messages) {
-    if (message.role !== 'assistant') {
-      continue;
-    }
-    const fileIds = new Set(
-      (fileMapping.get(message.id) ?? [])
+  return messages.map((message) => {
+    const files = fileMapping.get(message.id) ?? [];
+    const generatedFileIds = new Set(
+      files
         .filter((file) => /^file_generated_[A-Za-z0-9_-]+$/.test(file.id) && isImageFile(file.name))
         .map((file) => file.id),
     );
@@ -388,21 +367,28 @@ export function createConversationExportImageReferences({
       message.generatedImageFileId !== undefined &&
       /^file_generated_[A-Za-z0-9_-]+$/.test(message.generatedImageFileId)
     ) {
-      fileIds.add(message.generatedImageFileId);
+      generatedFileIds.add(message.generatedImageFileId);
     }
-    const references = new Map<string, string>();
-    for (const fileId of fileIds) {
-      const mappedFile = fileMapping.get(message.id)?.find((file) => file.id === fileId);
-      references.set(
+
+    const imageReferences = new Map<string, string>();
+    for (const fileId of generatedFileIds) {
+      const file = files.find((candidate) => candidate.id === fileId);
+      imageReferences.set(
         getDocumentAttachmentReference(fileId),
-        mappedFile === undefined
-          ? `/api/files/${encodeURIComponent(fileId)}/scaled-image?width=768&height=768`
-          : imageUrl(mappedFile),
+        file === undefined ? generatedImageUrl(fileId) : imageUrl(file),
       );
     }
-    referencesByMessage.set(message.id, references);
-  }
-  return referencesByMessage;
+
+    return {
+      id: message.id,
+      role: message.role,
+      content: message.content,
+      ...(imageReferences.size > 0 ? { imageReferences } : {}),
+      images: files
+        .filter((file) => isImageFile(file.name) && !generatedFileIds.has(file.id))
+        .map((file) => ({ alt: file.name, url: imageUrl(file) })),
+    };
+  });
 }
 
 export function formatConversationExport({
@@ -410,13 +396,11 @@ export function formatConversationExport({
   createdAt,
   modelName,
   conversationTitle,
-  imageReferencesByMessage = new Map(),
 }: {
   messages: ConversationExportMessage[];
   createdAt: string;
   modelName: string;
   conversationTitle?: string;
-  imageReferencesByMessage?: ReadonlyMap<string, DocumentImageReferences>;
 }): ConversationExport {
   const formattedDate = new Intl.DateTimeFormat('de-DE', {
     dateStyle: 'short',
@@ -424,27 +408,20 @@ export function formatConversationExport({
     timeZone: 'Europe/Berlin',
   }).format(new Date(createdAt));
   const markdownBlocks: ConversationExport['markdownBlocks'] = [];
-  const imageReferencesByBlock = new Map<number, DocumentImageReferences>();
-  const imageReferences = new Map<string, string>();
 
   if (conversationTitle !== undefined) {
     markdownBlocks.push({ markdown: `# Konversation: ${conversationTitle}` });
   }
   markdownBlocks.push({ markdown: `Erstellt am: ${formattedDate}` });
 
-  for (const { id, role, content, images } of messages) {
+  for (const { role, content, images, imageReferences } of messages) {
     markdownBlocks.push({ markdown: PARAGRAPH_SPACER });
     const messageHeading = role === 'user' ? 'Nutzer/in' : 'AIS.chat';
     markdownBlocks.push({ markdown: `### ${messageHeading}:` });
-    const messageImageReferences = imageReferencesByMessage.get(id);
-    const contentBlockIndex = markdownBlocks.length;
-    markdownBlocks.push({ markdown: content });
-    if (messageImageReferences !== undefined) {
-      imageReferencesByBlock.set(contentBlockIndex, messageImageReferences);
-      for (const [reference, url] of messageImageReferences) {
-        imageReferences.set(reference, url);
-      }
-    }
+    markdownBlocks.push({
+      markdown: content,
+      ...(imageReferences === undefined ? {} : { imageReferences }),
+    });
     markdownBlocks.push(
       ...images.map(({ alt, url }) => ({
         markdown: `![${alt}](${encodeMarkdownImageDestination(url)})`,
@@ -458,16 +435,22 @@ export function formatConversationExport({
     { markdown: `#### Generiert von AIS.chat unter Nutzung von ${modelName}` },
   );
 
-  return { markdownBlocks, imageReferences, imageReferencesByBlock };
+  return { markdownBlocks };
 }
 
-function createDocxOptions(imageReferences: DocumentImageReferences = new Map()): DocxOptions {
+function createDocxOptions(): DocxOptions {
   const loadImage = async (reference: string) => {
-    return (
-      await loadDocumentImage(
-        mapDocumentAttachmentReference(reference, imageReferences) ?? reference,
-      )
-    ).data;
+    if (/^\/api\/files\/file_generated_[A-Za-z0-9_-]+\/scaled-image\?/.test(reference)) {
+      const badgeImage = await bakeAiBadge(reference, aiBadge.src);
+      const badgeImageUrl = URL.createObjectURL(badgeImage);
+      try {
+        return (await loadDocumentImage(badgeImageUrl)).data;
+      } finally {
+        URL.revokeObjectURL(badgeImageUrl);
+      }
+    }
+
+    return (await loadDocumentImage(reference)).data;
   };
 
   return {
@@ -522,32 +505,34 @@ export async function markdownToDocxBlob(
   exportDocument: ConversationExport,
   options?: MarkdownToDocxOptions,
 ): Promise<Blob> {
-  const imageReferences = options?.imageReferences ?? exportDocument.imageReferences ?? new Map();
+  const documentImageReferences = options?.imageReferences ?? new Map<string, string>();
   const processor = unified()
     .use(remarkParse)
     .use(RemarkMathPlugin)
     .use(remarkGfm)
-    .use(remarkDocx, createDocxOptions(imageReferences));
-  const roots = exportDocument.markdownBlocks.map(({ markdown }) => {
-    return processor.parse(markdown) as Root;
-  });
-  roots.forEach((root, blockIndex) => {
-    const authorizedReferences =
-      exportDocument.imageReferencesByBlock?.get(blockIndex) ??
-      options?.imageReferences ??
-      new Map();
+    .use(remarkDocx, createDocxOptions());
+  const roots = exportDocument.markdownBlocks.map((block) => {
+    const root = processor.parse(block.markdown) as Root;
+    const authorizedReferences = new Map(documentImageReferences);
+    for (const [reference, url] of block.imageReferences ?? []) {
+      authorizedReferences.set(reference, url);
+    }
     visit(root, (node, index, parent) => {
       if (index === undefined || parent === undefined) {
         return;
       }
       const url = 'url' in node && typeof node.url === 'string' ? node.url : undefined;
-      if (
-        url?.startsWith('attachment://') &&
-        mapDocumentAttachmentReference(url, authorizedReferences) === undefined
-      ) {
+      if (!url?.startsWith('attachment://')) {
+        return;
+      }
+      const mappedUrl = mapDocumentAttachmentReference(url, authorizedReferences);
+      if (mappedUrl === undefined) {
         parent.children.splice(index, 1);
+      } else if ('url' in node) {
+        node.url = mappedUrl;
       }
     });
+    return root;
   });
   const plotKeys = new Set<string>();
   roots.forEach((root) => preparePlotCodeBlocks(root, plotKeys));

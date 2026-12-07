@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   checkProductAccess: vi.fn(),
-  constructNewMessageEvent: vi.fn(),
   dbDeleteFileAndDetachFromConversation: vi.fn(),
   dbDetachFilesFromConversationMessages: vi.fn(),
   dbDeleteRegeneratedConversationMessage: vi.fn(),
@@ -13,20 +12,17 @@ const mocks = vi.hoisted(() => ({
   dbGetConversationAndMessages: vi.fn(),
   dbGetOrCreateConversation: vi.fn(),
   dbInsertChatContent: vi.fn(),
-  dbInsertConversationUsage: vi.fn(),
+  generateBilledImage: vi.fn(),
   dbInsertFile: vi.fn(),
   deleteFileFromS3: vi.fn(),
   fetchInputImages: vi.fn(),
-  generateImageWithBilling: vi.fn(),
   getSafetyModel: vi.fn(),
   getReadOnlySignedUrl: vi.fn(),
   getAvailableImageModelsForFederalState: vi.fn(),
   getUser: vi.fn(),
   linkFilesToConversation: vi.fn(),
-  sendRabbitmqEvent: vi.fn(),
   uploadFileToS3: vi.fn(),
   userHasCompletedTraining: vi.fn(),
-  userHasReachedTokenPointsLimit: vi.fn(),
 }));
 
 vi.mock('@shared/db/functions/chat', () => ({
@@ -49,13 +45,6 @@ vi.mock('@shared/s3', () => ({
   getReadOnlySignedUrl: mocks.getReadOnlySignedUrl,
   uploadFileToS3: mocks.uploadFileToS3,
 }));
-vi.mock('@ais-chat/ai-core', async () => {
-  const { TokenPointsExceededError } = await import('@ais-chat/ai-core/errors');
-  return {
-    generateImageWithBilling: mocks.generateImageWithBilling,
-    TokenPointsExceededError,
-  };
-});
 vi.mock('./image-generation-input-files', () => ({
   fetchInputImages: mocks.fetchInputImages,
   validateInputFiles: vi.fn(),
@@ -71,21 +60,11 @@ vi.mock('@/utils/vidis/access', () => ({ checkProductAccess: mocks.checkProductA
 vi.mock('@shared/db/functions/federal-state', () => ({
   dbGetFederalStateWithApiKeyIdWithResult: mocks.dbGetFederalStateWithApiKeyIdWithResult,
 }));
-vi.mock('@shared/db/functions/token-usage', () => ({
-  dbInsertConversationUsage: mocks.dbInsertConversationUsage,
-}));
 vi.mock('@shared/image-generation/image-generation-service', () => ({
   getAvailableImageModelsForFederalState: mocks.getAvailableImageModelsForFederalState,
 }));
-vi.mock('@shared/users/usage', () => ({
-  userHasReachedTokenPointsLimit: mocks.userHasReachedTokenPointsLimit,
-}));
-vi.mock('@shared/rabbitmq/send', () => ({ sendRabbitmqEvent: mocks.sendRabbitmqEvent }));
-vi.mock('@shared/rabbitmq/events/new-message', () => ({
-  constructNewMessageEvent: mocks.constructNewMessageEvent,
-}));
-vi.mock('@shared/rabbitmq/events/budget-exceeded', () => ({
-  constructTokenBudgetExceededEvent: vi.fn(),
+vi.mock('@/app/api/utils/image-generation-usage', () => ({
+  generateBilledImage: mocks.generateBilledImage,
 }));
 
 import { handleImageGeneration } from './image-generation-service';
@@ -122,8 +101,7 @@ function prepareExistingConversation() {
   ]);
   mocks.getAvailableImageModelsForFederalState.mockResolvedValue([imageModel]);
   mocks.dbGetOrCreateConversation.mockResolvedValue({ id: 'conversation-id' });
-  mocks.userHasReachedTokenPointsLimit.mockResolvedValue(false);
-  mocks.generateImageWithBilling.mockResolvedValue({
+  mocks.generateBilledImage.mockResolvedValue({
     data: [Buffer.from('image').toString('base64')],
     priceInCents: 1,
     provider: 'azure',
@@ -160,17 +138,15 @@ describe('handleImageGeneration', () => {
       conversationId: 'conversation-id',
       fileIds: ['previous-generated-file'],
     });
-    expect(mocks.generateImageWithBilling).toHaveBeenCalledWith(
-      imageModel.id,
-      'Make it blue',
-      'api-key-id',
-      { inputImages: [], size: '1024x1024' },
-      'safety-model',
-    );
-    // The event should carry the real upstream provider/model reported by generateImageWithBilling,
-    // not the configured (always 'bifrost') model's own provider/name.
-    expect(mocks.constructNewMessageEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ provider: 'azure', modelName: 'real-image-model' }),
+    expect(mocks.generateBilledImage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        usageConversationId: 'conversation-id',
+        model: imageModel,
+        prompt: 'Make it blue',
+        apiKeyId: 'api-key-id',
+        options: { inputImages: [], size: '1024x1024' },
+        safetyModelName: 'safety-model',
+      }),
     );
     expect(mocks.dbInsertChatContent).toHaveBeenNthCalledWith(
       1,
@@ -230,11 +206,11 @@ describe('handleImageGeneration', () => {
       }),
     ).rejects.toBeInstanceOf(NotFoundError);
 
-    expect(mocks.generateImageWithBilling).not.toHaveBeenCalled();
+    expect(mocks.generateBilledImage).not.toHaveBeenCalled();
   });
 
   it('throws TokenPointsExceededError when the monthly budget is exhausted', async () => {
-    mocks.userHasReachedTokenPointsLimit.mockResolvedValue(true);
+    mocks.generateBilledImage.mockRejectedValueOnce(new TokenPointsExceededError());
 
     await expect(
       handleImageGeneration({
@@ -247,6 +223,6 @@ describe('handleImageGeneration', () => {
       }),
     ).rejects.toBeInstanceOf(TokenPointsExceededError);
 
-    expect(mocks.generateImageWithBilling).not.toHaveBeenCalled();
+    expect(mocks.generateBilledImage).toHaveBeenCalledOnce();
   });
 });

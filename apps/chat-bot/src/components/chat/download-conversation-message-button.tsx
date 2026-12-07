@@ -10,7 +10,6 @@ import Spinner from '@/components/icons/spinner';
 import type { ChatMessage } from '@/types/chat';
 import { downloadFileFromBlob } from '@/utils/files/blob-download';
 import {
-  createConversationExportImageReferences,
   createConversationExportMessages,
   formatConversationExport,
   markdownToDocxBlob,
@@ -48,10 +47,6 @@ export async function fetchConversationMessageDownload({
     messages: [message],
     fileMapping: new Map([[message.id, files]]),
   });
-  const imageReferences = createConversationExportImageReferences({
-    messages: [message],
-    fileMapping: new Map([[message.id, files]]),
-  });
   const gptName = characterName ?? 'AIS.chat';
   const conversationName = conversationTitle ?? 'Konversation';
   return {
@@ -60,7 +55,6 @@ export async function fetchConversationMessageDownload({
         messages: exportMessages,
         createdAt,
         modelName: modelName ?? 'AIS.chat',
-        imageReferencesByMessage: imageReferences,
       }),
     ),
     fileName: `${createdAt.slice(0, 10)} ${gptName} Antwort aus ${conversationName}.docx`,

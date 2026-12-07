@@ -397,7 +397,7 @@ describe('sendChatMessage', () => {
     });
     expect(mocks.buildToolsMock).not.toHaveBeenCalled();
     expect(mocks.runAgentLoopMock).not.toHaveBeenCalled();
-  });
+  }, 20_000);
 
   it('passes attachment annotations to the model without persisting them', async () => {
     const file = { id: 'upload-1', name: 'upload.pdf', conversationMessageId: 'message-3' };

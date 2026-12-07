@@ -1,4 +1,3 @@
-import { generateImageWithBilling, TokenPointsExceededError } from '@ais-chat/ai-core';
 import { ImageGenerationRequestOptions } from '@ais-chat/ai-core/images/types';
 import type { LlmModel } from '@ais-chat/api-database';
 import {
@@ -15,21 +14,15 @@ import {
   dbInsertFile,
   linkFilesToConversation,
 } from '@shared/db/functions/files';
-import { dbInsertConversationUsage } from '@shared/db/functions/token-usage';
 import { NotFoundError } from '@shared/error';
 import { getAvailableImageModelsForFederalState } from '@shared/image-generation/image-generation-service';
 import { logError } from '@shared/logging';
-import {
-  constructNewMessageEvent,
-  constructTokenBudgetExceededEvent,
-  sendRabbitmqEvent,
-} from '@shared/rabbitmq';
 import { cnanoid } from '@shared/random/randomService';
 import { deleteFileFromS3, getReadOnlySignedUrl, uploadFileToS3 } from '@shared/s3';
-import { userHasReachedTokenPointsLimit } from '@shared/users/usage';
 import { ImageStyle } from '@shared/utils/chat';
 import { generateUUID } from '@shared/utils/uuid';
 
+import { generateBilledImage } from '@/app/api/utils/image-generation-usage';
 import { getSafetyModel } from '@/app/api/utils/utils';
 import { getUser, userHasCompletedTraining } from '@/auth/utils';
 import { ImageGenerationOptions } from '@/components/image-generation/image-generation-types';
@@ -314,53 +307,18 @@ export async function generateImage({
     userId: user.id,
   });
 
-  const tokenPointsLimitReached = await userHasReachedTokenPointsLimit({ user });
-
-  if (tokenPointsLimitReached) {
-    if (conversation) {
-      await sendRabbitmqEvent(constructTokenBudgetExceededEvent({ user }));
-    }
-
-    throw new TokenPointsExceededError();
-  }
-
   try {
     const safetyModel = await getSafetyModel();
-    const result = await generateImageWithBilling(
-      model.id,
-      prompt.trim(),
-      federalStateObject.apiKeyId,
+    const result = await generateBilledImage({
+      user,
+      usageConversationId: conversationId,
+      eventConversation: conversation ?? undefined,
+      model,
+      prompt: prompt.trim(),
+      apiKeyId: federalStateObject.apiKeyId,
       options,
-      safetyModel?.name,
-    );
-
-    const costsInCent = result.priceInCents;
-
-    // Track image generation usage
-    await dbInsertConversationUsage({
-      conversationId,
-      userId: user.id,
-      modelId: model.id,
-      completionTokens: 0, // Images don't have completion tokens
-      promptTokens: 0, // Images don't have prompt tokens
-      costsInCent: costsInCent,
+      safetyModelName: safetyModel?.name,
     });
-
-    if (conversation) {
-      // Send RabbitMQ event for successful image generation
-      await sendRabbitmqEvent(
-        constructNewMessageEvent({
-          user,
-          promptTokens: 0, // Images don't use tokens
-          completionTokens: 0, // Images don't use tokens
-          costsInCent: costsInCent,
-          provider: result.provider,
-          modelName: result.modelName,
-          anonymous: false,
-          conversation,
-        }),
-      );
-    }
 
     return {
       data: result.data,

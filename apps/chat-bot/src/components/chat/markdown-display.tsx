@@ -9,6 +9,7 @@ import RemarkMathPlugin from 'remark-math-extended';
 
 import { cn } from '@/utils/tailwind';
 
+import { GeneratedChatImage } from './generated-chat-image';
 import { MarkdownCode } from './markdown-code';
 import { JsxGraphPlotElement } from './plot/plot-block';
 import { JSXGRAPH_PLOT_HNAME, rehypeJsxGraphPlot } from './plot/rehype-jsxgraph-plot';
@@ -66,14 +67,11 @@ export default function MarkdownDisplay({
                 return null;
               }
               return (
-                // The route verifies ownership; only a per-message file mapping can authorize this ID.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
+                <GeneratedChatImage
                   src={`/api/files/${encodeURIComponent(fileId)}/scaled-image?width=768&height=768`}
                   alt={alt ?? ''}
                   className="my-3 h-auto max-h-[70vh] max-w-[min(100%,400px)] rounded-lg object-contain"
                   {...props}
-                  data-chat-generated-image=""
                 />
               );
             }

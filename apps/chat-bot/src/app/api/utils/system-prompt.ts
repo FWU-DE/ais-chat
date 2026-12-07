@@ -97,10 +97,7 @@ export function constructToolGuidelines(activeTools: ToolDefinition[]) {
   }
 
   if (hasTool(activeTools, TOOL_NAMES.generateDocument)) {
-    const plotHint = hasTool(activeTools, TOOL_NAMES.createPlot)
-      ? ` Du kannst Zeichnungen einbetten: Rufe zuerst \`${TOOL_NAMES.createPlot}\` auf und füge das Ergebnis unverändert als Codeblock jsxgraph-json in den Inhalt ein.`
-      : '';
-    sections.push(DOCUMENT_FORMAT_RULE + plotHint, DOCUMENT_RESULT_RULE);
+    sections.push(DOCUMENT_FORMAT_RULE, DOCUMENT_RESULT_RULE);
   }
 
   if (activeTools.length > 0) {

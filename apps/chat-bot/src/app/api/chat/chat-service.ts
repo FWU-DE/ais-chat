@@ -13,7 +13,6 @@ import {
   getCharacterForChatSession,
   getCharacterForExistingConversation,
 } from '@shared/characters/character-service';
-import { joinAgentLoopTexts } from '@shared/conversation/merge-tool-call-text';
 import { HELP_MODE_ASSISTANT_ID } from '@shared/db/const';
 import {
   dbDeleteRegeneratedConversationMessage,
@@ -35,7 +34,6 @@ import { dbUpdateLastUsedModelByUserId } from '@shared/db/functions/user';
 import type {
   AssistantSelectModel,
   CharacterSelectModel,
-  ConversationGeneratedImage,
   LearningScenarioSelectModel,
 } from '@shared/db/schema';
 import type { ConversationMessageModel, InsertConversationMessageModel } from '@shared/db/types';
@@ -54,15 +52,11 @@ import {
   constructTokenBudgetExceededEvent,
   sendRabbitmqEvent,
 } from '@shared/rabbitmq';
-import { cnanoid } from '@shared/random/randomService';
-import { deleteFileFromS3, uploadFileToS3 } from '@shared/s3';
 import { userHasReachedTokenPointsLimit } from '@shared/users/usage';
 
 import { UserAndContext } from '@/auth/types';
 import { ChatMessage, SendMessageResult } from '@/types/chat';
-import { TOOL_NAMES } from '@/types/tool-names';
 import { convertMessageModelToMessage } from '@/utils/chat/messages';
-import { getDocumentAttachmentReference } from '@/utils/files/document-images';
 import { deepEqual } from '@/utils/object';
 import { createTextStream, encodeChatStreamEvent } from '@/utils/streaming';
 
@@ -73,12 +67,10 @@ import { getChatModelSelection } from '../utils/model-circuit-breaker';
 import { getAuxiliaryModel, getModelAndApiKeyWithResult, getSafetyModel } from '../utils/utils';
 import { createAiActivityStream } from './ai-activity-stream';
 import { buildTools } from './build-tools';
+import { createGeneratedImageLifecycle } from './generated-image-lifecycle';
 import { prepareAgentMessages } from './prepare-agent-messages';
 import { constructChatSystemPrompt } from './system-prompt';
-import {
-  type GeneratedImageToolOptions,
-  generatedImageToolResultSchema,
-} from './tools/generate-image-tool';
+import type { GeneratedImageToolOptions } from './tools/generate-image-tool';
 import {
   annotateMessageAttachmentNames,
   convertToAiCoreMessages,
@@ -441,10 +433,7 @@ export async function sendChatMessage({
     error: streamError,
   } = createTextStream({ requestSignal });
 
-  const stagedGeneratedImages = new Map<
-    string,
-    { fileId: string; data: Buffer; altText: string }
-  >();
+  const generatedImageLifecycle = createGeneratedImageLifecycle();
 
   const imageGenerationAllowed =
     user.userRole === 'teacher' &&
@@ -483,16 +472,7 @@ export async function sendChatMessage({
           apiKeyId: imageModelAndApiKey.apiKeyId,
           safetyModelName: safetyModel?.name,
           references,
-          stageImage: async ({ data, altText }) => {
-            const fileId = `file_generated_${cnanoid()}`;
-            await uploadFileToS3({
-              key: `message_attachments/${fileId}`,
-              body: data,
-              contentType: 'image/png',
-            });
-            stagedGeneratedImages.set(fileId, { fileId, data, altText });
-            return { fileId };
-          },
+          stageImage: generatedImageLifecycle.stageImage,
         };
       }
     }
@@ -527,30 +507,6 @@ export async function sendChatMessage({
 
   const assistantMessageId = crypto.randomUUID();
   const assistantMessageOrderNumber = userMessageOrderNumber + 1;
-  const generatedImageRecords = new Map<
-    string,
-    ConversationGeneratedImage & { toolCallId: string; reference: string; markdown: string }
-  >();
-  let generatedImagesPersisted = false;
-
-  async function cleanupUnpersistedGeneratedImages() {
-    if (generatedImagesPersisted) {
-      return;
-    }
-
-    const results = await Promise.allSettled(
-      Array.from(stagedGeneratedImages.keys(), (fileId) =>
-        deleteFileFromS3({ key: `message_attachments/${fileId}` }),
-      ),
-    );
-    for (const result of results) {
-      if (result.status === 'rejected') {
-        logError('Error cleaning up staged generated image:', result.reason);
-      }
-    }
-    stagedGeneratedImages.clear();
-  }
-
   async function persistUsage({
     usage,
     priceInCents,
@@ -615,114 +571,46 @@ export async function sendChatMessage({
     reasoningSummary?: string;
   }) {
     const finalMessageIndex = agentLoopMessages.length - 1;
-    const generatedImageEntries = Array.from(generatedImageRecords.entries()).filter(([fileId]) =>
-      stagedGeneratedImages.has(fileId),
-    );
-    if (generatedImageEntries.length > 1) {
-      throw new Error('Only one generated image can be persisted per assistant response');
-    }
-    // Persist tool call/result messages and the final assistant message in one query
     const messagesToInsert: InsertConversationMessageModel[] = agentLoopMessages.map(
-      (msg, index) => ({
-        // The final assistant message gets the ID that was returned to the client for streaming
+      (message, index) => ({
+        // The final assistant message gets the id returned to the client for the stream.
         ...(index === finalMessageIndex
           ? { id: assistantMessageId, reasoningSummary: reasoningSummary ?? null }
           : {}),
-        content: msg.content,
-        role: msg.role,
+        content: message.content,
+        role: message.role,
         userId: user.id,
         orderNumber: assistantMessageOrderNumber + index,
         modelName: definedModel.name,
         conversationId: activeConversation.id,
-        toolCalls: msg.toolCalls ?? null,
-        toolCallId: msg.toolCallId ?? null,
+        toolCalls: message.toolCalls ?? null,
+        toolCallId: message.toolCallId ?? null,
         parameters: null,
         isLegacyAggregatedContent: false,
       }),
     );
-
-    if (generatedImageEntries.length === 1) {
-      const [fileId, recordedImage] = generatedImageEntries[0]!;
-      const expectedReference = getDocumentAttachmentReference(fileId);
-      if (recordedImage.fileId !== fileId || recordedImage.reference !== expectedReference) {
-        throw new Error('Generated image tool result does not match its staged file');
-      }
-      const referencePattern = new RegExp(
-        `!\\[((?:\\\\.|[^\\]])*)\\]\\(${expectedReference.replace(/[.*+?^${}()|[\\]\\]/g, '\\$&')}(?:\\s+"[^"]*")?\\)`,
-        'g',
-      );
-      let foundReference = false;
-      for (const message of messagesToInsert) {
-        if (message.role !== 'assistant') {
-          continue;
-        }
-        message.content = message.content.replace(referencePattern, () => {
-          if (foundReference) {
-            return '';
-          }
-          foundReference = true;
-          return recordedImage.markdown;
-        });
-      }
-      if (!foundReference) {
-        const toolBoundaryIndex = agentLoopMessages.findIndex((message) =>
-          message.toolCalls?.some((call) => call.id === recordedImage.toolCallId),
-        );
-        const callMessage = messagesToInsert[toolBoundaryIndex];
-        if (callMessage) {
-          callMessage.content = joinAgentLoopTexts([callMessage.content, recordedImage.markdown]);
-        } else {
-          const finalMessage = messagesToInsert[finalMessageIndex];
-          if (!finalMessage) {
-            throw new Error('Generated image assistant message is missing');
-          }
-          finalMessage.content = joinAgentLoopTexts([finalMessage.content, recordedImage.markdown]);
-        }
-      }
-      const mergedDisplayText = joinAgentLoopTexts(
-        messagesToInsert
-          .filter(
-            (message, index) =>
-              message.role === 'assistant' &&
-              (index === finalMessageIndex || (message.toolCalls?.length ?? 0) > 0),
-          )
-          .map((message) => message.content),
-      );
-      const generatedImage: ConversationGeneratedImage = {
-        fileId,
-        altText: recordedImage.altText,
-      };
-      const finalMessage = messagesToInsert[finalMessageIndex];
-      if (!finalMessage) {
-        throw new Error('Generated image assistant message is missing');
-      }
-      finalMessage.parameters = { generatedImage };
-
-      const stagedImage = stagedGeneratedImages.get(fileId);
-      if (!stagedImage) {
-        throw new Error('Generated image bytes were not staged');
-      }
+    const generatedImage = generatedImageLifecycle.prepareMessagesAndStreamPayload({
+      messagesToInsert,
+      assistantMessageId,
+    });
+    if (generatedImage) {
       await dbInsertGeneratedImageFile({
         messages: messagesToInsert,
-        image: {
-          fileId,
-          name: `generated_image_${Date.now()}.png`,
-          size: stagedImage.data.length,
-          type: 'image/png',
-          conversationMessageId: assistantMessageId,
-        },
+        image: generatedImage.file,
       });
-      generatedImagesPersisted = true;
-
-      // Stream only after the assistant messages, file row, mapping, and metadata are durable.
+      generatedImageLifecycle.markPersisted();
       update(
-        encodeChatStreamEvent({ type: 'generated_image', fileId, content: mergedDisplayText }),
+        encodeChatStreamEvent({
+          type: 'generated_image',
+          fileId: generatedImage.streamPayload.fileId,
+          content: generatedImage.streamPayload.content,
+        }),
       );
     } else {
       await dbInsertChatContentBatch(messagesToInsert);
     }
 
-    await cleanupUnpersistedGeneratedImages();
+    await generatedImageLifecycle.cleanupUnpersisted();
 
     const isFirstTurn = !activeConversationMessages.some(
       (message) => message.role === 'user' && message.id !== activeUserMessage.id,
@@ -781,10 +669,10 @@ export async function sendChatMessage({
         await persistEmptyAssistantMessage();
         await persistUsage(billedUsage);
       }
-      await cleanupUnpersistedGeneratedImages();
+      await generatedImageLifecycle.cleanupUnpersisted();
     } catch (persistenceError) {
       logError('Error persisting failed agent loop usage:', persistenceError);
-      await cleanupUnpersistedGeneratedImages();
+      await generatedImageLifecycle.cleanupUnpersisted();
     } finally {
       streamError(error);
     }
@@ -802,47 +690,9 @@ export async function sendChatMessage({
     onToolCalls: aiActivity.onToolCalls,
     onToolResult: (event) => {
       aiActivity.onToolResult(event);
-      if (event.name !== TOOL_NAMES.generateImage) {
-        return;
-      }
-      const result = generatedImageToolResultSchema.safeParse(event.result);
-      if (result.success && stagedGeneratedImages.has(result.data.fileId)) {
-        const { fileId, imageReference, markdown, altText } = result.data;
-        const stagedImage = stagedGeneratedImages.get(fileId);
-        const escapedAltText = altText
-          .replaceAll('\\', '\\\\')
-          .replaceAll('[', '\\[')
-          .replaceAll(']', '\\]')
-          .replaceAll('\n', ' ')
-          .replaceAll('\r', ' ');
-        if (
-          !stagedImage ||
-          stagedImage.altText !== altText ||
-          imageReference !== getDocumentAttachmentReference(fileId) ||
-          markdown !== `![${escapedAltText}](${imageReference})`
-        ) {
-          return;
-        }
-        generatedImageRecords.set(fileId, {
-          fileId,
-          altText,
-          toolCallId: event.toolCallId,
-          reference: imageReference,
-          markdown,
-        });
-      }
+      generatedImageLifecycle.recordToolResult(event);
     },
-    hasMeaningfulToolResult: (event) => {
-      if (event.name !== TOOL_NAMES.generateImage) {
-        return false;
-      }
-      const result = generatedImageToolResultSchema.safeParse(event.result);
-      return (
-        result.success &&
-        stagedGeneratedImages.has(result.data.fileId) &&
-        result.data.imageReference === getDocumentAttachmentReference(result.data.fileId)
-      );
-    },
+    hasMeaningfulToolResult: (event) => generatedImageLifecycle.hasMeaningfulToolOutput(event),
     onComplete: async ({ usage, priceInCents, modelUsages, agentLoopMessages }) => {
       try {
         aiActivity.finish();
@@ -856,7 +706,7 @@ export async function sendChatMessage({
         done();
       } catch (error) {
         logError('Error during agent loop completion:', error);
-        await cleanupUnpersistedGeneratedImages();
+        await generatedImageLifecycle.cleanupUnpersisted();
         streamError(error instanceof Error ? error : new Error('Unknown error'));
       }
     },

@@ -7,6 +7,9 @@ export async function bakeAiBadge(sourceUrl: string, badgeSrc: string): Promise<
   const canvas = document.createElement('canvas');
   canvas.width = sourceImage.naturalWidth;
   canvas.height = sourceImage.naturalHeight;
+  const shorterDimension = Math.min(canvas.width, canvas.height);
+  const badgeSize = Math.max(1, Math.min(AI_BADGE_SIZE_PX, Math.round(shorterDimension * 0.16)));
+  const badgePadding = Math.min(AI_BADGE_PADDING_PX, Math.round(shorterDimension * 0.08));
   const ctx = canvas.getContext('2d');
   if (ctx === null) {
     throw new Error('Could not get canvas context');
@@ -15,10 +18,10 @@ export async function bakeAiBadge(sourceUrl: string, badgeSrc: string): Promise<
   ctx.drawImage(sourceImage, 0, 0);
   ctx.drawImage(
     badgeImage,
-    canvas.width - AI_BADGE_SIZE_PX - AI_BADGE_PADDING_PX,
-    canvas.height - AI_BADGE_SIZE_PX - AI_BADGE_PADDING_PX,
-    AI_BADGE_SIZE_PX,
-    AI_BADGE_SIZE_PX,
+    canvas.width - badgeSize - badgePadding,
+    canvas.height - badgeSize - badgePadding,
+    badgeSize,
+    badgeSize,
   );
 
   return new Promise<Blob>((resolve, reject) => {

@@ -1,24 +1,22 @@
-import { generateImageWithBilling, TokenPointsExceededError } from '@ais-chat/ai-core';
+import { TokenPointsExceededError } from '@ais-chat/ai-core';
 import { toolParameters } from '@ais-chat/ai-core/chat/tool-parameters';
 import type { ToolCall, ToolHandlerOptions, ToolOutcome } from '@ais-chat/ai-core/chat/types';
 import type { LlmModel } from '@ais-chat/api-database';
-import { dbInsertConversationUsage } from '@shared/db/functions/token-usage';
 import type { ConversationSelectModel, FileModel } from '@shared/db/schema';
-import {
-  constructNewMessageEvent,
-  constructTokenBudgetExceededEvent,
-  sendRabbitmqEvent,
-} from '@shared/rabbitmq';
-import { userHasReachedTokenPointsLimit } from '@shared/users/usage';
 import sharp from 'sharp';
 import { z } from 'zod';
 
 import { fetchInputImages } from '@/app/(authed)/(chat-bot)/image-generation/image-generation-input-files';
+import { generateBilledImage } from '@/app/api/utils/image-generation-usage';
 import type { UserAndContext } from '@/auth/types';
 import { TOOL_NAMES } from '@/types/tool-names';
 import { parseJsonRecord } from '@/utils/chat/tool-result-parsing';
 import { getDocumentAttachmentReference } from '@/utils/files/document-images';
 
+import {
+  createGeneratedImageMarkdown,
+  generatedImageToolResultSchema,
+} from '../generated-image-lifecycle';
 import { parseGenericPersistedToolResult } from './parse-persisted-tool-result';
 import type { ToolActivity, ToolDefinition, ToolRegistration } from './types';
 
@@ -31,14 +29,6 @@ const argsSchema = z.object({
   referenceSlots: z.array(z.number().int().min(1)).max(SLOT_LIST_LIMIT).optional().default([]),
 });
 
-export const generatedImageToolResultSchema = z.object({
-  fileId: z.string().min(1),
-  imageReference: z.string().min(1),
-  markdown: z.string().min(1),
-  altText: z.string(),
-  usedReferences: z.boolean(),
-  omittedReferenceCount: z.number().int().nonnegative(),
-});
 type GeneratedImageToolResult = z.infer<typeof generatedImageToolResultSchema>;
 
 export type GeneratedImageToolOptions = {
@@ -153,7 +143,7 @@ export function buildGenerateImageTool(
     const selected = referenceSlots.map((slot) => references[slot - 1]!);
 
     requestLocked = true;
-    let providerStarted = false;
+    let generationAttemptStarted = false;
     try {
       const inputImages =
         selected.length > 0
@@ -162,13 +152,6 @@ export function buildGenerateImageTool(
               userId: options.user.id,
             })
           : [];
-      const budgetExceeded = await userHasReachedTokenPointsLimit({ user: options.user });
-      if (budgetExceeded) {
-        await sendRabbitmqEvent(constructTokenBudgetExceededEvent({ user: options.user }));
-        requestLocked = false;
-        return { error: 'The image could not be generated because the usage budget is exhausted.' };
-      }
-
       if (handlerOptions?.abortSignal?.aborted) {
         requestLocked = false;
         return { error: 'The image request was cancelled before generation started.' };
@@ -182,38 +165,23 @@ export function buildGenerateImageTool(
       );
       const omittedReferenceCount = inputImages.length - compatibleInputImages.length;
       const useReferences = compatibleInputImages.length > 0;
-      providerStarted = true;
-      const result = await generateImageWithBilling(
-        options.model.id,
+      const result = await generateBilledImage({
+        user: options.user,
+        usageConversationId: options.conversation.id,
+        eventConversation: options.conversation,
+        model: options.model,
         prompt,
-        options.apiKeyId,
-        {
+        apiKeyId: options.apiKeyId,
+        options: {
           size: options.model.imageGenerationConfig?.aspectRatio?.quadratic ?? 'auto',
           ...(useReferences ? { inputImages: compatibleInputImages } : {}),
           abortSignal: handlerOptions?.abortSignal,
         },
-        options.safetyModelName,
-      );
-      await dbInsertConversationUsage({
-        conversationId: options.conversation.id,
-        userId: options.user.id,
-        modelId: options.model.id,
-        completionTokens: 0,
-        promptTokens: 0,
-        costsInCent: result.priceInCents,
+        safetyModelName: options.safetyModelName,
+        onGenerationAttempt: () => {
+          generationAttemptStarted = true;
+        },
       });
-      await sendRabbitmqEvent(
-        constructNewMessageEvent({
-          user: options.user,
-          promptTokens: 0,
-          completionTokens: 0,
-          costsInCent: result.priceInCents,
-          provider: result.provider,
-          modelName: result.modelName,
-          anonymous: false,
-          conversation: options.conversation,
-        }),
-      );
       const first = result.data[0];
       if (!first) {
         return { error: 'The image provider returned no image.' };
@@ -223,22 +191,16 @@ export function buildGenerateImageTool(
       handlerOptions?.abortSignal?.throwIfAborted();
       const { fileId } = await options.stageImage({ data, altText });
       const imageReference = getDocumentAttachmentReference(fileId);
-      const escapedAltText = altText
-        .replaceAll('\\', '\\\\')
-        .replaceAll('[', '\\[')
-        .replaceAll(']', '\\]')
-        .replaceAll('\n', ' ')
-        .replaceAll('\r', ' ');
       return {
         fileId,
         imageReference,
-        markdown: `![${escapedAltText}](${imageReference})`,
+        markdown: createGeneratedImageMarkdown(altText, imageReference),
         altText,
         usedReferences: useReferences,
         omittedReferenceCount,
       };
     } catch (error) {
-      if (!providerStarted) {
+      if (!generationAttemptStarted) {
         requestLocked = false;
       }
       if (handlerOptions?.abortSignal?.aborted) {

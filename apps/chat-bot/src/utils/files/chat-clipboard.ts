@@ -1,3 +1,6 @@
+import aiBadge from '@/assets/ai-badge.png';
+import { bakeAiBadge } from '@/utils/images/bake-ai-badge';
+
 import { arrayBufferToBase64 } from './document-images';
 
 const GENERATED_IMAGE_SELECTOR = 'img[data-chat-generated-image]';
@@ -5,7 +8,7 @@ const GENERATED_IMAGE_SOURCE_PATTERN =
   /^\/api\/files\/file_generated_[A-Za-z0-9_-]+\/scaled-image\?/;
 
 async function loadGeneratedImage(image: HTMLImageElement): Promise<Blob> {
-  const source = image.getAttribute('src');
+  const source = image.dataset.chatGeneratedImageSource ?? image.getAttribute('src');
   if (!source || !GENERATED_IMAGE_SOURCE_PATTERN.test(source)) {
     throw new Error('Missing generated image source');
   }
@@ -17,6 +20,14 @@ async function loadGeneratedImage(image: HTMLImageElement): Promise<Blob> {
   const blob = await response.blob();
   if (blob.type !== 'image/png') {
     throw new Error('Expected a PNG for clipboard copy');
+  }
+  if (image.dataset.chatGeneratedImageBadge === 'true') {
+    const sourceBlobUrl = URL.createObjectURL(blob);
+    try {
+      return await bakeAiBadge(sourceBlobUrl, aiBadge.src);
+    } finally {
+      URL.revokeObjectURL(sourceBlobUrl);
+    }
   }
   return blob;
 }
@@ -34,6 +45,8 @@ export async function getChatReplyHtml(content: HTMLElement): Promise<string> {
         const data = arrayBufferToBase64(await (await loadGeneratedImage(image)).arrayBuffer());
         image.src = `data:image/png;base64,${data}`;
         image.removeAttribute('data-chat-generated-image');
+        image.removeAttribute('data-chat-generated-image-source');
+        image.removeAttribute('data-chat-generated-image-badge');
       },
     ),
   );
