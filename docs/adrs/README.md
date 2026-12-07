@@ -1,6 +1,8 @@
-# Architecture Decision Records
+# 8. Architecture Decision Records
 
-Each ADR documents one architecture decision with its context and consequences. ADRs are not changed once decided; if a decision is revised, a new ADR is created and the old one is marked as superseded.
+Each ADR documents one architecture decision with its context and consequences. Write an ADR when a decision affects several modules or is hard to reverse and alternatives were considered, e.g. a new external service, library or storage. ADRs are not changed once decided; if a decision is revised, a new ADR is created and the old one is marked as superseded.
+
+Name new ADRs `adr-NNN-<slug>.md` with the next free number and add them to the table.
 
 | ADR                                         | Title                                | Date       | Status     |
 | ------------------------------------------- | ------------------------------------ | ---------- | ---------- |

@@ -1,6 +1,6 @@
 # 3. Context and Scope
 
-AIS.chat is an AI chatbot for schools. Teachers use it in their daily work, e.g. to prepare lessons, create worksheets or define tasks. Students use it to work on tasks set by their teachers.
+The system context shows AIS.chat as a black box with its users and neighbouring systems. The internal structure is described in the [building block view](04-building-block-view.md).
 
 ## System Context
 
@@ -46,22 +46,9 @@ flowchart LR
 | Administrator   | Logs in to the admin app via Keycloak and configures the system, e.g. enables LLMs and features per federal state, manages API keys and creates templates. |
 | External system | Integrates LLMs via the public, OpenAI-compatible REST API (`apps/api`). Access requires an API key.                                                       |
 
-## Part of the System
+## Neighbouring Systems
 
-Everything in this repository belongs to the system:
-
-| Component                          | Description                                                                           |
-| ---------------------------------- | ------------------------------------------------------------------------------------- |
-| AIS.chat (`apps/chat-bot`)         | Web app for teachers and students.                                                    |
-| Admin (`apps/admin`)               | Configuration UI for administrators.                                                  |
-| API (`apps/api`)                   | Public REST API that provides a uniform interface to the LLMs of different providers. |
-| Calculator (`services/calculator`) | Sandboxed calculation service used by the chatbot's math tool.                        |
-
-The system also relies on the following services, which are operated together with it: PostgreSQL, Valkey, S3-compatible object storage, the LLM gateway Bifrost, Crawl4AI (web page scraping), Xberg (text extraction from files) and Gotenberg (PDF rendering).
-
-## Not Part of the System
-
-### Neighbouring Systems
+Everything in this repository and the services operated together with it (see [building block view](04-building-block-view.md#44-runtime-services)) belong to the system. The following systems do not:
 
 | System                 | Description                                                                                                                                                                       |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -74,9 +61,4 @@ The system also relies on the following services, which are operated together wi
 | Sentry / OpenTelemetry | Error tracking and metrics.                                                                                                                                                       |
 | GitHub                 | Hosts the open-source code. GitHub Actions check, build and publish the container images.                                                                                         |
 
-### Other Related Systems
-
-- Support ticket system
-- System monitoring (Uptime Kuma)
-- AIS.chat landing page (WordPress)
-- Deployment and infrastructure: these are maintained in a separate, non-public repository and are not documented here.
+Deployment and infrastructure are maintained in a separate, non-public repository and are not documented here.

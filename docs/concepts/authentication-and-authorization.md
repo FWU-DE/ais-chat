@@ -1,6 +1,6 @@
 # Authentication and Authorization
 
-The login and logout flows are shown in the [runtime view](../05-runtime-view.md).
+The login flow is shown in the [runtime view](../06-runtime-view.md#login).
 
 ## Chatbot (`apps/chat-bot`)
 
@@ -9,9 +9,10 @@ The login and logout flows are shown in the [runtime view](../05-runtime-view.md
 Teachers log in via VIDIS using OpenID Connect (Auth.js, provider `vidis`). VIDIS connects the identity providers of the federal states and supports single sign-on: a user already logged in at the identity provider does not need to enter credentials again.
 
 - `vidis_idp_hint` (e.g. `/login?vidis_idp_hint=<idp>`) skips the identity provider selection.
+- **Logout:** redirects to the VIDIS logout with the ID token as hint; the VIDIS callback deletes the session cookies.
 - **Backchannel logout:** when a user logs out in another application, VIDIS calls `/api/auth/backchannel-logout`. The session ID is added to a block list in Valkey, and the session is rejected on the next request.
 
-Students do not log in. They access shared chats via invite code (see [runtime view](../05-runtime-view.md#shared-chat)).
+Students do not log in. They access shared chats via invite code (see [runtime view](../06-runtime-view.md#shared-chat)).
 
 ### Profile Claims
 

@@ -1,6 +1,6 @@
-# 5. Runtime View
+# 6. Runtime View
 
-All AI requests of the chatbot are executed in-process via `@ais-chat/ai-core`. They do not use the public REST API (`apps/api`).
+The core flows of the chatbot. All AI requests are executed in-process via `@ais-chat/ai-core`; the chatbot does not use the public REST API (`apps/api`).
 
 ## Login
 
@@ -32,33 +32,9 @@ sequenceDiagram
     end
 ```
 
-The session is a stateless encrypted JWT cookie. Access to the product is checked on each request, e.g. whether a mandatory teacher training is required by the federal state.
+The session is a stateless encrypted JWT cookie. Access to the product is checked on each request, e.g. whether a mandatory teacher training is required by the federal state. Logout and backchannel logout are described in [authentication-and-authorization.md](concepts/authentication-and-authorization.md).
 
-## Logout
-
-```mermaid
-sequenceDiagram
-    actor Teacher
-    participant Browser
-    participant App as AIS.chat
-    participant VIDIS
-    participant Valkey
-
-    Teacher->>Browser: Click logout button
-    Browser->>App: Logout
-    App-->>Browser: Redirect to VIDIS logout with ID token hint
-    Browser->>VIDIS: Log out
-    VIDIS-->>Browser: Redirect to logout callback
-    Browser->>App: Logout callback
-    App-->>Browser: Delete session cookies and redirect to login page
-
-    Note over VIDIS,Valkey: Logout initiated by VIDIS (backchannel logout)
-    VIDIS->>App: Logout token
-    App->>App: Verify logout token
-    App->>Valkey: Add session ID to block list
-```
-
-Every request with a session on the block list is rejected, so a logout at VIDIS also ends the session in AIS.chat.
+Code: `apps/chat-bot/src/auth/`
 
 ## Chat Message
 
@@ -96,6 +72,8 @@ sequenceDiagram
 - **Agent loop limits:** the number of iterations and tool calls per iteration is limited. In the last iteration, tools are disabled to force a final answer.
 - **Costs:** the costs of each model call and tool call are stored per user and conversation.
 
+Code: `sendChatMessage` in `apps/chat-bot/src/app/api/chat/chat-service.ts`, `runAgentLoop` in `packages/ai-core/src/chat/agent-loop.ts`
+
 ## Shared Chat
 
 Students use learning scenarios and characters shared by a teacher via invite code. They do not log in. The browser generates an anonymous session ID that is kept in the session storage.
@@ -119,6 +97,8 @@ sequenceDiagram
     App->>DB: Insert costs (billed to the teacher)
 ```
 
+Code: `apps/chat-bot/src/app/api/character/`, `apps/chat-bot/src/app/api/learning-scenario/`, `apps/chat-bot/src/app/api/shared-chat/`
+
 ## RAG Ingestion
 
 Attached files and weblinks are split into chunks, embedded and stored in PostgreSQL with pgvector.
@@ -135,6 +115,8 @@ flowchart LR
 - **Files** are ingested at upload time. The original file is stored in S3.
 - **Weblinks** are ingested the first time they are used in a chat. Already ingested URLs are reused.
 
+Code: `apps/chat-bot/src/app/api/file-operations/`, `apps/chat-bot/src/app/api/rag/`
+
 ## RAG Retrieval
 
 Retrieval is a tool the LLM can call during the agent loop.
@@ -147,3 +129,5 @@ flowchart LR
 ```
 
 If the attached sources have only a few chunks, all of them are returned without a vector search. A second tool returns the entire text of a file.
+
+Code: `apps/chat-bot/src/app/api/chat/tools/retrieve-text-chunks-tool.ts`, `retrieve-entire-file-tool.ts`

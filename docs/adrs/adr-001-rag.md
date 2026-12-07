@@ -18,4 +18,4 @@ Users switch between models but expect similar behaviour from all of them. In pa
 - No additional vector database is required.
 - RAG is only available in the chatbot, not via the public API.
 
-The current retrieval flow is described in the [runtime view](../05-runtime-view.md#rag-ingestion).
+The current retrieval flow is described in the [runtime view](../06-runtime-view.md#rag-ingestion).

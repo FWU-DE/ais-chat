@@ -283,8 +283,7 @@ To update a skill (for example `shadcn`):
 
 ## More
 
-You can find more docs in the [./docs](./docs) folder.
-For information about the project structure, see [here](./docs/structure.md).
+The architecture and development documentation is in [docs/](./docs/README.md). For the project structure, see the [building block view](./docs/04-building-block-view.md).
 
 ## Security issues
 

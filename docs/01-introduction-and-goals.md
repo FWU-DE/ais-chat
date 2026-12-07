@@ -10,29 +10,35 @@ The system must be secure and legally compliant, in particular with the GDPR and
 
 The system consists of three deployable applications:
 
-- **AIS.chat** (`apps/chat-bot`): the web app for teachers and students. Only teachers log in; students access it through shared chats. It provides the chat interface, manages users, their settings and chat history, and tracks each user's consumed and available budget.
+- **Chatbot** (`apps/chat-bot`): the web app for teachers and students. Only teachers log in; students access it through shared chats. It provides the chat interface, manages users, their settings and chat history, and tracks each user's budget.
 - **Admin** (`apps/admin`): configuration UI for federal states, models, API keys and permissions.
-- **AIS.chat API** (`apps/api`): an API gateway that offers a uniform, OpenAI-compatible interface to LLMs from several external providers. Budgets are configured and tracked per API key.
+- **API** (`apps/api`): a public, OpenAI-compatible REST API that gives other applications access to the LLMs. Budgets are configured and tracked per API key.
+
+The chatbot and the API share the AI library `@ais-chat/ai-core`, which calls the LLM providers via the AI gateway Bifrost. The chatbot does not call the API over HTTP.
 
 ```mermaid
 flowchart LR
     teacher([Teacher])
     student([Student])
     admin([Administrator])
+    external([External application])
 
     subgraph aischat [AIS.chat]
-        chatbot[AIS.chat web app]
-        adminApp[Admin app]
-        api[AIS.chat API]
+        chatbot[Chatbot]
+        adminApp[Admin]
+        api[API]
+        core["ai-core"]
     end
 
-    providers[(External LLM providers)]
+    providers[(LLM providers)]
 
     teacher --> chatbot
     student -->|shared chat via invite code| chatbot
     admin --> adminApp
-    chatbot --> api
-    api --> providers
+    external -->|API key| api
+    chatbot --> core
+    api --> core
+    core -->|via Bifrost| providers
 ```
 
 ### Features
@@ -55,6 +61,6 @@ flowchart LR
 | 1        | Legal compliance | The system follows the GDPR and the EU AI Act. User data is pseudonymous and limited to what is needed; AI decisions and data sources can be explained to supervisory authorities. |
 | 2        | Security         | Only authenticated clients can access the API, users can only access their own data, and the system is protected against common attacks such as SQL injection and CSRF.            |
 | 3        | Usability        | The app is intuitive for non-technical users and meets accessibility requirements ([WCAG](https://developer.mozilla.org/en-US/docs/Web/Accessibility/Understanding_WCAG)).         |
-| 4        | Portability      | The system can be moved to another cloud environment with little manual effort. This was proven by the migration from IONOS to T Cloud Public (formerly Open Telekom Cloud).       |
+| 4        | Portability      | The system can be moved to another cloud environment with little manual effort. All components are delivered as container images and configured via environment variables.         |
 | 5        | Maintainability  | The codebase can be extended and changed safely by a growing team.                                                                                                                 |
 | 6        | Performance      | Chat responses stream quickly, also under load from many concurrent users.                                                                                                         |

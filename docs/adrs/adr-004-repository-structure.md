@@ -19,4 +19,4 @@ The repositories initially stayed separate, as federal states should be able to 
 
 ## Consequences
 
-The decision was later revised: all applications are now maintained in one Turborepo monorepo (see [docs/structure.md](../structure.md)). The API can still be deployed on its own.
+The decision was later revised: all applications are now maintained in one Turborepo monorepo (see the [building block view](../04-building-block-view.md)). The API can still be deployed on its own.
