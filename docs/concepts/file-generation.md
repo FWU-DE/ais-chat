@@ -120,9 +120,11 @@ sequenceDiagram
 
 ## Prompt
 
-- Format-specific guidance is part of the tool description, not the system prompt.
-- System promt keeps two rools: ask for the format if it was not named before generating content
-  and the behaviour after creating the file.
+- Format-specific guidance is part of the tool description (`buildGenerateDocumentGuidelines`), not
+  the system prompt.
+- The system prompt keeps two rules in
+  `apps/chat-bot/src/app/api/utils/system-prompt.ts`: ask for the format if it was not named before
+  generating content and the behaviour after creating the file.
 - `NO_HORIZONTAL_RULES_IN_PDF` stands at the start of the tool description because otherwise the models
   follow the general format rule. In PPTX `---` is a wanted slide break, so the ban is PDF only.
 
@@ -177,10 +179,12 @@ Click → client (markdown-pdf.ts) → POST /api/generate-document/pdf (signed i
   user's own conversation (`conversationId` and `userId`).
 - In a shared chat the route first checks that the shared chat is neither deleted nor suspended and
   that the session belongs to invite code and entity. Then `dbGetSharedChatConversationToolCalls`
-  reads the call.
+  reads the call. Expiry and manual stopping are not checked on purpose: documents of an expired
+  or stopped shared chat can still be downloaded.
+- An unknown shared chat answers 404 (`getSharedChatEntity`); a deleted or suspended one, a foreign
+  session or a missing call answers 403.
 - Only the one assistant message with the call is loaded (JSON containment on `tool_calls`, cast to
-  `jsonb` because the column is `json`), not the whole conversation. If nothing matches the route
-  answers 403.
+  `jsonb` because the column is `json`), not the whole conversation.
 - Calls that were never executed are accepted too: the content is still the model's own output from
   this conversation.
 - Images and plots in the body are not checked against the conversation. They are limited in size and
