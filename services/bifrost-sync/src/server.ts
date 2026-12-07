@@ -58,7 +58,8 @@ export function createServer(orchestrator: Orchestrator, options: ServerOptions)
     if (parsed.request.providers.length === 0 && parsed.request.baseline.providers.length === 0) {
       return reply.code(422).send({ error: 'providers and baseline.providers are both empty' });
     }
-    return reply.code(202).send(await orchestrator.start(parsed.request));
+    const started = await orchestrator.start(parsed.request);
+    return reply.code('unchanged' in started ? 200 : 202).send(started);
   });
 
   app.get('/v1/status', async () => orchestrator.status());

@@ -158,11 +158,25 @@ export class Orchestrator {
     this.options.onFatal(error);
   }
 
-  /** Steps 1 to 3. Throws `ConflictError` (409), otherwise the run continues in the background. */
-  async start(request: SyncRequest): Promise<{ runId: string }> {
+  /**
+   * Steps 1 to 3. Throws `ConflictError` (409), otherwise the run continues in the background.
+   * Returns `{ unchanged: true }` and does nothing if the desired state is the one that was
+   * last synced successfully.
+   */
+  async start(request: SyncRequest): Promise<{ runId: string } | { unchanged: true }> {
     const { state, version } = await this.store.read();
     if (state.phase !== 'idle' && state.phase !== 'failed') {
       throw new ConflictError(`run in progress (phase=${state.phase})`, { runId: state.run?.id });
+    }
+
+    // Every run restarts all pods and cuts requests that take longer than the grace period. A sync
+    // of the state that is already in place is that cost for nothing, and a client that repeats a
+    // call after a lost response would pay it twice. Only `idle` counts: after `failed` (or a
+    // rollback) the state of Bifrost is not the one `lastSyncedHash` stands for. This comes before
+    // the checks on the pods, because nothing is written and no pod matters.
+    if (state.phase === 'idle' && state.lastSyncedHash === request.contentHash) {
+      this.log.info({}, 'sync skipped, nothing changed');
+      return { unchanged: true };
     }
 
     // After a restart that hung or a patch that failed, an old pod can still be Ready and be the

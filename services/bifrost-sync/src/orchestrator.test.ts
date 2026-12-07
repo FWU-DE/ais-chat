@@ -269,6 +269,151 @@ describe('check after the rollout', () => {
   });
 });
 
+describe('a sync of the state that is already in place', () => {
+  const syncOk = async () => {
+    await h.post(syncRequest());
+    await h.runToEnd();
+    expect((await h.status()).lastRun?.result).toBe('ok');
+  };
+  const untouched = () => {
+    h.cluster.requests.length = 0;
+    return { stateBefore: JSON.stringify(h.store.state), patchesBefore: h.cluster.patches.length };
+  };
+
+  test('is skipped with 200 and { unchanged: true }, and touches nothing', async () => {
+    await syncOk();
+    const before = untouched();
+
+    const response = await h.post(syncRequest());
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ unchanged: true });
+    expect(h.cluster.requests).toHaveLength(0);
+    expect(h.cluster.patches).toHaveLength(before.patchesBefore);
+    expect(JSON.stringify(h.store.state)).toBe(before.stateBefore);
+  });
+
+  test('can be repeated any number of times', async () => {
+    await syncOk();
+    for (let i = 0; i < 3; i++) {
+      expect((await h.post(syncRequest())).statusCode).toBe(200);
+    }
+    expect(h.cluster.patches).toHaveLength(1);
+  });
+
+  test('does not write a state, so it does not need the lock', async () => {
+    await syncOk();
+    const original = h.store.write.bind(h.store);
+    let writes = 0;
+    h.store.write = (state, version) => {
+      writes++;
+      return original(state, version);
+    };
+
+    await h.post(syncRequest());
+
+    expect(writes).toBe(0);
+  });
+
+  test('is skipped although a pod is not Ready or a rollout hangs, because nothing is written', async () => {
+    await syncOk();
+    h.cluster.setReady('bifrost-d', false);
+    h.cluster.rolloutBlocked = true;
+
+    const response = await h.post(syncRequest());
+
+    expect(response.statusCode).toBe(200);
+  });
+
+  test('is not skipped when the content hash differs', async () => {
+    await syncOk();
+
+    const response = await h.post(syncRequest({ contentHash: 'hash-other' }));
+
+    expect(response.statusCode).toBe(202);
+    expect(response.json().runId).toEqual(expect.any(String));
+    await h.runToEnd();
+    expect((await h.status()).lastSyncedHash).toBe('hash-other');
+  });
+
+  test('is not skipped before the first successful sync', async () => {
+    expect(h.store.state.lastSyncedHash).toBeUndefined();
+
+    expect((await h.post(syncRequest())).statusCode).toBe(202);
+    await h.runToEnd();
+  });
+
+  test('is not skipped after a rollback: lastSyncedHash is that of the older state', async () => {
+    await syncOk();
+    // A new state whose sync fails halfway: it ends rolled back and keeps the old hash.
+    const next = syncRequest({
+      contentHash: 'hash-new',
+      providers: [
+        ...syncRequest().providers,
+        { provider: 'pe', keys: [keyOf('ke', 'sk-test-e-1', ['fast'])] },
+      ],
+    });
+    h.cluster.faults = [failWritesOn('pe')];
+    await h.post(next);
+    await h.runToEnd();
+    expect((await h.status()).lastRun?.result).toBe('rolled_back');
+    expect((await h.status()).lastSyncedHash).toBe('hash-target');
+    h.cluster.faults = [];
+
+    // Sending the new state again is a real sync, not a repeat.
+    const again = await h.post(next);
+
+    expect(again.statusCode).toBe(202);
+    await h.runToEnd();
+    expect((await h.status()).lastRun?.result).toBe('ok');
+  });
+
+  test('is not skipped when the last run ended failed, even if the hash matches', async () => {
+    await syncOk();
+    h.cluster.restartFailures = [new KubeError(403, 'PATCH', '/deployments/bifrost')];
+    await h.post(syncRequest({ contentHash: 'hash-new' }));
+    await h.runToEnd();
+    expect((await h.status()).phase).toBe('failed');
+    expect(h.store.state.lastSyncedHash).toBe('hash-target');
+    await h.cluster.replaceAllPods();
+
+    // The matching hash is the one of the run before. `failed` means the state is unclear.
+    const response = await h.post(syncRequest());
+
+    expect(response.statusCode).toBe(202);
+    await h.runToEnd();
+  });
+
+  test('stays a 409 while a run is active', async () => {
+    const first = await h.post(syncRequest());
+    const second = await h.post(syncRequest());
+
+    expect(second.statusCode).toBe(409);
+    expect(second.json().runId).toBe(first.json().runId);
+    await h.runToEnd();
+  });
+
+  test('an invalid body is still a 422, also when the hash matches', async () => {
+    await syncOk();
+
+    const response = await h.post({ ...syncRequest(), providers: [{ provider: 'p', keys: 'x' }] });
+
+    expect(response.statusCode).toBe(422);
+  });
+
+  test('is logged without the hash and without any key', async () => {
+    await syncOk();
+    h.logs.length = 0;
+
+    await h.post(syncRequest());
+
+    const output = JSON.stringify(h.logs);
+    expect(output).toContain('sync skipped');
+    expect(output).not.toContain('hash-target');
+    for (const secret of Object.values(SECRET)) expect(output).not.toContain(secret);
+  });
+});
+
 describe('locking and preconditions', () => {
   test('answers 409 with the running runId while a run is in progress', async () => {
     const first = await h.post(syncRequest());
@@ -496,7 +641,8 @@ describe('pods that existed when the last write ended', () => {
     expect(h.store.state.podsAtLastWrite).toEqual(oldPods);
     expect(h.cluster.uids().some((uid) => oldPods.includes(uid))).toBe(false);
 
-    const response = await h.post(syncRequest());
+    // A different hash: the same one would be skipped before the pods are looked at.
+    const response = await h.post(syncRequest({ contentHash: 'hash-next' }));
 
     expect(response.statusCode).toBe(202);
     await h.runToEnd();
