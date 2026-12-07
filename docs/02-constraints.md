@@ -13,4 +13,4 @@
 
 | Constraint | Explanation                                                                                                                                                                                                                     |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GDPR       | Data must only be processed within the EU. AIS.chat does not process personal data such as first name, last name or email address; it only uses the pseudonymous user ID, role, school IDs and federal state provided by VIDIS. |
+| GDPR | Data must only be processed within the EU. Chatbot user records use pseudonymous VIDIS profile fields rather than names or email addresses, but the complete ID token is retained in the encrypted session for logout. Admin authentication and Sentry auditing also process administrator names and email addresses. |
