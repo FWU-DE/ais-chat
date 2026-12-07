@@ -11,7 +11,7 @@ export type ServerOptions = { token: string };
 // Providers with keys and models stay far below this. The cap bounds memory per request.
 const BODY_LIMIT_BYTES = 10 * 1024 * 1024;
 
-const PHASES: Phase[] = ['idle', 'syncing', 'rolling_back', 'restarting', 'failed'];
+const PHASES: Phase[] = ['idle', 'syncing', 'restarting', 'failed'];
 
 const digest = (value: string) => createHash('sha256').update(value).digest();
 
@@ -54,10 +54,6 @@ export function createServer(orchestrator: Orchestrator, options: ServerOptions)
     const parsed = parseSyncRequest(request.body);
     if (!parsed.ok)
       return reply.code(422).send({ error: 'invalid request', issues: parsed.issues });
-    // An empty list is legitimate: it removes the last provider. Both lists empty means nothing to sync.
-    if (parsed.request.providers.length === 0 && parsed.request.baseline.providers.length === 0) {
-      return reply.code(422).send({ error: 'providers and baseline.providers are both empty' });
-    }
     const started = await orchestrator.start(parsed.request);
     return reply.code('unchanged' in started ? 200 : 202).send(started);
   });

@@ -10,13 +10,9 @@ const key = (extra: object = {}) => ({
   ...extra,
 });
 
-const request = (
-  provider: object,
-  baselineProvider: object = { provider: 'p', keys: [key()] },
-) => ({
+const request = (provider: object) => ({
   contentHash: 'h',
   providers: [provider],
-  baseline: { contentHash: 'b', providers: [baselineProvider] },
 });
 
 describe('parseSyncRequest', () => {
@@ -180,20 +176,6 @@ describe('parseSyncRequest', () => {
     expect(!parsed.ok && parsed.issues.join(' ')).toContain(path);
   });
 
-  test('rejects the same malformed field in the baseline, before any write', () => {
-    const parsed = parseSyncRequest(
-      request(
-        { provider: 'p', keys: [key()] },
-        { provider: 'p', keys: [key({ aliases: { m: null } })] },
-      ),
-    );
-
-    expect(parsed.ok).toBe(false);
-    expect(!parsed.ok && parsed.issues.join(' ')).toContain(
-      'baseline.providers.0.keys.0.aliases.m',
-    );
-  });
-
   test('issues name the field and never contain the key values', () => {
     const parsed = parseSyncRequest(
       request({
@@ -213,7 +195,6 @@ describe('parseSyncRequest', () => {
       const parsed = parseSyncRequest({
         contentHash: 'h',
         providers: [provider('p'), provider('p')],
-        baseline: { contentHash: 'b', providers: [provider('p')] },
       });
 
       expect(parsed.ok).toBe(false);
@@ -228,25 +209,10 @@ describe('parseSyncRequest', () => {
         providers: [
           provider('p', [key({ name: 'Foo' }), key({ name: 'foo', value: 'sk-test-2' })]),
         ],
-        baseline: { contentHash: 'b', providers: [provider('p')] },
       });
 
       expect(parsed.ok).toBe(false);
       expect(!parsed.ok && parsed.issues.join(' ')).toContain('providers.0.keys.1.name');
-    });
-
-    test('rejects the same duplicates in the baseline, which would break the rollback', () => {
-      const parsed = parseSyncRequest({
-        contentHash: 'h',
-        providers: [provider('p')],
-        baseline: {
-          contentHash: 'b',
-          providers: [provider('p'), provider('q', [key({ name: 'k' }), key({ name: 'K' })])],
-        },
-      });
-
-      expect(parsed.ok).toBe(false);
-      expect(!parsed.ok && parsed.issues.join(' ')).toContain('baseline.providers.1.keys.1.name');
     });
 
     test('accepts the same key name in different providers and different names in one provider', () => {
@@ -256,7 +222,6 @@ describe('parseSyncRequest', () => {
           provider('p', [key({ name: 'a' }), key({ name: 'b' })]),
           provider('q', [key({ name: 'a' })]),
         ],
-        baseline: { contentHash: 'b', providers: [provider('p')] },
       });
 
       expect(parsed.ok).toBe(true);
@@ -271,7 +236,6 @@ describe('parseSyncRequest', () => {
             key({ name: 'SECRET-NAME', value: 'sk-test-leak' }),
           ]),
         ],
-        baseline: { contentHash: 'b', providers: [provider('p')] },
       });
 
       expect(JSON.stringify(parsed)).not.toContain('sk-test-leak');

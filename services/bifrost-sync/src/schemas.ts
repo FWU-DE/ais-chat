@@ -1,9 +1,7 @@
 import type { BifrostProviderConfig } from '@ais-chat/api-database/bifrost-provider-sync/core';
 import { z } from 'zod';
 
-// The shapes mirror `BifrostProviderConfig` in `@ais-chat/api-database`. A field that the sync or
-// the read back uses must be valid here, otherwise a bad value fails only after the first writes
-// and costs a rollback and a restart of all pods instead of a 422. Unknown fields pass through.
+// Validate before writing to Bifrost. Unknown provider fields pass through.
 
 const secretSchema = z.union([
   z.string(),
@@ -81,7 +79,7 @@ const providerSchema = z.looseObject({
 
 // Two entries for one provider id, or two keys that differ only in case, make the sync write the
 // same key twice at once. The key name is the identity the sync matches on, in lower case. A
-// duplicate in the baseline would break the rollback in the same way.
+// duplicate would make the writes ambiguous.
 const providersSchema = z.array(providerSchema).superRefine((providers, ctx) => {
   const providerIds = new Set<string>();
   providers.forEach((config, index) => {
@@ -108,16 +106,11 @@ const providersSchema = z.array(providerSchema).superRefine((providers, ctx) => 
 export const syncRequestSchema = z.object({
   contentHash: z.string().min(1),
   providers: providersSchema,
-  baseline: z.object({
-    contentHash: z.string().min(1),
-    providers: providersSchema,
-  }),
 });
 
 export type SyncRequest = {
   contentHash: string;
   providers: BifrostProviderConfig[];
-  baseline: { contentHash: string; providers: BifrostProviderConfig[] };
 };
 
 /** Request body validation. Returns issue paths only, never the input (it contains provider keys). */

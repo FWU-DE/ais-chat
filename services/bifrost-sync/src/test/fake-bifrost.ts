@@ -39,9 +39,6 @@ export type FakeRequest = {
 
 export type FaultRule = (request: FakeRequest) => boolean;
 
-/** Makes the fake store something other than what it was sent, like a Bifrost bug would. */
-export type Quirks = { rewriteKey?: (key: Key) => Key };
-
 /** Fields Bifrost adds on its own (measured on v2.5.1). The sync does not set them. */
 const NETWORK_DEFAULTS = {
   default_request_timeout_in_seconds: 300,
@@ -85,7 +82,6 @@ export const mask = (value: string) => `${value.slice(0, 4)}************${value.
  */
 export class FakePod {
   memory!: { providers: Map<string, Provider>; virtualKeys: VirtualKey[] };
-  healthy = true;
   private server!: Server;
   baseUrl = '';
 
@@ -95,7 +91,6 @@ export class FakePod {
     private readonly events: string[],
     private readonly faults: () => FaultRule[],
     private readonly requests: FakeRequest[],
-    private readonly quirks: () => Quirks = () => ({}),
   ) {
     this.reload();
   }
@@ -134,10 +129,6 @@ export class FakePod {
     await new Promise<void>((resolve) => this.server.close(() => resolve()));
   }
 
-  private rewrite(key: Key): Key {
-    return this.quirks().rewriteKey?.(key) ?? key;
-  }
-
   private ids(providers: Map<string, Provider>, name: string): string {
     return (providers.get(name)?.keys ?? [])
       .map((k) => k.id)
@@ -156,7 +147,6 @@ export class FakePod {
 
     if (url.pathname === '/api/providers') {
       if (req.method === 'GET') {
-        if (!this.healthy) return [500, { error: 'failed to decrypt key value' }];
         return [
           200,
           { providers: [...providers.values()].map((p) => ({ name: p.name, ...p.extra })) },
@@ -235,7 +225,7 @@ export class FakePod {
         }
         const body = req.body as unknown as Omit<Key, 'id' | 'value'> & { value: KeyValue };
         const value = clearText(body.value);
-        const key: Key = this.rewrite({ ...body, id: randomUUID(), value });
+        const key: Key = { ...body, id: randomUUID(), value };
         provider.keys.push(key);
         dbProvider.keys.push(structuredClone(key));
         return [200, {}];
@@ -252,7 +242,7 @@ export class FakePod {
         }
         const body = req.body as unknown as Omit<Key, 'value'> & { value: KeyValue };
         const value = clearText(body.value);
-        const updated = this.rewrite({ ...body, id, value });
+        const updated = { ...body, id, value };
         provider.keys[index] = updated;
         const dbIndex = dbProvider.keys.findIndex((k) => k.id === id);
         if (dbIndex >= 0) dbProvider.keys[dbIndex] = structuredClone(updated);
@@ -283,7 +273,7 @@ export class FakePod {
   }
 }
 
-/** A pod that lost its extras: turns a field of a stored key into something else, to test the read back. */
+/** Provider key fixture. */
 export const keyOf = (name: string, value: string, models = ['fast']): BifrostKey => ({
   name,
   value,

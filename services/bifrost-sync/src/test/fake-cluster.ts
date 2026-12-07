@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { Restarter } from '../restarter';
 import type { Instance } from '../types';
-import { FakeDb, FakePod, type FakeRequest, type FaultRule, type Quirks } from './fake-bifrost';
+import { FakeDb, FakePod, type FakeRequest, type FaultRule } from './fake-bifrost';
 
 type Entry = {
   uid: string;
@@ -21,9 +21,6 @@ export class FakeCluster implements Restarter {
   readonly requests: FakeRequest[] = [];
   readonly patches: string[] = [];
   faults: FaultRule[] = [];
-  quirks: Quirks = {};
-  /** Decides per new pod whether `GET /api/providers` works. */
-  newPodHealthy: (name: string) => boolean = () => true;
   /** The rolling update never completes (stuck pod). */
   rolloutStuck = false;
   /** An old pod is still around: Ready, but the Deployment reports an unfinished update. */
@@ -38,20 +35,12 @@ export class FakeCluster implements Restarter {
   constructor(private readonly replicas = 2) {}
 
   async init(): Promise<void> {
-    for (let i = 0; i < this.replicas; i++) await this.addPod(true);
+    for (let i = 0; i < this.replicas; i++) await this.addPod();
   }
 
-  private async addPod(initial: boolean): Promise<Entry> {
+  private async addPod(): Promise<Entry> {
     const name = `bifrost-${String.fromCharCode(97 + this.counter++)}`;
-    const pod = new FakePod(
-      name,
-      this.db,
-      this.events,
-      () => this.faults,
-      this.requests,
-      () => this.quirks,
-    );
-    pod.healthy = initial ? true : this.newPodHealthy(name);
+    const pod = new FakePod(name, this.db, this.events, () => this.faults, this.requests);
     await pod.listen();
     this.all.push(pod);
     const entry = { uid: `uid-${name}-${randomUUID().slice(0, 4)}`, pod, ready: true };
@@ -117,7 +106,7 @@ export class FakeCluster implements Restarter {
 
   /** A pod that is shutting down: still listed, no longer Ready, its port already closed. */
   async addTerminatingPod(): Promise<void> {
-    const entry = await this.addPod(false);
+    const entry = await this.addPod();
     entry.ready = false;
     entry.terminating = true;
     await entry.pod.close();
@@ -131,7 +120,7 @@ export class FakeCluster implements Restarter {
     this.removedEntries.push(...old);
     this.entries = [];
     for (let i = 0; i < old.length; i++) {
-      const replacement = await this.addPod(false);
+      const replacement = await this.addPod();
       replacement.pod.reload();
     }
   }
@@ -140,7 +129,7 @@ export class FakeCluster implements Restarter {
   async replaceOnePod(name: string): Promise<void> {
     this.removedEntries.push(...this.entries.filter((e) => e.pod.name === name));
     this.entries = this.entries.filter((e) => e.pod.name !== name);
-    const replacement = await this.addPod(false);
+    const replacement = await this.addPod();
     replacement.pod.reload();
   }
 
@@ -163,7 +152,7 @@ export class FakeCluster implements Restarter {
     const old = this.entries;
     this.entries = [];
     for (let i = 0; i < old.length; i++) {
-      const replacement = await this.addPod(false);
+      const replacement = await this.addPod();
       replacement.pod.reload();
       this.events.push(`new ${replacement.pod.name}`);
     }

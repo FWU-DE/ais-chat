@@ -69,22 +69,3 @@ export async function syncAll(
   }
   return [];
 }
-
-/**
- * A pod that cannot load its config stays Ready but answers `GET /api/providers` with 500
- * (missing or wrong encryption key).
- */
-export async function providersHealthy(target: BifrostTarget): Promise<boolean> {
-  try {
-    const response = await fetch(new URL('/api/providers', target.baseUrl), {
-      headers: {
-        Authorization: `Basic ${Buffer.from(`${target.username}:${target.password}`).toString('base64')}`,
-      },
-      signal: AbortSignal.timeout(20_000),
-    });
-    await response.arrayBuffer();
-    return response.ok;
-  } catch {
-    return false;
-  }
-}

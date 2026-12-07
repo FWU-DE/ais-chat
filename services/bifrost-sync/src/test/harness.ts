@@ -37,7 +37,6 @@ export const syncRequest = (
 ): SyncRequest & Record<string, unknown> => ({
   contentHash: 'hash-target',
   providers: targetProviders(),
-  baseline: { contentHash: 'hash-base', providers: baselineProviders() },
   ...overrides,
 });
 
@@ -98,7 +97,6 @@ export async function createHarness(
       lastRun?: {
         result: string;
         errors: { provider: string; step: string; message: string }[];
-        rollbackErrors: { message: string }[];
         note?: string;
       };
       lastSyncedHash?: string;

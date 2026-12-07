@@ -70,15 +70,7 @@ describe('authentication', () => {
 });
 
 describe('POST /v1/syncs validation', () => {
-  test('answers 422 when providers and the baseline are both empty', async () => {
-    const response = await h.post(
-      syncRequest({ providers: [], baseline: { contentHash: 'b', providers: [] } }),
-    );
-    expect(response.statusCode).toBe(422);
-    expect((await h.status()).phase).toBe('idle');
-  });
-
-  test('accepts an empty provider list when the baseline has providers, to remove the last provider', async () => {
+  test('accepts an empty provider list to remove the last provider', async () => {
     const response = await h.post(syncRequest({ providers: [] }));
     expect(response.statusCode).toBe(202);
     await h.runToEnd();
@@ -88,11 +80,8 @@ describe('POST /v1/syncs validation', () => {
   });
 
   test.each([
-    [
-      'missing contentHash',
-      { providers: syncRequest().providers, baseline: syncRequest().baseline },
-    ],
-    ['missing baseline', { contentHash: 'h', providers: syncRequest().providers }],
+    ['missing contentHash', { providers: syncRequest().providers }],
+    ['missing providers', { contentHash: 'h' }],
     ['provider without keys', { ...syncRequest(), providers: [{ provider: 'pa' }] }],
     [
       'key without name',

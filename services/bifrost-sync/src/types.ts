@@ -1,6 +1,6 @@
-export type Phase = 'idle' | 'syncing' | 'rolling_back' | 'restarting' | 'failed';
+export type Phase = 'idle' | 'syncing' | 'restarting' | 'failed';
 
-export type RunResult = 'ok' | 'rolled_back' | 'failed';
+export type RunResult = 'ok' | 'failed';
 
 export type SyncError = { provider: string; step: string; message: string };
 
@@ -10,15 +10,13 @@ export type LastRun = {
   finishedAt: string;
   result: RunResult;
   errors: SyncError[];
-  rollbackErrors: SyncError[];
   note?: string;
 };
 
-/** How the run ends once the rollout and the pod check succeed. Persisted, so a restart can finish the run. */
+/** Persisted write result, so a restart can finish the rollout. */
 export type RunOutcome = {
   result: RunResult;
   errors: SyncError[];
-  rollbackErrors: SyncError[];
   note?: string;
 };
 
