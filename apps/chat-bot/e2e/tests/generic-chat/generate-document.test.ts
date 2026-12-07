@@ -26,7 +26,7 @@ for (const [format, { content, signature }] of Object.entries(DOCUMENTS) as [
   GeneratedDocumentFormat,
   (typeof DOCUMENTS)[GeneratedDocumentFormat],
 ][]) {
-  test(`downloads a generated ${format} document`, async ({ page }) => {
+  test(`downloads a generated ${format} document`, { tag: '@smoke' }, async ({ page }) => {
     await page.goto('/');
     await sendMessage(
       page,
