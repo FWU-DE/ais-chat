@@ -5,7 +5,7 @@
 | Constraint | Explanation                                                                                         |
 | ---------- | --------------------------------------------------------------------------------------------------- |
 | Next.js    | The web applications (`apps/chat-bot`, `apps/admin`) are built with Next.js.                        |
-| PostgreSQL | All persistent data is stored in PostgreSQL.                                                        |
+| PostgreSQL | Relational data and embeddings are stored in PostgreSQL; uploaded files and generated images use S3-compatible object storage. |
 | Kubernetes | The system is operated on Kubernetes. The applications are therefore delivered as container images. |
 | VIDIS      | VIDIS must be used as the authentication provider.                                                  |
 
