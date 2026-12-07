@@ -32,6 +32,7 @@ COPY --from=pruner /app/out/full/ .
 
 # tsup bundles the workspace packages (@ais-chat/*, TypeScript sources) into dist/index.js.
 RUN pnpm --filter @ais-chat/bifrost-sync-service build
+RUN mkdir -p services/bifrost-sync/data
 
 # Production dependencies only. Bundled workspace packages are dev dependencies of the service.
 RUN rm -rf node_modules services/bifrost-sync/node_modules
@@ -45,6 +46,8 @@ FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:6abfcb367ebc291572c774c1
 ENV PATH=/nodejs/bin:$PATH
 
 WORKDIR /app/services/bifrost-sync
+
+COPY --from=builder --chown=nonroot:nonroot /app/services/bifrost-sync/data data
 
 COPY --from=builder --chown=nonroot:nonroot /app/services/bifrost-sync/dist dist
 COPY --from=builder --chown=nonroot:nonroot /app/services/bifrost-sync/package.json package.json

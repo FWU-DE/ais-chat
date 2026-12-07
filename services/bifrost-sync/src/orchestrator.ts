@@ -18,6 +18,7 @@ export type OrchestratorOptions = {
   rolloutTimeoutMs: number;
   restartRetryDelayMs: number;
   onFatal: (error: unknown) => void;
+  restartPods?: boolean;
 };
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : 'unknown error');
@@ -72,11 +73,16 @@ export class Orchestrator {
     const { state, version } = await this.store.read();
     const run = new RunState(this.store, state, version);
     if (state.phase === 'syncing') {
-      await this.prepareRestart(run, {
+      const outcome: RunOutcome = {
         result: 'failed',
         errors: [],
         note: 'service restarted during syncing; state unknown',
-      });
+      };
+      if (this.options.restartPods === false) {
+        await this.finish(run, outcome, { podsAtLastWrite: [] });
+        return;
+      }
+      await this.prepareRestart(run, outcome);
     }
     if (run.state.phase === 'restarting') {
       this.current = this.rollout(run).catch((error: unknown) => this.fatal(run, error));
@@ -164,9 +170,33 @@ export class Orchestrator {
       // Do not expose unexpected upstream errors: they may contain provider keys.
       outcome = { result: 'failed', errors: [], note: 'unexpected error during sync' };
     }
+    if (
+      this.options.restartPods === false ||
+      (outcome.result === 'ok' && (await this.isSingleWriter(writer)))
+    ) {
+      await this.finish(run, outcome, { podsAtLastWrite: [] });
+      return;
+    }
     // Even partial writes must reach every pod before another sync can start.
     await this.prepareRestart(run, outcome);
     await this.rollout(run);
+  }
+
+  private async isSingleWriter(writer: Instance): Promise<boolean> {
+    const [instances, wanted, rolloutComplete] = await Promise.all([
+      this.restarter.listInstances(),
+      this.restarter.desiredReplicas(),
+      this.restarter.rolloutComplete(),
+    ]);
+    const pod = instances[0];
+    return (
+      wanted === 1 &&
+      instances.length === 1 &&
+      pod?.id === writer.id &&
+      pod.ready &&
+      !pod.terminating &&
+      rolloutComplete
+    );
   }
 
   private async prepareRestart(run: RunState, outcome: RunOutcome): Promise<void> {
@@ -190,9 +220,18 @@ export class Orchestrator {
     } catch (error) {
       outcome = { ...outcome, result: 'failed', note: `rollout: ${errorText(error)}` };
     }
+    await this.finish(run, outcome);
+  }
+
+  private async finish(
+    run: RunState,
+    outcome: RunOutcome,
+    patch: Pick<State, 'podsAtLastWrite'> = {},
+  ): Promise<void> {
     const finishedAt = new Date().toISOString();
     const { id, startedAt, contentHash } = run.state.run!;
     await run.save({
+      ...patch,
       phase: outcome.result === 'ok' ? 'idle' : 'failed',
       lastRun: { id, startedAt, finishedAt, ...outcome },
       ...(outcome.result === 'ok' && contentHash
