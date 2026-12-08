@@ -19,4 +19,4 @@ description: Assess whether an AIS.chat change is ready to merge and draft PR te
 
 ## Handoff
 
-Return the recommendation and draft PR text. Stop there: don't edit files, publish the draft, merge, or deploy. Publishing or deploying requires separate, explicit authorization; never bypass branch protection.
+Return the recommendation and draft PR text. Stop there: don't edit files, publish the draft without asking the user, merge, or deploy. Publishing or deploying requires separate, explicit authorization; never bypass branch protection.
