@@ -13,8 +13,9 @@ import {
   loadDocumentImage,
   type LoadedDocumentImage,
 } from '../document-images';
-import { getReferencedImageSources, renderDocumentPlots } from '../document-markdown';
+import { getReferencedImageSources } from '../document-markdown';
 import { PPTX_IMAGE_SIZE } from '../generated-document-format';
+import { remarkPlotImages } from '../remark-plot-images';
 import { createBlockUnits } from './pptx-blocks';
 import { collectInline, type InlineResult } from './pptx-inline';
 import { BODY_HEIGHT, paginate } from './pptx-layout';
@@ -171,11 +172,14 @@ async function loadImages(
   root: Root,
   imageReferences: DocumentImageReferences,
 ): Promise<Map<string, ImageSource>> {
-  const referencedSources = getReferencedImageSources(root);
   const entries = await Promise.all(
-    [...imageReferences.entries()]
-      .filter(([source]) => referencedSources.has(source))
-      .map(async ([source, url]) => {
+    [...getReferencedImageSources(root)]
+      .flatMap((source) => {
+        // Rendered plots are embedded as data urls.
+        const url = source.startsWith('data:') ? source : imageReferences.get(source);
+        return url === undefined ? [] : [{ source, url }];
+      })
+      .map(async ({ source, url }) => {
         const image = await loadDocumentImage(url, PPTX_IMAGE_SIZE);
         return [source, toImageSource(image)] as const;
       }),
@@ -189,21 +193,13 @@ export async function markdownToPptxBlob(
   imageReferences: DocumentImageReferences = new Map(),
   title = 'Dokument',
 ): Promise<Blob> {
-  const root = unified()
+  const processor = unified()
     .use(remarkParse)
     .use(RemarkMathPlugin)
     .use(remarkGfm)
-    .parse(markdown) as Root;
-  const [images, plotImages] = await Promise.all([
-    loadImages(root, imageReferences),
-    renderDocumentPlots(root),
-  ]);
-  const plots = new Map(
-    [...plotImages].map(([code, image]) => [
-      code,
-      toImageSource({ ...image, mimeType: 'image/png' }),
-    ]),
-  );
+    .use(remarkPlotImages);
+  const root = (await processor.run(processor.parse(markdown))) as Root;
+  const images = await loadImages(root, imageReferences);
   const definitions = new Map<string, string>();
   visit(root, 'definition', (node: Definition) => {
     definitions.set(node.identifier, node.url);
@@ -213,7 +209,7 @@ export async function markdownToPptxBlob(
   pptx.layout = 'LAYOUT_WIDE';
   pptx.title = title;
   defineMasters(pptx);
-  const context: BuildContext = { theme: PPTX_THEME, images, plots, definitions, equations: [] };
+  const context: BuildContext = { theme: PPTX_THEME, images, definitions, equations: [] };
   addSlides(pptx, splitIntoSlides(root), context);
 
   const written = (await pptx.write({

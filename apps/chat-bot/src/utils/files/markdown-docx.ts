@@ -27,10 +27,8 @@ import { visit } from 'unist-util-visit';
 
 import aiBadge from '@/assets/ai-badge.png';
 import type { ConversationDownloadFile } from '@/components/chat/conversation-download-context';
-import { activateLivePlots } from '@/components/chat/plot/live-plots';
-import { getPlotKey } from '@/components/chat/plot/rendered-plots';
 import { GENERATED_IMAGE_FILE_ID_PATTERN } from '@/utils/chat/generated-image';
-import { getCodeTitle, PLOT_LANGUAGE } from '@/utils/code-blocks';
+import { getCodeTitle } from '@/utils/code-blocks';
 import {
   type DocumentImageReferences,
   getDocumentAttachmentReference,
@@ -39,9 +37,8 @@ import {
 } from '@/utils/files/document-images';
 import { isImageFile } from '@/utils/files/generic';
 import { bakeAiBadge } from '@/utils/images/bake-ai-badge';
-import { getValidPlotSpec } from '@/utils/plot/plot-spec';
 
-import { renderPlotImage, waitForPlotActivation } from './plot-image';
+import { remarkPlotImages } from './remark-plot-images';
 
 // Preinstalled on Windows, macOS and iPadOS, and the font of the PDF export.
 const DOCUMENT_FONT = 'Arial';
@@ -57,8 +54,6 @@ const TABLE_BORDER = {
   size: 4,
   style: BorderStyle.SINGLE,
 };
-const plotCodeNodes = new WeakSet<object>();
-const plotExportMetadata = new WeakMap<object, { imageKey: string }>();
 
 // encodeURI leaves parentheses untouched, but an unescaped ')' can end a Markdown image destination early.
 function encodeMarkdownImageDestination(value: string) {
@@ -214,77 +209,6 @@ const styledBlocksPlugin: RemarkDocxPlugin = async () => ({
   },
 });
 
-const plotPlugin: RemarkDocxPlugin = async ({ root, images }) => {
-  const plotCodeBlocks: Array<{ value: string; imageKey: string }> = [];
-  visit(root, 'code', (node) => {
-    if (plotCodeNodes.has(node)) {
-      const metadata = plotExportMetadata.get(node);
-      plotCodeBlocks.push({
-        value: node.value,
-        imageKey: metadata?.imageKey ?? `plot:${node.value}`,
-      });
-    }
-  });
-
-  await Promise.all(
-    plotCodeBlocks.map(async ({ value, imageKey }) => {
-      if (images.has(imageKey)) {
-        return;
-      }
-
-      const spec = getValidPlotSpec(value);
-      if (spec === undefined) {
-        return;
-      }
-
-      const plotImage = await renderPlotImage(spec);
-      if (plotImage !== undefined) {
-        images.set(imageKey, { type: 'png', ...plotImage });
-      }
-    }),
-  );
-
-  return {
-    code: (node, context) => {
-      const imageKey = plotExportMetadata.get(node)?.imageKey;
-      return !plotCodeNodes.has(node) || imageKey === undefined || !context.images.has(imageKey)
-        ? null
-        : new Paragraph({
-            children: context
-              .render([{ type: 'image', url: imageKey }])
-              .filter(
-                (child): child is ParagraphChild =>
-                  !(
-                    child instanceof Paragraph ||
-                    child instanceof Table ||
-                    child instanceof TableOfContents
-                  ),
-              ),
-          });
-    },
-  };
-};
-
-function preparePlotCodeBlocks(root: Root, plotKeys: Set<string>) {
-  visit(root, 'code', (node) => {
-    if (node.lang !== PLOT_LANGUAGE) {
-      return;
-    }
-
-    const spec = getValidPlotSpec(node.value);
-    if (spec !== undefined) {
-      plotKeys.add(getPlotKey(spec));
-    }
-    // Set lang here to json so shikiPlugin renders the code blocks correctly
-    // as it only recognizes json but not jsxgraph-json
-    node.lang = 'json';
-    plotCodeNodes.add(node);
-    plotExportMetadata.set(node, {
-      imageKey: `plot:${node.value}`,
-    });
-  });
-}
-
 export type ConversationExportMessage = {
   id: string;
   role: string;
@@ -401,10 +325,15 @@ export function formatConversationExport({
   return { markdownBlocks };
 }
 
-function createDocxOptions(): DocxOptions {
+function createDocxOptions(imageReferences: DocumentImageReferences): DocxOptions {
   const loadImage = async (reference: string) => {
-    if (/^\/api\/files\/file_generated_[A-Za-z0-9_-]+\/scaled-image\?/.test(reference)) {
-      const badgeImage = await bakeAiBadge(reference, aiBadge.src);
+    // Rendered plots are embedded as data urls and must not be downscaled.
+    if (reference.startsWith('data:')) {
+      return (await fetch(reference)).arrayBuffer();
+    }
+    const resolvedReference = imageReferences.get(reference) ?? reference;
+    if (/^\/api\/files\/file_generated_[A-Za-z0-9_-]+\/scaled-image\?/.test(resolvedReference)) {
+      const badgeImage = await bakeAiBadge(resolvedReference, aiBadge.src);
       const badgeImageUrl = URL.createObjectURL(badgeImage);
       try {
         return (await loadDocumentImage(badgeImageUrl)).data;
@@ -412,16 +341,13 @@ function createDocxOptions(): DocxOptions {
         URL.revokeObjectURL(badgeImageUrl);
       }
     }
-
-    return (await loadDocumentImage(reference)).data;
+    return (await loadDocumentImage(resolvedReference)).data;
   };
-
   return {
     plugins: [
       htmlPlugin(),
       latexPlugin(),
       imagePlugin({ load: loadImage }),
-      plotPlugin,
       paddedCodeBlockPlugin,
       styledBlocksPlugin,
     ],
@@ -472,7 +398,8 @@ export async function markdownToDocxBlob(
     .use(remarkParse)
     .use(RemarkMathPlugin)
     .use(remarkGfm)
-    .use(remarkDocx, createDocxOptions());
+    .use(remarkPlotImages)
+    .use(remarkDocx, createDocxOptions(documentImageReferences));
   const roots = exportDocument.markdownBlocks.map((block) => {
     const root = processor.parse(block.markdown) as Root;
     const authorizedReferences = new Map(documentImageReferences);
@@ -496,33 +423,23 @@ export async function markdownToDocxBlob(
     });
     return root;
   });
-  const plotKeys = new Set<string>();
-  roots.forEach((root) => preparePlotCodeBlocks(root, plotKeys));
-  const restoreLivePlots = plotKeys.size > 0 ? activateLivePlots(plotKeys) : undefined;
-  try {
-    if (plotKeys.size > 0) {
-      await waitForPlotActivation();
-    }
-    const processedRoots = await Promise.all(
-      roots.map(async (root) => (await processor.run(root)) as Root),
-    );
-    const combinedRoot: Root = {
-      type: 'root',
-      children: processedRoots.flatMap((root) => root.children),
-    };
-    // Word needs a paragraph after a trailing table, otherwise it reports unreadable content.
-    if (combinedRoot.children.at(-1)?.type === 'table') {
-      combinedRoot.children.push({
-        type: 'paragraph',
-        children: [{ type: 'text', value: PARAGRAPH_SPACER }],
-      });
-    }
-    const arrayBuffer = await processor.stringify(combinedRoot);
-
-    return new Blob([arrayBuffer], {
-      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  const processedRoots = await Promise.all(
+    roots.map(async (root) => (await processor.run(root)) as Root),
+  );
+  const combinedRoot: Root = {
+    type: 'root',
+    children: processedRoots.flatMap((root) => root.children),
+  };
+  // Word needs a paragraph after a trailing table, otherwise it reports unreadable content.
+  if (combinedRoot.children.at(-1)?.type === 'table') {
+    combinedRoot.children.push({
+      type: 'paragraph',
+      children: [{ type: 'text', value: PARAGRAPH_SPACER }],
     });
-  } finally {
-    restoreLivePlots?.();
   }
+  const arrayBuffer = await processor.stringify(combinedRoot);
+
+  return new Blob([arrayBuffer], {
+    type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  });
 }

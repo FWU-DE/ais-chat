@@ -62,6 +62,7 @@ vi.mock('../plot-image', () => ({
   waitForPlotActivation: vi.fn().mockResolvedValue(undefined),
 }));
 
+import { PLOT_PLACEHOLDER } from '../remark-plot-images';
 import { markdownToPptxBlob } from './markdown-pptx';
 
 const PLOT = '{"elements":[["point",[0,0]]]}';
@@ -282,16 +283,16 @@ describe('markdownToPptxBlob', () => {
     await markdownToPptxBlob(`# Plot\n\n\`\`\`jsxgraph-json\n${PLOT}\n\`\`\``);
 
     const image = slides()[0]?.images[0] as { data: string; w: number; h: number };
-    expect(image.data).toBe('image/png;base64,BAUG');
-    expect(image.w).toBeCloseTo(image.h);
+    expect(image.data).toBe('image/png;base64,AQID');
+    expect(image.w).toBeCloseTo(image.h * 2);
     expect(mocks.restoreLivePlots).toHaveBeenCalledOnce();
   });
 
-  it('renders invalid plot JSON as a code block', async () => {
+  it('replaces invalid plot JSON by a placeholder', async () => {
     await markdownToPptxBlob('# Plot\n\n```jsxgraph-json\nnot json\n```');
 
     expect(mocks.renderPlotImage).not.toHaveBeenCalled();
     expect(slides()[0]?.images).toEqual([]);
-    expect(plainText(slides()[0]?.texts[1])).toBe('not json');
+    expect(plainText(slides()[0]?.texts[1])).toBe(PLOT_PLACEHOLDER);
   });
 });
