@@ -26,8 +26,8 @@ const anthropicModel: LlmModel = {
   isNew: true,
   priceMetadata: {
     type: 'text',
-    completionTokenPrice: 0.001,
-    promptTokenPrice: 0.001,
+    completionTokenPriceInCentPer1MillionTokens: 0.001,
+    promptTokenPriceInCentPer1MillionTokens: 0.001,
   },
   supportedImageFormats: ['image/png'],
   imageGenerationConfig: null,
@@ -47,8 +47,8 @@ const openAiModel: LlmModel = {
   isNew: true,
   priceMetadata: {
     type: 'text',
-    completionTokenPrice: 0.001,
-    promptTokenPrice: 0.001,
+    completionTokenPriceInCentPer1MillionTokens: 0.001,
+    promptTokenPriceInCentPer1MillionTokens: 0.001,
   },
   supportedImageFormats: ['image/png'],
   imageGenerationConfig: null,

@@ -59,11 +59,11 @@ export function calculatePriceInCentBySpeechModelAndUsage({
 //   promptTokens,
 //   priceMetadata,
 // }: {
-//   priceMetadata: { promptTokenPrice: number };
+//   priceMetadata: { promptTokenPriceInCentPer1MillionTokens: number };
 //   promptTokens: number;
 // }) {
-//   const promptTokenPrice = promptTokens * priceMetadata.promptTokenPrice;
-//   return promptTokenPrice / (TOKEN_AMOUNT_PER_PRICE * 10);
+//   const promptTokenPrice = promptTokens * priceMetadata.promptTokenPriceInCentPer1MillionTokens;
+//   return promptTokenPrice / TOKEN_AMOUNT_PER_PRICE;
 // }
 
 /**

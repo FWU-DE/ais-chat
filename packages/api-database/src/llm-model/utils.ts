@@ -1,4 +1,4 @@
-import { CENT_MULTIPLIER, PRICE_AND_CENT_MULTIPLIER, TOKEN_AMOUNT_PER_PRICE } from './const';
+import { TOKEN_AMOUNT_PER_PRICE } from './const';
 
 export type TextTokenUsage = {
   promptTokens: number;
@@ -11,8 +11,8 @@ export type TextTokenUsage = {
 };
 
 export type TextPriceMetadata = {
-  completionTokenPrice: number;
-  promptTokenPrice: number;
+  completionTokenPriceInCentPer1MillionTokens: number;
+  promptTokenPriceInCentPer1MillionTokens: number;
   cachedPromptTokenPriceInCentPer1MillionTokens?: number;
   cacheWriteTokenPriceInCentPer1MillionTokens?: number;
 };
@@ -28,19 +28,15 @@ export function calculatePriceInCentByTextModelAndUsage({
   const cacheWriteTokens = usage.cacheWriteTokens ?? 0;
   const uncachedPromptTokens = usage.promptTokens - cachedPromptTokens - cacheWriteTokens;
 
-  // Cache prices are in cent per 1M tokens, the prompt price is in tenths of a cent.
-  const promptPriceInCent = priceMetadata.promptTokenPrice / CENT_MULTIPLIER;
-  const completionPriceInCent = priceMetadata.completionTokenPrice / CENT_MULTIPLIER;
-  const cachedPriceInCent =
-    priceMetadata.cachedPromptTokenPriceInCentPer1MillionTokens ?? promptPriceInCent;
-  const cacheWritePriceInCent =
-    priceMetadata.cacheWriteTokenPriceInCentPer1MillionTokens ?? promptPriceInCent;
+  const promptPrice = priceMetadata.promptTokenPriceInCentPer1MillionTokens;
+  const cachedPrice = priceMetadata.cachedPromptTokenPriceInCentPer1MillionTokens ?? promptPrice;
+  const cacheWritePrice = priceMetadata.cacheWriteTokenPriceInCentPer1MillionTokens ?? promptPrice;
 
   return (
-    (uncachedPromptTokens * promptPriceInCent +
-      cachedPromptTokens * cachedPriceInCent +
-      cacheWriteTokens * cacheWritePriceInCent +
-      usage.completionTokens * completionPriceInCent) /
+    (uncachedPromptTokens * promptPrice +
+      cachedPromptTokens * cachedPrice +
+      cacheWriteTokens * cacheWritePrice +
+      usage.completionTokens * priceMetadata.completionTokenPriceInCentPer1MillionTokens) /
     TOKEN_AMOUNT_PER_PRICE
   );
 }
@@ -49,9 +45,10 @@ export function calculatePriceInCentByEmbeddingModelAndUsage({
   promptTokens,
   priceMetadata,
 }: {
-  priceMetadata: { promptTokenPrice: number };
+  priceMetadata: { promptTokenPriceInCentPer1MillionTokens: number };
   promptTokens: number;
 }) {
-  const promptTokenPrice = promptTokens * priceMetadata.promptTokenPrice;
-  return promptTokenPrice / PRICE_AND_CENT_MULTIPLIER;
+  return (
+    (promptTokens * priceMetadata.promptTokenPriceInCentPer1MillionTokens) / TOKEN_AMOUNT_PER_PRICE
+  );
 }

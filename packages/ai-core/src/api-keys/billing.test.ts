@@ -159,8 +159,8 @@ describe('billTextGenerationUsageToApiKey', () => {
       id: 'text-model',
       priceMetadata: {
         type: 'text',
-        promptTokenPrice: 100,
-        completionTokenPrice: 500,
+        promptTokenPriceInCentPer1MillionTokens: 10,
+        completionTokenPriceInCentPer1MillionTokens: 50,
         ...(cachePrice === undefined
           ? {}
           : { cachedPromptTokenPriceInCentPer1MillionTokens: cachePrice }),

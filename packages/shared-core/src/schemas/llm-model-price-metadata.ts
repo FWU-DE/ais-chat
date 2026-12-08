@@ -6,14 +6,20 @@ import { z } from 'zod';
 // `.strict()` so mixed/extra fields (e.g. both `pricePerImageInCent` and
 // token-based fields) are rejected instead of silently matching the first
 // variant and dropping the rest via Zod's default strip-unknown behavior.
-export const llmModelPriceMetadataSchema = z.union([
+//
+// All token prices are in cent per 1M tokens.
+const cachePriceShape = {
+  cachedPromptTokenPriceInCentPer1MillionTokens: z.number().optional(),
+  cacheWriteTokenPriceInCentPer1MillionTokens: z.number().optional(),
+};
+
+export const currentLlmModelPriceMetadataVariants = [
   z
     .object({
       type: z.literal('text'),
-      completionTokenPrice: z.number(),
-      promptTokenPrice: z.number(),
-      cachedPromptTokenPriceInCentPer1MillionTokens: z.number().optional(),
-      cacheWriteTokenPriceInCentPer1MillionTokens: z.number().optional(),
+      completionTokenPriceInCentPer1MillionTokens: z.number(),
+      promptTokenPriceInCentPer1MillionTokens: z.number(),
+      ...cachePriceShape,
     })
     .strict(),
   z
@@ -34,13 +40,13 @@ export const llmModelPriceMetadataSchema = z.union([
   z
     .object({
       type: z.literal('embedding'),
-      promptTokenPrice: z.number(),
+      promptTokenPriceInCentPer1MillionTokens: z.number(),
     })
     .strict(),
   z
     .object({
       type: z.literal('safety'),
-      promptTokenPrice: z.number(),
+      promptTokenPriceInCentPer1MillionTokens: z.number(),
     })
     .strict(),
   z
@@ -49,6 +55,55 @@ export const llmModelPriceMetadataSchema = z.union([
       priceInCentPer1MillionCharacters: z.number(),
     })
     .strict(),
+] as const;
+
+// Legacy text prices are stored in tenths of a cent per 1M tokens.
+// Rounding keeps `211.2 / 10` from yielding `21.119999999999997`.
+const fromTenthsOfCent = (value: number) => Number((value / 10).toPrecision(12));
+
+const legacyLlmModelPriceMetadataVariants = [
+  z
+    .object({
+      type: z.literal('text'),
+      completionTokenPrice: z.number(),
+      promptTokenPrice: z.number(),
+      ...cachePriceShape,
+    })
+    .strict()
+    .transform(({ completionTokenPrice, promptTokenPrice, ...rest }) => ({
+      ...rest,
+      completionTokenPriceInCentPer1MillionTokens: fromTenthsOfCent(completionTokenPrice),
+      promptTokenPriceInCentPer1MillionTokens: fromTenthsOfCent(promptTokenPrice),
+    })),
+  z
+    .object({ type: z.literal('embedding'), promptTokenPrice: z.number() })
+    .strict()
+    .transform(({ type, promptTokenPrice }) => ({
+      type,
+      promptTokenPriceInCentPer1MillionTokens: fromTenthsOfCent(promptTokenPrice),
+    })),
+  z
+    .object({ type: z.literal('safety'), promptTokenPrice: z.number() })
+    .strict()
+    .transform(({ type, promptTokenPrice }) => ({
+      type,
+      promptTokenPriceInCentPer1MillionTokens: fromTenthsOfCent(promptTokenPrice),
+    })),
+  // Gemini flash TTS models were once priced per token (`inputTextTokenPrice`,
+  // `outputAudioTokenPrice`). Mapping them to price 0 keeps these models loadable from the database.
+  z
+    .object({
+      type: z.literal('speech'),
+      inputTextTokenPrice: z.number(),
+      outputAudioTokenPrice: z.number(),
+    })
+    .strict()
+    .transform(({ type }) => ({ type, priceInCentPer1MillionCharacters: 0 })),
+] as const;
+
+export const llmModelPriceMetadataSchema = z.union([
+  ...currentLlmModelPriceMetadataVariants,
+  ...legacyLlmModelPriceMetadataVariants,
 ]);
 
 export type LlmModelPriceMetadata = z.infer<typeof llmModelPriceMetadataSchema>;

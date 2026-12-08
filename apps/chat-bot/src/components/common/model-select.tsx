@@ -96,7 +96,10 @@ export default function ModelSelect({
 }
 
 function isGreenModel({ model }: { model: LlmModel }) {
-  return model.priceMetadata.type === 'text' && model.priceMetadata.promptTokenPrice < 150; // in tenth of a cent
+  return (
+    model.priceMetadata.type === 'text' &&
+    model.priceMetadata.promptTokenPriceInCentPer1MillionTokens < 15
+  );
 }
 
 function ModelSpan({ model, modelType }: { model: LlmModel; modelType: 'text' | 'image' }) {

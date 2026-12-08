@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { llmModelPriceMetadataSchema } from './llm-model-price-metadata';
 
 describe('llmModelPriceMetadataSchema text variant', () => {
-  const base = { type: 'text', promptTokenPrice: 1, completionTokenPrice: 2 };
+  const base = {
+    type: 'text',
+    promptTokenPriceInCentPer1MillionTokens: 1,
+    completionTokenPriceInCentPer1MillionTokens: 2,
+  };
 
   it('accepts optional cache prices', () => {
     const metadata = {
@@ -21,5 +25,52 @@ describe('llmModelPriceMetadataSchema text variant', () => {
 
   it('rejects unknown keys', () => {
     expect(llmModelPriceMetadataSchema.safeParse({ ...base, unknownPrice: 1 }).success).toBe(false);
+  });
+});
+
+describe('llmModelPriceMetadataSchema legacy token prices', () => {
+  it('maps legacy text prices from tenths of a cent to cent per 1M tokens', () => {
+    expect(
+      llmModelPriceMetadataSchema.parse({
+        type: 'text',
+        promptTokenPrice: 211.2,
+        completionTokenPrice: 1672,
+        cachedPromptTokenPriceInCentPer1MillionTokens: 4,
+      }),
+    ).toEqual({
+      type: 'text',
+      promptTokenPriceInCentPer1MillionTokens: 21.12,
+      completionTokenPriceInCentPer1MillionTokens: 167.2,
+      cachedPromptTokenPriceInCentPer1MillionTokens: 4,
+    });
+  });
+
+  it('maps legacy embedding and safety prices', () => {
+    for (const type of ['embedding', 'safety']) {
+      expect(llmModelPriceMetadataSchema.parse({ type, promptTokenPrice: 20 })).toEqual({
+        type,
+        promptTokenPriceInCentPer1MillionTokens: 2,
+      });
+    }
+  });
+
+  it('maps the legacy per-token speech prices to price 0', () => {
+    expect(
+      llmModelPriceMetadataSchema.parse({
+        type: 'speech',
+        inputTextTokenPrice: 76.56,
+        outputAudioTokenPrice: 1531.2,
+      }),
+    ).toEqual({ type: 'speech', priceInCentPer1MillionCharacters: 0 });
+  });
+
+  it('rejects legacy and current price fields mixed', () => {
+    expect(
+      llmModelPriceMetadataSchema.safeParse({
+        type: 'text',
+        promptTokenPrice: 1,
+        completionTokenPriceInCentPer1MillionTokens: 2,
+      }).success,
+    ).toBe(false);
   });
 });
