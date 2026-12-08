@@ -19,7 +19,7 @@ import CopyToClipboardButton from './clipboard-button';
 class MockClipboardItem {
   static supports = vi.fn(() => true);
 
-  constructor(readonly items: Record<string, Blob>) {}
+  constructor(readonly items: Record<string, Blob | Promise<Blob>>) {}
 }
 
 function mountButton({ text, getHtml }: { text: string; getHtml?: () => string }) {
@@ -72,10 +72,30 @@ describe('CopyToClipboardButton rich clipboard', () => {
     expect(getHtml).toHaveBeenCalledOnce();
     expect(write).toHaveBeenCalledOnce();
     const [item] = write.mock.calls[0]![0] as [MockClipboardItem];
-    expect(await item.items['text/html']!.text()).toBe('<p><strong>formatted</strong></p>');
-    expect(await item.items['text/plain']!.text()).toBe('plain text');
+    expect(await (await item.items['text/html']!).text()).toBe('<p><strong>formatted</strong></p>');
+    expect(await (await item.items['text/plain']!).text()).toBe('plain text');
     expect(mocks.success).toHaveBeenCalledWith('copy-clipboard-success');
     expect(mocks.error).not.toHaveBeenCalled();
+  });
+
+  it('starts the clipboard write before the HTML is resolved, so the click gesture still applies', async () => {
+    const order: string[] = [];
+    const write = vi.fn(async () => {
+      order.push('write');
+    });
+    setClipboard({ write, writeText: vi.fn() });
+    vi.stubGlobal('ClipboardItem', MockClipboardItem);
+    const getHtml = vi.fn(() => {
+      order.push('getHtml');
+      return '<p>formatted</p>';
+    });
+    const harness = mountButton({ text: 'plain text', getHtml });
+    mounted.push(harness.unmount);
+
+    await act(async () => harness.button.click());
+
+    expect(order).toEqual(['getHtml', 'write']);
+    expect(write).toHaveBeenCalledOnce();
   });
 
   it('falls back to plain text if ClipboardItem does not support HTML', async () => {

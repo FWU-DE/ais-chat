@@ -2,7 +2,7 @@ import { FileModel } from '@shared/db/schema';
 import { WebSource } from '@shared/db/types';
 import { utils } from '@shared/utils';
 import { useTranslations } from 'next-intl';
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { type ChatStatus, type UIMessage } from '@/types/chat';
 import { TOOL_NAMES } from '@/types/tool-names';
@@ -191,30 +191,27 @@ export function ChatBox({
     allFiles !== undefined || userWebSources.length > 0 || AiActivity !== null ? 'm-0 mt-4' : 'm-4';
 
   // Keep image markup out of the clipboard's plain-text representation.
-  const plainText = useMemo(() => {
-    const replacePlots = (content: string) =>
+  const replacePlots = useCallback(
+    (content: string) =>
       replacePlotBlocks(content, (title) =>
         title ? tCommon('plot.description', { title }) : tCommon('plot.label'),
-      );
-    return replacePlots(
-      replaceGeneratedImageMarkdown(message.content, generatedImageFileIds, () => ''),
-    );
-  }, [message.content, generatedImageFileIds, tCommon]);
+      ),
+    [tCommon],
+  );
+  // Keep image markup out of the clipboard's plain-text representation.
+  const plainText = useMemo(
+    () =>
+      replacePlots(replaceGeneratedImageMarkdown(message.content, generatedImageFileIds, () => '')),
+    [message.content, generatedImageFileIds, replacePlots],
+  );
   const speechText = useMemo(() => {
     if (message.role !== 'assistant' || generatedImageFileIds.size === 0) {
       return plainText;
     }
-    const replacePlots = (content: string) =>
-      replacePlotBlocks(content, (title) =>
-        title ? tCommon('plot.description', { title }) : tCommon('plot.label'),
-      );
-    const withImageAlt = replaceGeneratedImageMarkdown(
-      message.content,
-      generatedImageFileIds,
-      (alt) => alt,
+    return replacePlots(
+      replaceGeneratedImageMarkdown(message.content, generatedImageFileIds, (alt) => alt),
     );
-    return replacePlots(withImageAlt);
-  }, [message.content, generatedImageFileIds, message.role, plainText, tCommon]);
+  }, [message.content, generatedImageFileIds, message.role, plainText, replacePlots]);
 
   const isAssistantSpeechOnly = message.role === 'assistant' && speechOnly;
   const isInitialMessage = message.id === 'initial-message';

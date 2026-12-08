@@ -4,6 +4,7 @@ import type { ToolCall, ToolHandlerOptions, ToolOutcome } from '@ais-chat/ai-cor
 import type { LlmModel } from '@ais-chat/api-database';
 import type { ConversationSelectModel, FileModel } from '@shared/db/schema';
 import { logError } from '@shared/logging';
+import { normalizeImageFormat } from '@shared/utils/image-content-type';
 import sharp from 'sharp';
 import { z } from 'zod';
 
@@ -224,16 +225,4 @@ export function buildGenerateImageTool(
     }
   };
   return { definition, handler, activity: generateImageActivity };
-}
-
-function normalizeImageFormat(format: string): string {
-  const normalized = format.trim().toLowerCase();
-  const subtype = normalized.startsWith('image/') ? normalized.slice('image/'.length) : normalized;
-  if (subtype === 'jpg' || subtype === 'jpe') {
-    return 'image/jpeg';
-  }
-  if (subtype === 'jpeg') {
-    return 'image/jpeg';
-  }
-  return subtype ? `image/${subtype}` : '';
 }

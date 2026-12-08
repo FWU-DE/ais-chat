@@ -205,19 +205,23 @@ async function resolveChatImageToolOptions({
     return undefined;
   }
 
-  const [imageModelError, imageModelAndApiKey] = await getModelAndApiKeyWithResult({
-    modelId: imageModel.id,
-    federalStateId: user.federalState.id,
-  });
+  // Only load references once a model is confirmed, and overlap that query with the key lookup.
+  const [imageModelAndKeyResult, references] = await Promise.all([
+    getModelAndApiKeyWithResult({
+      modelId: imageModel.id,
+      federalStateId: user.federalState.id,
+    }),
+    dbGetRecentOwnedConversationImages({
+      conversationId: conversation.id,
+      userId: user.id,
+      limit: IMAGE_REFERENCE_SLOT_LIMIT,
+    }),
+  ]);
+  const [imageModelError, imageModelAndApiKey] = imageModelAndKeyResult;
   if (imageModelError !== null) {
     return undefined;
   }
 
-  const references = await dbGetRecentOwnedConversationImages({
-    conversationId: conversation.id,
-    userId: user.id,
-    limit: IMAGE_REFERENCE_SLOT_LIMIT,
-  });
   return {
     user,
     conversation,

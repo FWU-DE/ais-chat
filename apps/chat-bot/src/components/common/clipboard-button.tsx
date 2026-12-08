@@ -67,18 +67,19 @@ export default function CopyToClipboardButton({
     try {
       if (copyContent) {
         await copyContent();
+      } else if (richClipboardAvailable && getHtml) {
+        // Start write() synchronously within the click; the HTML is resolved as a promise.
+        const htmlPromise = Promise.resolve(getHtml()).then((html) => html ?? '');
+        await clipboard.write([
+          new ClipboardItem({
+            'text/html': htmlPromise.then(
+              (html) => new Blob([html || text], { type: 'text/html' }),
+            ),
+            'text/plain': new Blob([text], { type: 'text/plain' }),
+          }),
+        ]);
       } else {
-        const html = richClipboardAvailable ? await getHtml?.() : undefined;
-        if (html) {
-          await clipboard.write([
-            new ClipboardItem({
-              'text/html': new Blob([html], { type: 'text/html' }),
-              'text/plain': new Blob([text], { type: 'text/plain' }),
-            }),
-          ]);
-        } else {
-          await clipboard.writeText(text);
-        }
+        await clipboard.writeText(text);
       }
       setIsCopied(true);
       toast.success(t('copy-clipboard-success'));

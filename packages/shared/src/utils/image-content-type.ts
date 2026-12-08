@@ -21,3 +21,21 @@ export function getImageContentType(type: string): string {
       return 'application/octet-stream';
   }
 }
+
+const IMAGE_FORMAT_ALIASES: Record<string, string> = {
+  jpg: 'jpeg',
+  jpe: 'jpeg',
+};
+
+/**
+ * Comparison key for image formats. Aliases such as "jpg" and "jpe" map to "image/jpeg",
+ * so model support lists and input MIME types can be compared directly.
+ */
+export function normalizeImageFormat(format: string): string {
+  const normalized = format.trim().toLowerCase();
+  const subtype = normalized.startsWith('image/') ? normalized.slice('image/'.length) : normalized;
+  if (!subtype) {
+    return '';
+  }
+  return `image/${IMAGE_FORMAT_ALIASES[subtype] ?? subtype}`;
+}
