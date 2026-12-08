@@ -40,7 +40,7 @@
     "@ais-chat/eslint-config": "workspace:*",
     "@ais-chat/typescript-config": "workspace:*",
     "@dotenvx/dotenvx": "2.38.2",
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@svgr/webpack": "8.1.0",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "26.6.11",
