@@ -30,12 +30,18 @@ export async function stopShare(page: Page) {
   await expect(stopShareDialog).not.toBeVisible();
 }
 
-export async function waitForToast(page: Page, msg?: string) {
-  await page.getByLabel('Notifications (F8)').locator('li', { hasText: msg }).waitFor();
+// The toast region label is localized, e.g. "Benachrichtigungen (F8)"
+function getToastRegion(page: Page) {
+  return page.getByRole('region', { name: /\(F8\)$/ });
 }
 
+export async function waitForToast(page: Page, msg?: string) {
+  await getToastRegion(page).locator('li', { hasText: msg }).waitFor();
+}
+
+// Success toasts auto-close after 13 seconds, error toasts must be closed manually
 export async function waitForToastDisappear(page: Page) {
-  await expect(page.getByLabel('Notifications (F8)').locator('li')).toBeHidden();
+  await expect(getToastRegion(page).locator('li')).toBeHidden({ timeout: 15_000 });
 }
 
 export async function waitForChatHistory(page: Page) {

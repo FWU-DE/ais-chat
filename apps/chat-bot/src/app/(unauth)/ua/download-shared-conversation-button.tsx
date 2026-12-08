@@ -3,6 +3,7 @@
 import { BoxArrowDownIcon } from '@phosphor-icons/react';
 import { formatDateToDayMonthYear } from '@shared/utils/date';
 import { Button } from '@ui/components/button';
+import { ActionTooltip } from '@ui/components/tooltip';
 import { useTranslations } from 'next-intl';
 import React from 'react';
 
@@ -123,41 +124,45 @@ export default function DownloadSharedConversationButton({
 
   if (primaryButton) {
     return (
-      <Button
-        variant={showText ? 'outline' : 'ghost'}
-        size={showText ? 'default' : 'icon-round'}
-        className="text-primary"
-        title={tCommon('conversation-download')}
-        onClick={handleDownload}
-        disabled={disabled}
-      >
-        <div className="flex items-center gap-1">
-          {isLoading ? (
-            <Spinner className="p-2 size-8" />
-          ) : (
-            <BoxArrowDownIcon className="size-6 text-primary" />
-          )}
-          {showText && tCommon('conversation-download')}
-        </div>
-      </Button>
+      <ActionTooltip label={tCommon('conversation-download')}>
+        <Button
+          variant={showText ? 'outline' : 'ghost'}
+          size={showText ? 'default' : 'icon-round'}
+          className="text-primary"
+          aria-label={tCommon('conversation-download')}
+          onClick={handleDownload}
+          disabled={disabled}
+        >
+          <div className="flex items-center gap-1">
+            {isLoading ? (
+              <Spinner className="p-2 size-8" />
+            ) : (
+              <BoxArrowDownIcon className="size-6 text-primary" />
+            )}
+            {showText && tCommon('conversation-download')}
+          </div>
+        </Button>
+      </ActionTooltip>
     );
   }
 
   return (
-    <Button
-      variant={showText ? 'outline' : 'ghost'}
-      size={showText ? 'default' : 'icon-round'}
-      className="text-primary"
-      title={tCommon('conversation-download')}
-      onClick={handleDownload}
-      disabled={disabled}
-    >
-      {isLoading ? (
-        <Spinner className="p-2 size-8" />
-      ) : (
-        <BoxArrowDownIcon className="size-6 text-primary" />
-      )}
-      {showText && tCommon('conversation-download')}
-    </Button>
+    <ActionTooltip label={tCommon('conversation-download')}>
+      <Button
+        variant={showText ? 'outline' : 'ghost'}
+        size={showText ? 'default' : 'icon-round'}
+        className="text-primary"
+        aria-label={tCommon('conversation-download')}
+        onClick={handleDownload}
+        disabled={disabled}
+      >
+        {isLoading ? (
+          <Spinner className="p-2 size-8" />
+        ) : (
+          <BoxArrowDownIcon className="size-6 text-primary" />
+        )}
+        {showText && tCommon('conversation-download')}
+      </Button>
+    </ActionTooltip>
   );
 }

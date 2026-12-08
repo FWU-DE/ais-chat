@@ -16,6 +16,7 @@ import {
   DialogTrigger,
 } from '@ui/components/dialog';
 import { Slider } from '@ui/components/slider';
+import { ActionTooltip } from '@ui/components/tooltip';
 import { useTranslations } from 'next-intl';
 import type { Ref } from 'react';
 
@@ -103,55 +104,59 @@ function PlotActions({
 
   return (
     <div className="flex gap-1">
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        title={tCommon('plot.zoom-in')}
-        aria-label={tCommon('plot.zoom-in')}
-        className="text-primary"
-        onClick={onZoomIn}
-      >
-        <MagnifyingGlassPlusIcon className="size-5 text-primary" />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        title={tCommon('plot.zoom-out')}
-        aria-label={tCommon('plot.zoom-out')}
-        className="text-primary"
-        onClick={onZoomOut}
-      >
-        <MagnifyingGlassMinusIcon className="size-5 text-primary" />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        title={tCommon('plot.download-png')}
-        aria-label={tCommon('plot.download-png')}
-        data-testid="plot-download-png"
-        className="text-primary"
-        onClick={() => {
-          const svg = container?.querySelector('svg');
-          if (svg !== null && svg !== undefined) downloadPng(svg, 'graph');
-        }}
-      >
-        <DownloadSimpleIcon className="size-5 text-primary" />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        title={tCommon('plot.reset')}
-        aria-label={tCommon('plot.reset')}
-        data-testid="plot-reset"
-        className="text-primary"
-        onClick={onReset}
-      >
-        <ArrowCounterClockwiseIcon className="size-5 text-primary" />
-      </Button>
+      <ActionTooltip label={tCommon('plot.zoom-in')}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={tCommon('plot.zoom-in')}
+          className="text-primary"
+          onClick={onZoomIn}
+        >
+          <MagnifyingGlassPlusIcon className="size-5 text-primary" />
+        </Button>
+      </ActionTooltip>
+      <ActionTooltip label={tCommon('plot.zoom-out')}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={tCommon('plot.zoom-out')}
+          className="text-primary"
+          onClick={onZoomOut}
+        >
+          <MagnifyingGlassMinusIcon className="size-5 text-primary" />
+        </Button>
+      </ActionTooltip>
+      <ActionTooltip label={tCommon('plot.download-png')}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={tCommon('plot.download-png')}
+          data-testid="plot-download-png"
+          className="text-primary"
+          onClick={() => {
+            const svg = container?.querySelector('svg');
+            if (svg !== null && svg !== undefined) downloadPng(svg, 'graph');
+          }}
+        >
+          <DownloadSimpleIcon className="size-5 text-primary" />
+        </Button>
+      </ActionTooltip>
+      <ActionTooltip label={tCommon('plot.reset')}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={tCommon('plot.reset')}
+          data-testid="plot-reset"
+          className="text-primary"
+          onClick={onReset}
+        >
+          <ArrowCounterClockwiseIcon className="size-5 text-primary" />
+        </Button>
+      </ActionTooltip>
     </div>
   );
 }
@@ -189,20 +194,21 @@ export function PlotFrame({
       <div className="flex items-start justify-between gap-2">
         <figcaption className="font-semibold">{plotLabel}</figcaption>
         <Dialog open={isFullscreen} onOpenChange={onFullscreenChange}>
-          <DialogTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              title={tCommon('plot.fullscreen')}
-              aria-label={tCommon('plot.fullscreen')}
-              aria-pressed={isFullscreen}
-              data-testid="plot-fullscreen-toggle"
-              className="-mt-1 shrink-0 text-primary"
-            >
-              <CornersOutIcon className="size-5 text-primary" />
-            </Button>
-          </DialogTrigger>
+          <ActionTooltip label={tCommon('plot.fullscreen')}>
+            <DialogTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={tCommon('plot.fullscreen')}
+                aria-pressed={isFullscreen}
+                data-testid="plot-fullscreen-toggle"
+                className="-mt-1 shrink-0 text-primary"
+              >
+                <CornersOutIcon className="size-5 text-primary" />
+              </Button>
+            </DialogTrigger>
+          </ActionTooltip>
           <DialogContent variant="lg" showCloseButton aria-describedby={undefined}>
             <DialogHeader>
               <DialogTitle className="text-base font-semibold">{plotLabel}</DialogTitle>

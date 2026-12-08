@@ -1,5 +1,11 @@
 {
   "common": {
+    "toast": {
+      "close": "Закрыть уведомление",
+      "region": "Уведомления ({hotkey})",
+      "success-prefix": "Успешно:",
+      "error-prefix": "Ошибка:"
+    },
     "delete": "Удалить",
     "cancel": "Отменить",
     "information-disclaimer": "AIS.chat может допускать ошибки. Относись критически и проверяй всю информацию.",

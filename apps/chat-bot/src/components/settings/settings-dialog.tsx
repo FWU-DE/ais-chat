@@ -145,7 +145,7 @@ function SettingsDialogContent({
         <CopyToClipboardButton
           text={userId}
           aria-label={t('copy-user-id')}
-          title={t('copy-user-id')}
+          tooltip={t('copy-user-id')}
         />
       </div>
       <DialogFooter>

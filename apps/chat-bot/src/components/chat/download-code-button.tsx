@@ -2,6 +2,7 @@
 
 import { DownloadSimpleIcon } from '@phosphor-icons/react';
 import { Button } from '@ui/components/button';
+import { ActionTooltip } from '@ui/components/tooltip';
 import { useTranslations } from 'next-intl';
 
 import { useToast } from '@/components/common/toast';
@@ -31,17 +32,18 @@ export default function DownloadCodeButton({ code, language, title }: DownloadCo
   const label = t('code-download');
 
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon-sm"
-      aria-label={label}
-      title={label}
-      data-testid="download-code"
-      onClick={handleDownload}
-      className="text-primary"
-    >
-      <DownloadSimpleIcon className="size-4" aria-hidden="true" />
-    </Button>
+    <ActionTooltip label={label}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={label}
+        data-testid="download-code"
+        onClick={handleDownload}
+        className="text-primary"
+      >
+        <DownloadSimpleIcon className="size-4" aria-hidden="true" />
+      </Button>
+    </ActionTooltip>
   );
 }

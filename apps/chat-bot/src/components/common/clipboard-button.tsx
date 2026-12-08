@@ -2,6 +2,7 @@
 
 import { CheckIcon, CopyIcon } from '@phosphor-icons/react';
 import { Button } from '@ui/components/button';
+import { ActionTooltip } from '@ui/components/tooltip';
 import { useTranslations } from 'next-intl';
 import type { ComponentProps, ReactNode } from 'react';
 import React from 'react';
@@ -18,7 +19,8 @@ type CopyToClipboardButtonProps = {
   variant?: ComponentProps<typeof Button>['variant'];
   size?: ComponentProps<typeof Button>['size'];
   'aria-label'?: string;
-  title?: string;
+  /** Visible tooltip shown on hover and keyboard focus */
+  tooltip?: string;
   defaultIcons?: boolean;
 };
 
@@ -38,7 +40,7 @@ export default function CopyToClipboardButton({
   variant = 'ghost',
   size = 'icon-round',
   'aria-label': ariaLabel,
-  title,
+  tooltip,
   defaultIcons = true,
 }: CopyToClipboardButtonProps) {
   const toast = useToast();
@@ -82,13 +84,12 @@ export default function CopyToClipboardButton({
     }
   };
 
-  return (
+  const button = (
     <Button
       type="button"
       variant={variant}
       size={size}
       aria-label={ariaLabel ?? t('copy-clipboard')}
-      title={title}
       data-testid="copy-to-clipboard"
       onClick={handleCopy}
       className="text-primary"
@@ -102,4 +103,6 @@ export default function CopyToClipboardButton({
       {children}
     </Button>
   );
+
+  return tooltip ? <ActionTooltip label={tooltip}>{button}</ActionTooltip> : button;
 }

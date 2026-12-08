@@ -122,7 +122,6 @@ export function OfficialSharingCheckbox({
     <div className="flex items-center gap-2">
       <Checkbox
         id="official-sharing-checkbox"
-        aria-label={t('official')}
         data-testid="official-sharing-checkbox"
         checked={officialSharing.isGlobal}
         disabled={disabled || officialSharing.isPending}

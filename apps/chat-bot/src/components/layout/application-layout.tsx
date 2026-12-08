@@ -4,6 +4,7 @@ import type { InfoBanner } from '@shared/info-banners/info-banner';
 import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 
 import type { UserAndContext } from '@/auth/types';
+import { MAIN_CONTENT_ID } from '@/components/common/skip-link';
 import { HeaderExtensionProvider } from '@/components/hooks/use-header-extension';
 import ActiveInfoBanners from '@/components/info-banners/active-info-banners';
 import { ApplicationHeader } from '@/components/layout/application-header';
@@ -42,7 +43,9 @@ export function ApplicationLayout({
           <div className="relative min-h-0 flex-1">
             <main
               ref={mainScrollContainerRef}
-              className="min-h-0 w-full mx-auto h-full overflow-auto"
+              id={MAIN_CONTENT_ID}
+              tabIndex={-1}
+              className="min-h-0 w-full mx-auto h-full overflow-auto focus:outline-none"
             >
               {children}
             </main>

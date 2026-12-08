@@ -15,10 +15,21 @@
     "terms-of-use": "Nutzungsbedingungen"
   },
   "common": {
+    "toast": {
+      "close": "Meldung schließen",
+      "region": "Benachrichtigungen ({hotkey})",
+      "success-prefix": "Erfolg:",
+      "error-prefix": "Fehler:"
+    },
     "page-titles": {
       "chat": "Chat",
       "login": "Anmelden",
       "login-error": "Anmeldung fehlgeschlagen"
+    },
+    "login": {
+      "or": "oder",
+      "more-options": "Weitere Anmeldemöglichkeiten",
+      "vidis-login": "Mit VIDIS einloggen"
     },
     "logout": "Abmelden",
     "close": "Schließen",
@@ -37,7 +48,7 @@
     "no-language-model-available": "Kein Sprachmodell verfügbar",
     "energy-efficient-model": "Energieeffizientes Modell",
     "new-badge": "Neu",
-    "conversation-download": "Konversation herunterladen",
+    "conversation-download": "Chat als Word-Datei herunterladen",
     "send-message-placeholder": "Wie kann ich Dir helfen?",
     "information-disclaimer": "AIS.chat kann Fehler machen. Sei kritisch und überprüfe alle Informationen.",
     "character-limit-reached": "Zeichenlimit erreicht",
@@ -103,8 +114,16 @@
     "please-select": "Bitte auswählen",
     "sidebar-toggle-close": "Seitenleiste schließen",
     "sidebar-toggle-open": "Seitenleiste öffnen",
-    "profile-dropdown": "Profil-Dropdown",
-    "profile-picture": "Profilbild"
+    "profile-dropdown": "Profilmenü",
+    "profile": "Profil",
+    "more-actions": "Weitere Aktionen",
+    "profile-picture": "Profilbild",
+    "skip-to-content": "Zum Hauptinhalt springen",
+    "opens-in-new-tab": "(öffnet in neuem Tab)",
+    "model-select": {
+      "text": "Sprachmodellauswahl",
+      "image": "Bildmodellauswahl"
+    }
   },
   "chat": {
     "send-message": "Nachricht abschicken",
@@ -223,7 +242,9 @@
       "main-navigation": "Hauptnavigation",
       "chat-history": "Chat-Verlauf",
       "close-sidebar": "Seitenleiste schließen",
-      "open-sidebar": "Seitenleiste öffnen"
+      "open-sidebar": "Seitenleiste öffnen",
+      "mobile-title": "Seitenleiste",
+      "mobile-description": "Navigation und Chat-Verlauf"
     },
     "new-chat": "Neuer Chat",
     "new-image": "Neues Bild",

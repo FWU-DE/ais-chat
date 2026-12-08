@@ -31,18 +31,30 @@ import LogoWithName from '@/assets/logo-with-name.svg';
 
 import { AppMenuItem } from './app-menu-item';
 import { ChatHistory } from './chat-history';
+import {
+  focusElementAfterRender,
+  SIDEBAR_CLOSE_BUTTON_ID,
+  SIDEBAR_OPEN_BUTTON_ID,
+} from './collapsible-sidebar';
 type AppSidebarProps = {
   federalState: FederalStateModel;
   user: UserModel;
 };
 
 export function AppSidebar({ federalState, user }: AppSidebarProps) {
-  const { toggleSidebar, open } = useSidebar();
+  const { toggleSidebar, open, isMobile } = useSidebar();
   const t = useTranslations('sidebar');
   const [sidebarContentEl, setSidebarContentEl] = useState<HTMLDivElement | null>(null);
 
+  function handleToggle() {
+    toggleSidebar();
+    if (open && !isMobile) {
+      focusElementAfterRender(SIDEBAR_OPEN_BUTTON_ID);
+    }
+  }
+
   return (
-    <Sidebar>
+    <Sidebar mobileTitle={t('aria.mobile-title')} mobileDescription={t('aria.mobile-description')}>
       <div className="flex h-full min-h-0 flex-col p-2">
         <SidebarHeader>
           <div className="p-2 flex justify-end gap-2">
@@ -50,14 +62,15 @@ export function AppSidebar({ federalState, user }: AppSidebarProps) {
               <LogoWithName className="h-7 text-primary" />
             </Link>
             <Button
+              id={SIDEBAR_CLOSE_BUTTON_ID}
               variant="toggle"
               size="icon-round"
               className="text-primary -mt-1"
-              onClick={toggleSidebar}
+              onClick={handleToggle}
               aria-label={open ? t('aria.close-sidebar') : t('aria.open-sidebar')}
               aria-expanded={open}
             >
-              <SidebarSimpleIcon className="size-6" />
+              <SidebarSimpleIcon className="size-6" aria-hidden="true" />
             </Button>
           </div>
         </SidebarHeader>

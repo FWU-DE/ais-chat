@@ -1,4 +1,5 @@
 import { Button } from '@ui/components/button';
+import { ActionTooltip } from '@ui/components/tooltip';
 import { useTranslations } from 'next-intl';
 import { ChangeEvent, Dispatch, FormEvent, SetStateAction, useRef } from 'react';
 
@@ -92,7 +93,7 @@ export function ImageGenerationInputBox({
             autoFocus
             placeholder={placeholderText}
             data-testid="image-prompt-input"
-            className="w-full text-base focus:outline-hidden bg-transparent max-h-40 sm:max-h-60 overflow-y-auto placeholder:text-muted-foreground py-3 px-4"
+            className="w-full text-base focus:outline-hidden bg-transparent max-h-40 sm:max-h-60 overflow-y-auto placeholder:text-placeholder py-3 px-4"
             onChange={handleInputChange}
             value={input}
             onPaste={canUploadImages ? handlePaste : undefined}
@@ -109,23 +110,38 @@ export function ImageGenerationInputBox({
                 onChange={onFileChange}
                 accept={acceptedFileExtensions}
               />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className={cn(iconClassName, 'my-2 mx-1 disabled:cursor-not-allowed')}
-                disabled={isLoading || uploadLimitReached}
-                aria-label={tFileInteraction('upload.upload-file-button')}
-                title={
+              <ActionTooltip
+                label={
                   uploadLimitReached
                     ? tFileInteraction('upload.upload-file-button-disabled', {
                         max_files: maxFiles,
                       })
                     : tFileInteraction('upload.upload-file-button')
                 }
-                data-testid="image-generation-upload-button"
               >
-                <AttachFileIcon className="sm:w-10 sm:h-10 w-8 h-8" stroke="black" />
-              </button>
+                {/* aria-disabled keeps the button focusable at the upload limit, so the tooltip stays reachable */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (uploadLimitReached) return;
+                    fileInputRef.current?.click();
+                  }}
+                  className={cn(
+                    iconClassName,
+                    'my-2 mx-1 disabled:cursor-not-allowed aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
+                  )}
+                  disabled={isLoading}
+                  aria-disabled={uploadLimitReached}
+                  aria-label={tFileInteraction('upload.upload-file-button')}
+                  data-testid="image-generation-upload-button"
+                >
+                  <AttachFileIcon
+                    className="sm:w-10 sm:h-10 w-8 h-8"
+                    stroke="black"
+                    aria-hidden="true"
+                  />
+                </button>
+              </ActionTooltip>
             </>
           )}
         </div>

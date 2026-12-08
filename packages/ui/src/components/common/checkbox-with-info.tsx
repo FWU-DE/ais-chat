@@ -37,7 +37,6 @@ export default function CheckboxWithInfo<
           <Field data-invalid={fieldState.invalid} orientation="horizontal">
             <Checkbox
               id={field.name + '-checkbox'}
-              aria-label={label}
               data-testid={testId}
               checked={field.value}
               onCheckedChange={(checked) => {

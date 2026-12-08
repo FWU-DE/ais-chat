@@ -1,3 +1,4 @@
+import { ActionTooltip } from '@ui/components/tooltip';
 import { useTranslations } from 'next-intl';
 import {
   ChangeEvent,
@@ -127,32 +128,34 @@ export function ChatInputBox({
 
   /** Either Send or StopGeneration */
   const userActionButton = isGenerating ? (
-    <button
-      type="button"
-      title={tChat('stop-generating')}
-      onClick={handleStopGeneration}
-      className={cn(
-        'p-1.5 my-2 flex items-center justify-center group disabled:cursor-not-allowed me-2',
-        iconClassName,
-      )}
-      aria-label={tChat('stop-generating')}
-    >
-      <StopIcon className={cn('w-6 h-6')} />
-    </button>
+    <ActionTooltip label={tChat('stop-generating')}>
+      <button
+        type="button"
+        onClick={handleStopGeneration}
+        className={cn(
+          'p-1.5 my-2 flex items-center justify-center group disabled:cursor-not-allowed me-2',
+          iconClassName,
+        )}
+        aria-label={tChat('stop-generating')}
+      >
+        <StopIcon className={cn('w-6 h-6')} />
+      </button>
+    </ActionTooltip>
   ) : (
-    <button
-      type="submit"
-      title={tChat('send-message')}
-      disabled={!canSubmit}
-      className={cn(
-        iconClassName,
-        'my-2 mx-2 flex items-center self-end justify-center group disabled:cursor-not-allowed text-dark-gray',
-      )}
-      aria-label={tChat('send-message')}
-      data-testid="submit-button"
-    >
-      <ArrowRightIcon className={cn('h-9 w-9')} aria-hidden="true" />
-    </button>
+    <ActionTooltip label={tChat('send-message')}>
+      <button
+        type="submit"
+        disabled={!canSubmit}
+        className={cn(
+          iconClassName,
+          'my-2 mx-2 flex items-center self-end justify-center group disabled:cursor-not-allowed text-dark-gray',
+        )}
+        aria-label={tChat('send-message')}
+        data-testid="submit-button"
+      >
+        <ArrowRightIcon className={cn('h-9 w-9')} aria-hidden="true" />
+      </button>
+    </ActionTooltip>
   );
 
   return (
@@ -179,7 +182,7 @@ export function ChatInputBox({
             /* eslint-disable-next-line jsx-a11y/no-autofocus */
             autoFocus
             placeholder={showPlaceholder ? tCommon('send-message-placeholder') : ''}
-            className="w-full text-base focus:outline-hidden max-h-40 sm:max-h-60 overflow-y-auto placeholder:text-muted-foreground p-2"
+            className="w-full text-base focus:outline-hidden max-h-40 sm:max-h-60 overflow-y-auto placeholder:text-placeholder p-2"
             onChange={handleInputChange}
             value={input}
             onKeyDown={handleSubmitOnEnter}

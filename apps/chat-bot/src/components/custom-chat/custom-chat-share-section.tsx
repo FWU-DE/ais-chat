@@ -106,7 +106,6 @@ export default function CustomShareSection<T extends FieldValues>({
               <div className="flex items-center gap-2">
                 <Checkbox
                   id={communityField.name + '-checkbox'}
-                  aria-label={t('community')}
                   data-testid="community-sharing-checkbox"
                   checked={communityField.value}
                   disabled={suspended || isBusy}

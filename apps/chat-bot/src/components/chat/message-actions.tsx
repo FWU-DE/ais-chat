@@ -1,5 +1,6 @@
 import { TextTIcon, TextTSlashIcon } from '@phosphor-icons/react';
 import { Button } from '@ui/components/button';
+import { ActionTooltip } from '@ui/components/tooltip';
 import { useTranslations } from 'next-intl';
 
 import { type AiActivityStep } from '@/types/ai-activity';
@@ -70,7 +71,7 @@ export function MessageActions({
         text={plainText}
         getHtml={getHtml}
         size="icon-sm"
-        title={tCommon('message-copy')}
+        tooltip={tCommon('message-copy')}
         aria-label={tCommon('message-copy')}
       />
       {conversationId !== undefined &&
@@ -83,36 +84,41 @@ export function MessageActions({
           />
         )}
       {isLastMessage && canRegenerateMessage && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          type="button"
-          title={tCommon('regenerate-message-button')}
-          onClick={() => regenerateMessage()}
-          className="text-primary"
-          data-testid="regenerate-message-button"
-        >
-          <ReloadIcon className="size-5 text-primary" />
-        </Button>
+        <ActionTooltip label={tCommon('regenerate-message-button')}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            type="button"
+            aria-label={tCommon('regenerate-message-button')}
+            onClick={() => regenerateMessage()}
+            className="text-primary"
+            data-testid="regenerate-message-button"
+          >
+            <ReloadIcon className="size-5 text-primary" />
+          </Button>
+        </ActionTooltip>
       )}
       {speechOnly && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          type="button"
-          onClick={onToggleText}
-          title={isTextVisible ? tCommon('hide-message-text') : tCommon('show-message-text')}
-          aria-label={isTextVisible ? tCommon('hide-message-text') : tCommon('show-message-text')}
-          aria-pressed={isTextVisible}
-          className="text-primary"
-          data-testid="toggle-message-text-button"
+        <ActionTooltip
+          label={isTextVisible ? tCommon('hide-message-text') : tCommon('show-message-text')}
         >
-          {isTextVisible ? (
-            <TextTSlashIcon className="size-4 text-primary" />
-          ) : (
-            <TextTIcon className="size-4 text-primary" />
-          )}
-        </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            type="button"
+            onClick={onToggleText}
+            aria-label={isTextVisible ? tCommon('hide-message-text') : tCommon('show-message-text')}
+            aria-pressed={isTextVisible}
+            className="text-primary"
+            data-testid="toggle-message-text-button"
+          >
+            {isTextVisible ? (
+              <TextTSlashIcon className="size-4 text-primary" />
+            ) : (
+              <TextTIcon className="size-4 text-primary" />
+            )}
+          </Button>
+        </ActionTooltip>
       )}
       <ShowAudioPlayerButton
         isSpeechModelEnabled={isSpeechModelEnabled}

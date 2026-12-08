@@ -24,7 +24,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@ui/components/dialog';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@ui/components/tooltip';
+import { ActionTooltip, Tooltip, TooltipContent, TooltipTrigger } from '@ui/components/tooltip';
 import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 
@@ -213,32 +213,33 @@ function ActivityStep({ step, isLast }: { step: AiActivityStep; isLast: boolean 
               const failedIconId = `ai-activity-link-failed-${stepId}-${index}`;
               return (
                 <li key={`${link.url}-${index}`}>
-                  <a
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex w-full items-center gap-3 rounded-lg px-3 py-1.5 hover:bg-background-2"
-                    title={link.title}
-                    aria-label={t('open-source', { source: link.title })}
-                    aria-describedby={link.failed ? failedIconId : undefined}
-                  >
-                    <span className="flex min-w-0 flex-1 items-center gap-1">
-                      {link.failed && (
-                        <XCircleIcon
-                          id={failedIconId}
-                          role="img"
-                          aria-label={t('failed')}
-                          className="size-4 shrink-0 text-error"
-                        />
-                      )}
-                      <span className="min-w-0 flex-1 truncate text-sm text-black">
-                        {link.title}
+                  <ActionTooltip label={link.title}>
+                    <a
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex w-full items-center gap-3 rounded-lg px-3 py-1.5 hover:bg-background-2"
+                      aria-label={t('open-source', { source: link.title })}
+                      aria-describedby={link.failed ? failedIconId : undefined}
+                    >
+                      <span className="flex min-w-0 flex-1 items-center gap-1">
+                        {link.failed && (
+                          <XCircleIcon
+                            id={failedIconId}
+                            role="img"
+                            aria-label={t('failed')}
+                            className="size-4 shrink-0 text-error"
+                          />
+                        )}
+                        <span className="min-w-0 flex-1 truncate text-sm text-black">
+                          {link.title}
+                        </span>
                       </span>
-                    </span>
-                    <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-primary/15 bg-primary/8 px-2 text-[13px] font-medium leading-none text-primary">
-                      {getLinkDomain(link.url)}
-                    </span>
-                  </a>
+                      <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-primary/15 bg-primary/8 px-2 text-[13px] font-medium leading-none text-primary">
+                        {getLinkDomain(link.url)}
+                      </span>
+                    </a>
+                  </ActionTooltip>
                 </li>
               );
             })}
@@ -280,17 +281,13 @@ export function AiActivityDialog({ steps }: { steps: AiActivityStep[] }) {
 
   return (
     <Dialog>
-      <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-primary"
-          title={t('toggle')}
-          aria-label={t('toggle')}
-        >
-          <SparkleIcon className="size-4" />
-        </Button>
-      </DialogTrigger>
+      <ActionTooltip label={t('toggle')}>
+        <DialogTrigger asChild>
+          <Button variant="ghost" size="icon-sm" className="text-primary" aria-label={t('toggle')}>
+            <SparkleIcon className="size-4" />
+          </Button>
+        </DialogTrigger>
+      </ActionTooltip>
       <DialogContent className="gap-5" showCloseButton>
         <DialogHeader>
           <DialogTitle>{t('title')}</DialogTitle>
@@ -326,7 +323,6 @@ export function AiActivityPanel({
         onClick={() => setIsOpen((current) => !current)}
         aria-expanded={isOpen}
         aria-controls={panelId}
-        title={t('toggle')}
         data-testid={`ai-activity-toggle-${messageIndex}`}
       >
         <span>{t('title')}</span>

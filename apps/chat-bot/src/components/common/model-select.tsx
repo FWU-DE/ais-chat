@@ -3,6 +3,7 @@
 import type { LlmModel } from '@ais-chat/api-database';
 import { Separator } from '@ui/components/separator';
 import { useSearchParams } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import React, { startTransition } from 'react';
 
 import { useCustomPathname } from '@/hooks/use-custom-pathname';
@@ -34,6 +35,7 @@ export default function ModelSelect({
 }: ModelSelectProps) {
   const pathname = useCustomPathname();
   const searchParams = useSearchParams();
+  const t = useTranslations('common.model-select');
 
   async function handleSelectModel(model: LlmModel) {
     startTransition(async () => {
@@ -67,7 +69,7 @@ export default function ModelSelect({
       <HeaderMainMenuItem
         caption={label}
         triggerLabel={currentSelectedModel?.displayName ?? noModelsLabel}
-        triggerAriaLabel={`Select ${modelType} Model Dropdown`}
+        triggerAriaLabel={t(modelType)}
         isDropdownEnabled={selectableModels.length > 0}
         mainMenuItemTestId={`main-menu-item-${modelType}-model-dropdown`}
         selectedMenuItemTestId={`main-menu-item-${modelType}-model-selected`}
@@ -78,7 +80,6 @@ export default function ModelSelect({
           return (
             <React.Fragment key={model.id}>
               <HeaderMenuItem
-                aria-label={`Select ${model.name} Model`}
                 data-testid={`menu-item-${model.displayName}`}
                 onClick={() => {
                   handleSelectModel(model);

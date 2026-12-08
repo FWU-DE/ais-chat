@@ -4,6 +4,7 @@ import { CopyIcon, DownloadSimpleIcon } from '@phosphor-icons/react';
 import { logError } from '@shared/logging';
 import { Button } from '@ui/components/button';
 import { Switch } from '@ui/components/switch';
+import { ActionTooltip } from '@ui/components/tooltip';
 import { useTranslations } from 'next-intl';
 import React from 'react';
 
@@ -96,28 +97,30 @@ export function ImageActionButtons({
   return (
     <div className="flex mt-1.5 items-center justify-between">
       <div className="flex">
-        <Button
-          onClick={handleCopyImage}
-          variant="ghost"
-          size="icon-sm"
-          title={t('copy-image-tooltip')}
-          aria-label={t('copy-image-tooltip')}
-          data-testid="image-copy-button"
-          disabled={!isImageReady}
-        >
-          <CopyIcon />
-        </Button>
-        <Button
-          onClick={handleDownloadImage}
-          variant="ghost"
-          size="icon-sm"
-          title={t('download-image-tooltip')}
-          aria-label={t('download-image-tooltip')}
-          data-testid="image-download-button"
-          disabled={!isImageReady}
-        >
-          <DownloadSimpleIcon />
-        </Button>
+        <ActionTooltip label={t('copy-image-tooltip')}>
+          <Button
+            onClick={handleCopyImage}
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t('copy-image-tooltip')}
+            data-testid="image-copy-button"
+            disabled={!isImageReady}
+          >
+            <CopyIcon />
+          </Button>
+        </ActionTooltip>
+        <ActionTooltip label={t('download-image-tooltip')}>
+          <Button
+            onClick={handleDownloadImage}
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t('download-image-tooltip')}
+            data-testid="image-download-button"
+            disabled={!isImageReady}
+          >
+            <DownloadSimpleIcon />
+          </Button>
+        </ActionTooltip>
       </div>
       <label className="flex items-center gap-2 text-sm cursor-pointer">
         <Switch

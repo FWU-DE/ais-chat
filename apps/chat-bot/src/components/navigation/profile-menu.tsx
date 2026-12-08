@@ -6,6 +6,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@ui/components/dropdown-menu';
+import { ActionTooltip } from '@ui/components/tooltip';
 import { useTranslations } from 'next-intl';
 import type { RefObject } from 'react';
 import React from 'react';
@@ -31,19 +32,20 @@ export default function ProfileMenu({
 
   return (
     <DropdownMenu open={isDropdownOpen} onOpenChange={setIsDropdownOpen}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          ref={triggerRef}
-          variant="ghost"
-          size="icon-round"
-          aria-label={t('profile-dropdown')}
-          data-testid="profile-dropdown"
-          className="text-primary"
-          title="Profil"
-        >
-          <UserIcon className="size-8" />
-        </Button>
-      </DropdownMenuTrigger>
+      <ActionTooltip label={t('profile')}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            ref={triggerRef}
+            variant="ghost"
+            size="icon-round"
+            aria-label={t('profile-dropdown')}
+            data-testid="profile-dropdown"
+            className="text-primary"
+          >
+            <UserIcon className="size-8" />
+          </Button>
+        </DropdownMenuTrigger>
+      </ActionTooltip>
       <DropdownMenuContent
         align="end"
         sideOffset={10}

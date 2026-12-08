@@ -1,3 +1,4 @@
+import { ActionTooltip } from '@ui/components/tooltip';
 import { useTranslations } from 'next-intl';
 import React from 'react';
 
@@ -46,8 +47,13 @@ export default function UploadFileButton({
   const isUploadLimitReached = totalNumberOfFiles >= NUMBER_OF_FILES_LIMIT;
 
   function handleUploadClick() {
+    if (isUploadLimitReached) return;
     fileInputRef.current?.click();
   }
+
+  const tooltipLabel = isUploadLimitReached
+    ? t('upload.upload-file-button-disabled', { max_files: NUMBER_OF_FILES_LIMIT })
+    : t('upload.upload-file-button');
 
   return (
     <>
@@ -59,24 +65,22 @@ export default function UploadFileButton({
         onChange={handleFileChange}
         accept={allowedFileExtensions.map((extension) => `.${extension}`).join(',')}
       />
-      <button
-        onClick={handleUploadClick}
-        className={cn(className, 'disabled:cursor-not-allowed')}
-        disabled={isUploadLimitReached}
-        type="button"
-        aria-label={t('upload.upload-input-aria-label')}
-        title={
-          isUploadLimitReached
-            ? t('upload.upload-file-button-disabled', { max_files: NUMBER_OF_FILES_LIMIT })
-            : t('upload.upload-file-button')
-        }
-      >
-        <AttachFileIcon
-          className={cn('sm:w-10 sm:h-10 w-8 h-8')}
-          stroke="black"
-          aria-hidden="true"
-        />
-      </button>
+      {/* aria-disabled instead of disabled keeps the button focusable, so the tooltip explaining the limit stays reachable */}
+      <ActionTooltip label={tooltipLabel}>
+        <button
+          onClick={handleUploadClick}
+          className={cn(className, 'aria-disabled:cursor-not-allowed aria-disabled:opacity-50')}
+          aria-disabled={isUploadLimitReached}
+          type="button"
+          aria-label={t('upload.upload-input-aria-label')}
+        >
+          <AttachFileIcon
+            className={cn('sm:w-10 sm:h-10 w-8 h-8')}
+            stroke="black"
+            aria-hidden="true"
+          />
+        </button>
+      </ActionTooltip>
     </>
   );
 }

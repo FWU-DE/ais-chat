@@ -54,11 +54,12 @@
 
     --muted: #f1f5f9ff;
     --muted-foreground: #64748bff;
+    --placeholder: #617187;
 
     --accent: #f1f5f9ff;
     --accent-foreground: #0f172aff;
 
-    --destructive: #ef4444ff;
+    --destructive: #d53d3d;
     --destructive-foreground: #f8fafcff;
 
     --success: #02a59bff;
@@ -99,6 +100,7 @@
 
     --muted: #1e293bff;
     --muted-foreground: #94a3b8ff;
+    --placeholder: #94a3b8ff;
 
     --accent: #1e293bff;
     --accent-foreground: #f8fafcff;
@@ -186,6 +188,7 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-placeholder: var(--placeholder);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
@@ -282,6 +285,21 @@
 
   to {
     transform: translateX(calc(100% + var(--viewport-padding)));
+  }
+}
+
+/* Checkmark for the native checkbox component (input with appearance: none) */
+@utility checkbox-checkmark {
+  &:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 0.875rem;
+  }
+
+  /* Fall back to the native rendering in Windows high contrast mode */
+  @media (forced-colors: active) {
+    appearance: auto;
   }
 }
 

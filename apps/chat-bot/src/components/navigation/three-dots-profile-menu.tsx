@@ -9,6 +9,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@ui/components/dropdown-menu';
+import { ActionTooltip } from '@ui/components/tooltip';
+import { useTranslations } from 'next-intl';
 import type { RefObject } from 'react';
 import React from 'react';
 
@@ -32,23 +34,25 @@ export function ThreeDotsProfileMenu({
   onOpenTokenVolume?: () => void;
   triggerRef?: RefObject<HTMLButtonElement | null>;
 }) {
+  const tCommon = useTranslations('common');
   const [isDropdownOpen, setIsDropdownOpen] = React.useState(false);
 
   return (
     <DropdownMenu open={isDropdownOpen} onOpenChange={setIsDropdownOpen}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          ref={triggerRef}
-          variant="ghost"
-          size="icon-round"
-          type="button"
-          aria-label="More actions"
-          title="More actions"
-          className="text-primary"
-        >
-          <DotsThreeIcon weight="bold" className="size-6" />
-        </Button>
-      </DropdownMenuTrigger>
+      <ActionTooltip label={tCommon('more-actions')}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            ref={triggerRef}
+            variant="ghost"
+            size="icon-round"
+            type="button"
+            aria-label={tCommon('more-actions')}
+            className="text-primary"
+          >
+            <DotsThreeIcon weight="bold" className="size-6" />
+          </Button>
+        </DropdownMenuTrigger>
+      </ActionTooltip>
       <DropdownMenuContent
         align="end"
         sideOffset={10}

@@ -128,31 +128,51 @@ function FieldLabel({
     tooltip?: string;
     labelAction?: React.ReactNode;
   }) {
+  const labelText = (
+    <span
+      data-slot="field-label-text"
+      className={cn('inline-flex items-center', required && 'gap-0.5')}
+    >
+      {children}
+      {required && (
+        <span aria-hidden="true" className="text-destructive">
+          *
+        </span>
+      )}
+    </span>
+  );
+
+  const labelClassName = cn(
+    fieldLabelVariants({ size }),
+    'group/field-label peer/field-label flex w-fit gap-0 leading-snug group-data-[disabled=true]/field:opacity-50',
+    'has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col has-[>[data-slot=field]]:rounded-md has-[>[data-slot=field]]:border [&>*]:data-[slot=field]:p-4',
+    'has-data-[state=checked]:bg-primary/5 has-data-[state=checked]:border-primary dark:has-data-[state=checked]:bg-primary/10',
+    'has-checked:bg-primary/5 has-checked:border-primary dark:has-checked:bg-primary/10',
+  );
+
+  if (!tooltip && !labelAction) {
+    return (
+      <Label data-slot="field-label" className={cn(labelClassName, className)} {...props}>
+        {labelText}
+      </Label>
+    );
+  }
+
+  // Tooltip and label action are interactive, so they are rendered next to the <label> instead of
+  // inside it. This keeps the label's accessible name clean and avoids nested interactive content.
   return (
-    <Label
+    <div
       data-slot="field-label"
       className={cn(
-        fieldLabelVariants({ size }),
-        'group/field-label peer/field-label flex w-fit gap-0 leading-snug group-data-[disabled=true]/field:opacity-50',
-        'has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col has-[>[data-slot=field]]:rounded-md has-[>[data-slot=field]]:border [&>*]:data-[slot=field]:p-4',
-        'has-data-[state=checked]:bg-primary/5 has-data-[state=checked]:border-primary dark:has-data-[state=checked]:bg-primary/10',
-        labelAction && 'w-full flex-wrap items-center gap-x-2 gap-y-1',
+        'flex w-fit items-center group-data-[disabled=true]/field:opacity-50 peer-disabled:opacity-50',
+        labelAction && 'w-full flex-wrap gap-x-2 gap-y-1',
         className,
       )}
-      {...props}
     >
       <span className={cn('inline-flex items-center', labelAction && 'min-w-0 grow')}>
-        <span
-          data-slot="field-label-text"
-          className={cn('inline-flex items-center', required && 'gap-0.5')}
-        >
-          {children}
-          {required && (
-            <span aria-hidden="true" className="text-destructive">
-              *
-            </span>
-          )}
-        </span>
+        <Label data-slot="field-label-label" className={labelClassName} {...props}>
+          {labelText}
+        </Label>
         {tooltip && (
           <span data-slot="field-label-tooltip" className="ml-1 inline-flex items-center">
             <InfoTooltip tooltip={tooltip} ariaLabel={tooltip} />
@@ -160,7 +180,7 @@ function FieldLabel({
         )}
       </span>
       {labelAction && <span className="inline-flex items-center">{labelAction}</span>}
-    </Label>
+    </div>
   );
 }
 

@@ -159,7 +159,7 @@ export async function performLogin(
 export async function selectModel(page: Page, userIndex: number) {
   let successfullySelected = false;
   try {
-    const dropdownLocator = page.getByLabel('Select text Model Dropdown');
+    const dropdownLocator = page.getByLabel('Sprachmodellauswahl');
     await dropdownLocator.waitFor();
 
     const currentSelectedText = await dropdownLocator.textContent();
@@ -181,7 +181,7 @@ export async function selectModel(page: Page, userIndex: number) {
     await dropdownLocator.click();
     await page.locator(SELECTORS.DROPDOWN_WRAPPER).waitFor();
 
-    const modelLocator = page.getByLabel(`Select ${targetModel.id} Model`);
+    const modelLocator = page.locator(`[data-testid="menu-item-${targetModel.displayName}"]`);
     await modelLocator.waitFor();
 
     const changeLlmNavigation = page.waitForURL(

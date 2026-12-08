@@ -54,7 +54,7 @@ export default function SharedChatLoginForm() {
             handleInviteCodeSubmit();
           }
         }}
-        className={cn(inputFieldClassName, 'focus:border-primary placeholder:text-gray-300')}
+        className={cn(inputFieldClassName, 'focus:border-primary placeholder:text-placeholder')}
       />
       <Button type="button" size="xl" onClick={handleInviteCodeSubmit} className="mt-4">
         {t('enter-chat')}

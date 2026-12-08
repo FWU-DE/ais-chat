@@ -2,6 +2,7 @@
 
 import { DownloadSimpleIcon } from '@phosphor-icons/react';
 import { Button } from '@ui/components/button';
+import { ActionTooltip } from '@ui/components/tooltip';
 import { useTranslations } from 'next-intl';
 import React from 'react';
 
@@ -94,20 +95,21 @@ export default function DownloadConversationMessageButton({
   const label = tCommon('message-download');
 
   return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      onClick={handleDownload}
-      disabled={isLoading}
-      aria-label={label}
-      title={label}
-      className="text-primary"
-    >
-      {isLoading ? (
-        <Spinner className="p-1 size-5" />
-      ) : (
-        <DownloadSimpleIcon className="size-4 text-primary" />
-      )}
-    </Button>
+    <ActionTooltip label={label}>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        onClick={handleDownload}
+        disabled={isLoading}
+        aria-label={label}
+        className="text-primary"
+      >
+        {isLoading ? (
+          <Spinner className="p-1 size-5" />
+        ) : (
+          <DownloadSimpleIcon className="size-4 text-primary" />
+        )}
+      </Button>
+    </ActionTooltip>
   );
 }

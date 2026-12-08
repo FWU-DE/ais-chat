@@ -14,6 +14,7 @@ import React from 'react';
 
 import SessionWatcher from '@/auth/SessionWatcher';
 import { getUser, userHasCompletedTraining } from '@/auth/utils';
+import { SkipLink } from '@/components/common/skip-link';
 import { ApplicationLayout } from '@/components/layout/application-layout';
 import { federalStateDisclaimers, VERSION } from '@/components/modals/const';
 import ProductAccessModal from '@/components/modals/product-access';
@@ -78,6 +79,7 @@ export default async function ChatLayout({ children }: { children: React.ReactNo
       <FederalStateProvider federalState={federalState}>
         <UserSettingsProvider settings={settings ?? {}} speechVoices={speechVoices}>
           <SidebarProvider className="min-h-0">
+            <SkipLink />
             <LlmModelsProvider
               models={models}
               initialModelName={user.lastUsedModel ?? defaultModelName}

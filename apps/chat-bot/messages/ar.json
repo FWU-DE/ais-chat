@@ -1,5 +1,11 @@
 {
   "common": {
+    "toast": {
+      "close": "إغلاق الإشعار",
+      "region": "الإشعارات ({hotkey})",
+      "success-prefix": "تم بنجاح:",
+      "error-prefix": "خطأ:"
+    },
     "delete": "حذف",
     "cancel": "إلغاء",
     "information-disclaimer": "قد يخطئ AIS.chat. فكّر بشكل نقدي وتحقّق من جميع المعلومات.",

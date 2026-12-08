@@ -80,7 +80,7 @@ function sharingControls(container: HTMLElement) {
     root: container.querySelector('#share-settings'),
     school: container.querySelector('[data-testid="school-sharing-checkbox"]'),
     community: container.querySelector('[data-testid="community-sharing-checkbox"]'),
-    link: container.querySelector('[aria-label="link"]'),
+    link: container.querySelector('#hasLinkAccess-checkbox'),
     copyLink: container.querySelector('button[aria-label="copy-link"]'),
     author: container.querySelector('input[aria-label="author"]'),
   };

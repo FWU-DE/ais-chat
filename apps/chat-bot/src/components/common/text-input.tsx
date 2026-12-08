@@ -98,7 +98,7 @@ export function TextInput<T extends HTMLTextAreaElement | HTMLInputElement>({
   return (
     <div className={cn('flex flex-col gap-4', containerClassName, className)}>
       <label htmlFor={id} className={cn(labelClassName, 'text-sm', customLabelClassName)}>
-        {label} {props.required && <span className="text-coral">*</span>}
+        {label} {props.required && <span className="text-destructive">*</span>}
       </label>
       <div className="relative">
         {inputType === 'textarea' ? (
@@ -107,7 +107,7 @@ export function TextInput<T extends HTMLTextAreaElement | HTMLInputElement>({
               className={cn(
                 'w-full',
                 inputFieldClassName,
-                'focus:border-primary placeholder:text-gray-400',
+                'focus:border-primary placeholder:text-placeholder',
                 customInputClassName,
                 'resize-none',
                 borderErrorClass,
@@ -126,7 +126,7 @@ export function TextInput<T extends HTMLTextAreaElement | HTMLInputElement>({
               <span
                 className={cn(
                   'text-sm absolute bottom-3 right-3',
-                  currentLength === effectiveMaxLength ? 'text-coral' : 'text-primary',
+                  currentLength === effectiveMaxLength ? 'text-destructive' : 'text-primary',
                 )}
               >
                 {currentLength}/{effectiveMaxLength}
@@ -140,7 +140,7 @@ export function TextInput<T extends HTMLTextAreaElement | HTMLInputElement>({
               className={cn(
                 'w-full',
                 inputFieldClassName,
-                'focus:border-primary placeholder:text-gray-400',
+                'focus:border-primary placeholder:text-placeholder',
                 customInputClassName,
                 borderErrorClass,
                 borderLongTextClass,
@@ -158,7 +158,7 @@ export function TextInput<T extends HTMLTextAreaElement | HTMLInputElement>({
               <span
                 className={cn(
                   'text-sm absolute bottom-1/2 translate-y-1/2 right-3',
-                  currentLength === effectiveMaxLength ? 'text-coral' : 'text-primary',
+                  currentLength === effectiveMaxLength ? 'text-destructive' : 'text-primary',
                 )}
               >
                 {currentLength}/{effectiveMaxLength}

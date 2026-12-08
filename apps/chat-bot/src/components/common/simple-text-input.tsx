@@ -13,7 +13,7 @@ const SimpleTextInput = forwardRef<HTMLInputElement, SimpleTextInputProps>(
       <>
         {label && (
           <label htmlFor={id} className={cn(labelClassName, 'text-sm')}>
-            {label} {props.required && <span className="text-coral">*</span>}
+            {label} {props.required && <span className="text-destructive">*</span>}
           </label>
         )}
         <input

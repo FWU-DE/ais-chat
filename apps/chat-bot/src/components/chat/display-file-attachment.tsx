@@ -1,5 +1,6 @@
 import { DownloadSimpleIcon } from '@phosphor-icons/react';
 import { Button } from '@ui/components/button';
+import { ActionTooltip } from '@ui/components/tooltip';
 
 import { getFileNameAndFileExtension } from '@/utils/files/generic';
 import { cn } from '@/utils/tailwind';
@@ -66,17 +67,18 @@ export default function DisplayFileAttachment({
         </div>
       </div>
       {onDownload !== undefined && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={onDownload}
-          disabled={downloadDisabled}
-          aria-label={downloadLabel}
-          title={downloadLabel}
-          className="relative text-primary"
-        >
-          <DownloadSimpleIcon className="size-4" />
-        </Button>
+        <ActionTooltip label={downloadLabel}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={onDownload}
+            disabled={downloadDisabled}
+            aria-label={downloadLabel}
+            className="relative text-primary"
+          >
+            <DownloadSimpleIcon className="size-4" />
+          </Button>
+        </ActionTooltip>
       )}
     </div>
   );

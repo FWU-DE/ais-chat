@@ -12,6 +12,7 @@ import {
 import { Switch } from '@ui/components/switch';
 import { InfoTooltip } from '@ui/components/tooltip';
 import { useTranslations } from 'next-intl';
+import { useId } from 'react';
 import { Control, FieldPath, FieldValues, useController } from 'react-hook-form';
 
 import type { SpeechFields } from './speech.types';
@@ -29,6 +30,8 @@ export function SpeechEditView<TFieldValues extends FieldValues = FieldValues>(
   props: SpeechEditViewProps<TFieldValues>,
 ) {
   const t = useTranslations('custom-chat.speech');
+  const voiceSelectId = useId();
+  const speechOnlySwitchId = useId();
   const { field, fieldState } = useController({
     name: 'isSpeechEnabled' as FieldPath<TFieldValues & SpeechFields>,
     control: props.control,
@@ -58,7 +61,9 @@ export function SpeechEditView<TFieldValues extends FieldValues = FieldValues>(
 
       {isEnabled && props.voices.length > 0 && (
         <div className="flex flex-col gap-2">
-          <span className="leading-none font-medium">{t('voice-label')}</span>
+          <label htmlFor={voiceSelectId} className="leading-none font-medium w-fit">
+            {t('voice-label')}
+          </label>
           <div className="flex flex-wrap items-center gap-10">
             <div className="flex items-center gap-2">
               <Select
@@ -69,7 +74,7 @@ export function SpeechEditView<TFieldValues extends FieldValues = FieldValues>(
                 }}
               >
                 <SelectTrigger
-                  aria-label={t('voice-label')}
+                  id={voiceSelectId}
                   data-testid="speech-voice-select"
                   className="text-base"
                 >
@@ -95,10 +100,12 @@ export function SpeechEditView<TFieldValues extends FieldValues = FieldValues>(
                   speechOnlyField.onChange(checked);
                   props.onSpeechOnlyChange?.(checked);
                 }}
-                aria-label={t('speech-only-label')}
+                id={speechOnlySwitchId}
                 data-testid="speech-only-switch"
               />
-              <span className="leading-none">{t('speech-only-label')}</span>
+              <label htmlFor={speechOnlySwitchId} className="leading-none">
+                {t('speech-only-label')}
+              </label>
               <InfoTooltip tooltip={t('speech-only-tooltip')} ariaLabel={t('speech-only-label')} />
             </div>
           </div>

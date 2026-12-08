@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from '@ui/components/dropdown-menu';
 import { Spinner } from '@ui/components/spinner';
+import { ActionTooltip } from '@ui/components/tooltip';
 import { useTranslations } from 'next-intl';
 import React from 'react';
 
@@ -122,19 +123,20 @@ export default function AudioPlayer({
   return (
     <div className={cn('flex flex-col gap-1 pt-4', hidden && 'hidden', className)}>
       <div className="flex flex-row gap-2 items-center">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          disabled={status === 'loading' || (status === 'idle' && isGenerating)}
-          aria-label={label}
-          title={label}
-          onClick={() => handleButtonClick()}
-        >
-          {status === 'loading' && <Spinner />}
-          {status === 'idle' && <PlayIcon weight="fill" />}
-          {status === 'playing' && <PauseIcon weight="fill" />}
-          {status === 'paused' && <PlayIcon weight="fill" />}
-        </Button>
+        <ActionTooltip label={label}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            disabled={status === 'loading' || (status === 'idle' && isGenerating)}
+            aria-label={label}
+            onClick={() => handleButtonClick()}
+          >
+            {status === 'loading' && <Spinner />}
+            {status === 'idle' && <PlayIcon weight="fill" />}
+            {status === 'playing' && <PauseIcon weight="fill" />}
+            {status === 'paused' && <PlayIcon weight="fill" />}
+          </Button>
+        </ActionTooltip>
         <AudioWaveform
           duration={duration}
           currentTime={displayedTime}
@@ -147,28 +149,26 @@ export default function AudioPlayer({
           }}
           onSeekCancel={() => setDragValue(null)}
         />
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={!isStreamFullyLoaded}
-          aria-label={t('jump-back-5-seconds')}
-          title={t('jump-back-5-seconds')}
-          onClick={handleBack}
-        >
-          <ArrowCounterClockwiseIcon />
-          {t('5-seconds-label')}
-        </Button>
+        <ActionTooltip label={t('jump-back-5-seconds')}>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={!isStreamFullyLoaded}
+            aria-label={t('jump-back-5-seconds')}
+            onClick={handleBack}
+          >
+            <ArrowCounterClockwiseIcon />
+            {t('5-seconds-label')}
+          </Button>
+        </ActionTooltip>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              size="xs"
-              disabled={!isStreamFullyLoaded}
-              aria-label={t('playback-speed')}
-              title={t('playback-speed')}
-            >
-              {formatPlaybackRate(playbackRate)}
-            </Button>
-          </DropdownMenuTrigger>
+          <ActionTooltip label={t('playback-speed')}>
+            <DropdownMenuTrigger asChild>
+              <Button size="xs" disabled={!isStreamFullyLoaded} aria-label={t('playback-speed')}>
+                {formatPlaybackRate(playbackRate)}
+              </Button>
+            </DropdownMenuTrigger>
+          </ActionTooltip>
           <DropdownMenuContent align="end">
             <DropdownMenuRadioGroup
               value={String(playbackRate)}

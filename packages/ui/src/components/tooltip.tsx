@@ -216,4 +216,29 @@ function InfoTooltip({
   );
 }
 
-export { InfoTooltip, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger };
+type ActionTooltipProps = {
+  label: React.ReactNode;
+  children: React.ReactElement;
+  side?: React.ComponentProps<typeof TooltipPrimitive.Content>['side'];
+  align?: React.ComponentProps<typeof TooltipPrimitive.Content>['align'];
+};
+
+/**
+ * Shows a tooltip for an interactive element (e.g. an icon button) on hover and keyboard focus.
+ * Replaces native `title` tooltips. The wrapped element still needs its own accessible name.
+ * Keyboard toggling is disabled so Enter/Space keep triggering the element's own action.
+ */
+function ActionTooltip({ label, children, side, align }: ActionTooltipProps) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild disableKeyboardToggle>
+        {children}
+      </TooltipTrigger>
+      <TooltipContent side={side} align={align} sideOffset={4}>
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+export { ActionTooltip, InfoTooltip, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger };
