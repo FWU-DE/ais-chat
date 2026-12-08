@@ -15,6 +15,9 @@ ENV TURBO_TELEMETRY_DISABLED=1
 ENV PNPM_HOME=/usr/local/pnpm
 ENV PATH=$PNPM_HOME/bin:$PATH
 ENV PNPM_NO_MODIFY_PATH=1
+# get-pnpm reads the pnpm version from the packageManager field of the package.json in its working directory
+RUN --mount=type=bind,source=package.json,target=/tmp/pnpm-setup/package.json \
+    cd /tmp/pnpm-setup && npx get-pnpm@0.1.1
 
 FROM base AS builder-base
 ENV PNPM_STORE_DIR=/pnpm/store
@@ -25,8 +28,7 @@ WORKDIR /app
 
 COPY . .
 
-# setup pnpm and pnpm install in order to install turbo in the correct version
-RUN npx get-pnpm@0.1.1
+# pnpm install in order to install turbo in the correct version
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --filter . --frozen-lockfile --dev --prefer-offline
 
@@ -49,7 +51,6 @@ COPY --from=pruner /app/out/pnpm-workspace.yaml ./pnpm-workspace.yaml
 COPY --from=pruner /app/out/json/ .
 
 # First install the dependencies (as they change less often)
-RUN npx get-pnpm@0.1.1
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --prefer-offline
 
