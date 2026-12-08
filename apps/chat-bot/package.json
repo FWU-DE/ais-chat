@@ -111,7 +111,7 @@
     "@types/katex": "0.16.8",
     "@types/markdown-it": "14.2.0",
     "@types/mdast": "4.0.4",
-    "@types/node": "24.19.4",
+    "@types/node": "26.6.11",
     "@types/pg": "8.23.1",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
