@@ -12,6 +12,8 @@ export const llmModelPriceMetadataSchema = z.union([
       type: z.literal('text'),
       completionTokenPrice: z.number(),
       promptTokenPrice: z.number(),
+      cachedPromptTokenPriceInCentPer1MillionTokens: z.number().optional(),
+      cacheWriteTokenPriceInCentPer1MillionTokens: z.number().optional(),
     })
     .strict(),
   z
