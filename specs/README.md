@@ -1,17 +1,17 @@
 # Delivery workflow
 
-Each OpenCode command has a dedicated project skill. The project `/review` replaces OpenCode's built-in `/review` in this checkout. In other agents that support [Agent Skills](https://agentskills.io/), invoke the corresponding skill by name. No upstream plugin or download is required.
+OpenCode discovers these skills automatically. Mention a skill with `@` (for example, `@spec Add a plain-text chat export`). In other agents that support [Agent Skills](https://agentskills.io/), invoke the skill by name. No plugin or download is required.
 
-| Command   | Skill                                                           | What it leaves you with                |
-| --------- | --------------------------------------------------------------- | -------------------------------------- |
-| `/spec`   | [`delivery-spec`](../.agents/skills/delivery-spec/SKILL.md)     | Scope and testable criteria to approve |
-| `/plan`   | [`delivery-plan`](../.agents/skills/delivery-plan/SKILL.md)     | Ordered, verifiable slices in the spec |
-| `/build`  | [`delivery-build`](../.agents/skills/delivery-build/SKILL.md)   | One implemented and checked slice      |
-| `/test`   | [`delivery-test`](../.agents/skills/delivery-test/SKILL.md)     | Test results and any coverage gaps     |
-| `/review` | [`delivery-review`](../.agents/skills/delivery-review/SKILL.md) | Findings and a review verdict          |
-| `/ship`   | [`delivery-ship`](../.agents/skills/delivery-ship/SKILL.md)     | Merge recommendation and draft PR text |
+| Skill                                         | What it leaves you with                |
+| --------------------------------------------- | -------------------------------------- |
+| [`spec`](../.agents/skills/spec/SKILL.md)     | Scope and testable criteria to approve |
+| [`plan`](../.agents/skills/plan/SKILL.md)     | Ordered, verifiable slices in the spec |
+| [`build`](../.agents/skills/build/SKILL.md)   | One implemented and checked slice      |
+| [`test`](../.agents/skills/test/SKILL.md)     | Test results and any coverage gaps     |
+| [`review`](../.agents/skills/review/SKILL.md) | Findings and a review verdict          |
+| [`ship`](../.agents/skills/ship/SKILL.md)     | Merge recommendation and draft PR text |
 
-Start significant changes with `/spec <goal>`, then pass the spec path to later phases (for example, `/plan specs/chat-export.md`). Repeat `/build` until the plan is complete.
+Start significant changes with `@spec`, then pass the spec path to later phases (for example, `@plan specs/chat-export.md`). Repeat `@build` until the plan is complete.
 
 Use the [template](templates/spec.md) as a starting point, or see the [worked example](examples/chat-export.md) for how acceptance criteria, tasks, and verification fit together. Save live specs directly under `specs/`; templates and examples are reference material.
 

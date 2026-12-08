@@ -13,6 +13,10 @@ _Who needs this, what problem do they have, and what outcome should change?_
 
 - AC-1: _Given a starting condition, describe an observable outcome._
 
+## Decisions
+
+- _What was agreed and why. Omit this section if there were no decisions to record._
+
 ## Open questions
 
 - _Question that needs an answer, or “None.”_
@@ -21,7 +25,11 @@ _Who needs this, what problem do they have, and what outcome should change?_
 
 ## Plan
 
-- [ ] T1 — _Small end-to-end slice._ Dependencies: _none or task IDs_. Touches: _files or packages_. Covers: AC-1. Verify: _command or manual steps_.
+- [ ] T1 — _Small end-to-end task._
+  - Depends on: _None or task IDs._
+  - Touches: _Files or packages._
+  - Covers: AC-1.
+  - Verify: _Command or manual steps._
 
 ## Verification
 
