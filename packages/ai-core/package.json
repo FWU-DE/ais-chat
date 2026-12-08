@@ -36,7 +36,7 @@
     "@ais-chat/eslint-config": "workspace:*",
     "@ais-chat/typescript-config": "workspace:*",
     "@t3-oss/env-core": "0.13.11",
-    "@types/node": "24.19.4",
+    "@types/node": "26.6.11",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.8.1",
     "prettier": "3.10.1",

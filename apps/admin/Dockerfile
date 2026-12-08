@@ -7,10 +7,13 @@ ARG APP_VERSION
 ARG CI=true
 
 # Debian (glibc) build image, matching the distroless runtime
-FROM node:24.23.0-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143 AS base
+FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS base
 
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV TURBO_TELEMETRY_DISABLED=1
+
+# Node 25+ no longer bundles corepack
+RUN npm install -g corepack@0.37.0
 
 FROM base AS builder-base
 ENV PNPM_STORE_DIR=/pnpm/store
@@ -68,7 +71,7 @@ RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN \
     pnpm turbo build:envless
 
 # Final image: distroless, no shell, package manager or busybox
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:8beef58914f2d015cc01f24e8b004761363b7613163049cb7b751eb475cfe5a7 AS runner
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:856db4bb580bcae43603aeba041fb63ed778add6d65a48a09dcdf6005a271b2c AS runner
 
 # distroless has no node on PATH; keeps `node` resolvable for exec hooks like preStop
 ENV PATH=/nodejs/bin:$PATH
