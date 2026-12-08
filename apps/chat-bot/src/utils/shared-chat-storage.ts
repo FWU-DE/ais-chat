@@ -31,6 +31,16 @@ function getSessionStorage(): Storage | null {
   }
 }
 
+export function parseStoredSharedSessionId(raw: string | null): string | null {
+  if (raw === null) return null;
+  try {
+    const result = persistedSharedChatSchema.safeParse(JSON.parse(raw));
+    return result.success ? result.data.sharedSessionId : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Load and validate the persisted shared chat for the given invite code.
  * Returns `null` if nothing is stored, storage is unavailable, or the stored

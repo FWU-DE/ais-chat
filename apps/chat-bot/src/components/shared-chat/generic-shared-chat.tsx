@@ -18,13 +18,13 @@ import ExpiredChatModal from '@/components/common/expired-chat-modal';
 import { getErrorMessageByType } from '@/error/get-error-message-by-type';
 import { useAutoScroll } from '@/hooks/use-auto-scroll';
 import type { ChatMessage, UseChatReturn } from '@/hooks/use-chat-hooks';
+import { readSessionStorage, useSessionStorageState } from '@/hooks/use-session-storage-state';
 import { getFileExtension, isImageFile } from '@/utils/files/generic';
 import { getSharedChatImageUrl } from '@/utils/shared-chat-files';
 import {
-  clearSharedChat,
-  loadSharedChat,
   newSharedChatSessionId,
-  saveSharedChat,
+  parseStoredSharedSessionId,
+  sharedChatStorageKey,
 } from '@/utils/shared-chat-storage';
 import { cn } from '@/utils/tailwind';
 
@@ -137,10 +137,17 @@ export default function GenericSharedChat({
   const isSpeechOnly = speechOnly && isSpeechModelEnabled;
 
   const [explicitDialogStarted, setExplicitDialogStarted] = useState(false);
-  const [sharedSessionId, setSharedSessionId] = useState(
-    () => loadSharedChat(inviteCode)?.sharedSessionId ?? newSharedChatSessionId(),
+  const storageKey = sharedChatStorageKey(inviteCode);
+  // `undefined` during SSR and hydration, `null` when no session is stored yet.
+  const [storedSessionId, writeStoredSession] = useSessionStorageState<string | null | undefined>(
+    storageKey,
+    parseStoredSharedSessionId,
+    undefined,
   );
-  const [historyLoading, setHistoryLoading] = useState(() => loadSharedChat(inviteCode) !== null);
+  const sharedSessionId = storedSessionId ?? undefined;
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const historyLoading =
+    storedSessionId === undefined || (storedSessionId !== null && !historyLoaded);
   const [files, setFiles] = useState<Map<string, LocalFileState>>(new Map());
   const [messageFileMapping, setMessageFileMapping] = useState<Map<string, MessageFileModel[]>>(
     new Map(),
@@ -170,6 +177,18 @@ export default function GenericSharedChat({
 
   const dialogStarted =
     messages.length > 0 || (dialogStartMode === 'explicit' && explicitDialogStarted);
+
+  function startNewSession(): string {
+    const nextSharedSessionId = newSharedChatSessionId();
+    setHistoryLoaded(true);
+    writeStoredSession(JSON.stringify({ sharedSessionId: nextSharedSessionId }));
+    return nextSharedSessionId;
+  }
+
+  // Reads storage directly so callbacks from earlier renders (e.g. parallel uploads) share one id.
+  function getSharedSessionId(): string {
+    return parseStoredSharedSessionId(readSessionStorage(storageKey)) ?? startNewSession();
+  }
 
   async function customHandleSubmit(e: SyntheticEvent) {
     e.preventDefault();
@@ -221,7 +240,11 @@ export default function GenericSharedChat({
 
       setFiles(new Map());
 
-      await handleSubmit(e, { fileIds, userMessageId, sharedSessionId });
+      await handleSubmit(e, {
+        fileIds,
+        userMessageId,
+        sharedSessionId: getSharedSessionId(),
+      });
     } catch (error) {
       logError('Error in customHandleSubmit', error);
     }
@@ -244,24 +267,18 @@ export default function GenericSharedChat({
       }
     }
 
-    const nextSharedSessionId = newSharedChatSessionId();
-
-    setHistoryLoading(false);
     recoverInterruptedResponse.current = false;
 
     setFiles(new Map());
     setMessageFileMapping(new Map());
-    setSharedSessionId(nextSharedSessionId);
-    clearSharedChat(inviteCode);
+    startNewSession();
     setMessages([]);
   }
 
   useEffect(() => {
     // Guard against the effect running twice (e.g. React StrictMode dev behavior)
-    if (alreadyMounted.current) return;
+    if (!historyLoading || sharedSessionId === undefined || alreadyMounted.current) return;
     alreadyMounted.current = true;
-
-    if (!historyLoading) return;
 
     void loadSharedChatConversationMessagesAction({
       sharedSessionId,
@@ -307,29 +324,25 @@ export default function GenericSharedChat({
         logError('Failed to load shared chat history', error);
       })
       .finally(() => {
-        setHistoryLoading(false);
+        setHistoryLoaded(true);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [historyLoading, sharedSessionId]);
 
   useEffect(() => {
     // Runs after the restored messages are rendered, so the chat hook knows the last user message.
     if (!recoverInterruptedResponse.current || historyLoading) return;
     recoverInterruptedResponse.current = false;
 
-    if (!chatUsable || messages.at(-1)?.role !== 'user') return;
+    if (!chatUsable || sharedSessionId === undefined || messages.at(-1)?.role !== 'user') return;
 
     reactivateAutoScrolling();
     void reload({ sharedSessionId });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [historyLoading]);
 
-  useEffect(() => {
-    saveSharedChat(inviteCode, { sharedSessionId });
-  }, [inviteCode, sharedSessionId]);
-
   function handleReload() {
-    void reload({ sharedSessionId });
+    void reload({ sharedSessionId: getSharedSessionId() });
   }
 
   function handleRetry() {
@@ -352,7 +365,7 @@ export default function GenericSharedChat({
       inviteCode,
       entityType: sharedEntityType,
       entityId: entity.id,
-      sharedSessionId,
+      sharedSessionId: sharedSessionId ?? '',
       forExport: true,
     });
 
@@ -424,12 +437,16 @@ export default function GenericSharedChat({
                 generateSpeechStreamFn={generateSpeechStreamFn}
                 isSpeechModelEnabled={isSpeechModelEnabled}
                 speechOnly={isSpeechOnly}
-                sharedChat={{
-                  inviteCode,
-                  entityType: sharedEntityType,
-                  entityId: entity.id,
-                  sharedSessionId,
-                }}
+                sharedChat={
+                  sharedSessionId === undefined
+                    ? undefined
+                    : {
+                        inviteCode,
+                        entityType: sharedEntityType,
+                        entityId: entity.id,
+                        sharedSessionId,
+                      }
+                }
               />
             )}
             {/* If there is a TokenPointsExceededError or SharedChatExpiredError we show a dialog instead */}
@@ -455,7 +472,7 @@ export default function GenericSharedChat({
                   fileUploadFn={
                     uploadFileFn === undefined
                       ? undefined
-                      : (file) => uploadFileFn(file, sharedSessionId)
+                      : (file) => uploadFileFn(file, getSharedSessionId())
                   }
                   handleDeattachFile={handleDeattachFile}
                   showPlaceholder={false}
