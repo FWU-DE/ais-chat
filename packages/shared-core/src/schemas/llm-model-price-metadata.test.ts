@@ -29,28 +29,13 @@ describe('llmModelPriceMetadataSchema text variant', () => {
 });
 
 describe('llmModelPriceMetadataSchema legacy token prices', () => {
-  it('maps legacy text prices from tenths of a cent to cent per 1M tokens', () => {
-    expect(
-      llmModelPriceMetadataSchema.parse({
-        type: 'text',
-        promptTokenPrice: 211.2,
-        completionTokenPrice: 1672,
-        cachedPromptTokenPriceInCentPer1MillionTokens: 4,
-      }),
-    ).toEqual({
-      type: 'text',
-      promptTokenPriceInCentPer1MillionTokens: 21.12,
-      completionTokenPriceInCentPer1MillionTokens: 167.2,
-      cachedPromptTokenPriceInCentPer1MillionTokens: 4,
-    });
-  });
-
-  it('maps legacy embedding and safety prices', () => {
-    for (const type of ['embedding', 'safety']) {
-      expect(llmModelPriceMetadataSchema.parse({ type, promptTokenPrice: 20 })).toEqual({
-        type,
-        promptTokenPriceInCentPer1MillionTokens: 2,
-      });
+  it('rejects the legacy token price fields', () => {
+    for (const metadata of [
+      { type: 'text', promptTokenPrice: 1, completionTokenPrice: 2 },
+      { type: 'embedding', promptTokenPrice: 1 },
+      { type: 'safety', promptTokenPrice: 1 },
+    ]) {
+      expect(llmModelPriceMetadataSchema.safeParse(metadata).success).toBe(false);
     }
   });
 
@@ -80,16 +65,6 @@ describe('llmModelPriceMetadataSchema legacy token prices', () => {
         outputAudioTokenPrice: 1531.2,
       }),
     ).toEqual({ type: 'speech', priceInCentPer1MillionCharacters: 0 });
-  });
-
-  it('rejects legacy and current price fields mixed', () => {
-    expect(
-      llmModelPriceMetadataSchema.safeParse({
-        type: 'text',
-        promptTokenPrice: 1,
-        completionTokenPriceInCentPer1MillionTokens: 2,
-      }).success,
-    ).toBe(false);
   });
 });
 

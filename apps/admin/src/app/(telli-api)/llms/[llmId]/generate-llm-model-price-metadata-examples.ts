@@ -1,16 +1,16 @@
 import {
-  currentLlmModelPriceMetadataVariants,
   type LlmModelPriceMetadata,
+  llmModelPriceMetadataVariants,
 } from '@ais-chat/shared-core/schemas/llm-model-price-metadata';
 import { z } from 'zod';
 
 /**
- * Generates one minimal example object per current variant of
- * `llmModelPriceMetadataSchema` (legacy shapes are not shown), for display in the admin UI so users know
+ * Generates one minimal example object per variant of
+ * `llmModelPriceMetadataSchema`, for display in the admin UI so users know
  * which shape to paste into the `priceMetadata` JSON field.
  */
 export function generateLlmModelPriceMetadataExamples(): LlmModelPriceMetadata[] {
-  return currentLlmModelPriceMetadataVariants.map(
+  return llmModelPriceMetadataVariants.map(
     (option) => buildExampleFromShape(option.shape) as LlmModelPriceMetadata,
   );
 }
