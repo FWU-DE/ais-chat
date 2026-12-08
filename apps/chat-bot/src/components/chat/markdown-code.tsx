@@ -1,19 +1,17 @@
 import React from 'react';
 import { type ExtraProps } from 'react-markdown';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { nightOwl } from 'react-syntax-highlighter/dist/cjs/styles/prism';
 
 import { getCodeTitle } from '@/utils/code-blocks';
 import { cn } from '@/utils/tailwind';
 
 import CopyToClipboardButton from '../common/clipboard-button';
 import DownloadCodeButton from './download-code-button';
+import { SyntaxHighlighter } from './syntax-highlighter';
 
 export function MarkdownCode({
   className,
   children,
   node,
-  ...props
 }: React.ComponentProps<'code'> & ExtraProps) {
   const rawText = String(children);
   const sanitizedText = rawText.replace(/\n$/, '');
@@ -54,11 +52,7 @@ export function MarkdownCode({
         </div>
       </div>
       <SyntaxHighlighter
-        // @ts-expect-error wrong typing
-        style={nightOwl}
         language={language}
-        PreTag="pre"
-        {...props}
         customStyle={{
           overflowX: 'auto',
           margin: '0rem',
