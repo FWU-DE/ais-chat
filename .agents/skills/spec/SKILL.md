@@ -28,7 +28,7 @@ dialogue runs in rounds until requirements are clear.
 - **Stay critical:** challenge assumptions, name alternatives, edge cases and contradictions. Vague
   answers are made concrete.
 - **Business need first,** then solution, technology last.
-- **Stay at business altitude** (see below).
+- **Stay at business altitude:** agree on outcomes and constraints; leave implementation choices for `@plan`.
 - **Propose options:** for open points, 2–3 concrete options with pros/cons and a recommendation.
 - **Record decisions** in `## Decisions` as they are made.
 - **Surface implicit scope** (well defined out-of-scope).
@@ -41,14 +41,14 @@ dialogue runs in rounds until requirements are clear.
 
 ## Gate
 
-- [ ] Every idea dialoge answer is present and formalized, 1:1 trace, none dropped or weakened
+- [ ] Every requirement agreed in the idea dialogue can be traced to the spec; none was dropped or weakened
 - [ ] Conflicts surfaced to the user, not silently resolved — both criteria quoted, options offered, decision recorded
 - [ ] ACs pass INVEST — atomic and testable above all
-- [ ] Exact error types, status codes and displayed error per code path
-- [ ] Asymmetries stated for similar surfaces (e.g. chat vs. shared chat, character vs. learning scenario, federal-state settings)
-- [ ] Gap sections filled — Non-Functional, Data Model, Interfaces, Access Control, Side Effects, Tests, Other Criteria
-- [ ] Docs impact listed (domain model, building blocks, runtime view, glossary, concepts, ADR)
+- [ ] Error cases state what the user or caller sees, including status codes or error types when they are part of the contract
+- [ ] Relevant differences between similar surfaces are explicit (e.g. private vs. shared chats or federal-state settings)
+- [ ] The template's requirements and impact sections cover the applicable concerns; mark the rest not applicable. Leave schema and other implementation choices for `@plan`
+- [ ] Documentation affected by the change is identified, or no impact is recorded
 
 ## Handoff
 
-Present the spec and call out questions that block planning. The spec will be reviewed by the team as a Pull Request. When the user approves it, open that PR. Stop here; do not write a plan or change application code.
+Present the spec and call out questions that block planning. Once the user approves the draft, offer to open a draft spec-only PR for team review. Get explicit authorization before committing, pushing, or opening the PR. Team approval of the spec PR is the gate for `@plan`; opening the PR alone does not clear it. Do not write a plan or change application code in this phase.
