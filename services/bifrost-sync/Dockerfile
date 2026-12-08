@@ -17,8 +17,7 @@ RUN corepack enable && corepack prepare
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --filter . --frozen-lockfile --dev --prefer-offline
 ARG CI
-# A stale `out/` from a local prune would be merged into the new one.
-RUN rm -rf out && CI=${CI} pnpm turbo prune @ais-chat/bifrost-sync-service --docker
+RUN CI=${CI} pnpm turbo prune @ais-chat/bifrost-sync-service --docker
 
 FROM builder-base AS builder
 WORKDIR /app
@@ -58,7 +57,7 @@ ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=8080
 
-EXPOSE 8080
+EXPOSE ${PORT}
 HEALTHCHECK --timeout=10s --start-period=5s \
   CMD ["node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 CMD ["dist/index.js"]

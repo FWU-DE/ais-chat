@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import { KubeError, type KubeRequest } from './kube-client';
 import { type Restarter, sleep } from './restarter';
 import type { Instance } from './types';
@@ -12,6 +14,38 @@ import type { Instance } from './types';
 
 const RESTARTED_AT = 'kubectl.kubernetes.io/restartedAt';
 
+const selectorSchema = z.object({
+  matchLabels: z.record(z.string(), z.string()).optional(),
+  matchExpressions: z
+    .array(
+      z.object({
+        key: z.string().min(1),
+        operator: z.enum(['In', 'NotIn', 'Exists', 'DoesNotExist']),
+        values: z.array(z.string()).optional(),
+      }),
+    )
+    .optional(),
+});
+
+function podSelector(selector: unknown): string {
+  const parsed = selectorSchema.parse(selector);
+  const requirements = Object.entries(parsed.matchLabels ?? {}).map(
+    ([key, value]) => `${key}=${value}`,
+  );
+  for (const { key, operator, values = [] } of parsed.matchExpressions ?? []) {
+    if (operator === 'In' || operator === 'NotIn') {
+      if (values.length === 0) throw new Error(`Deployment selector ${operator} requires values`);
+      requirements.push(`${key} ${operator === 'In' ? 'in' : 'notin'} (${values.join(',')})`);
+    } else {
+      if (values.length > 0)
+        throw new Error(`Deployment selector ${operator} does not accept values`);
+      requirements.push(operator === 'Exists' ? key : `!${key}`);
+    }
+  }
+  if (requirements.length === 0) throw new Error('Bifrost Deployment selector is empty');
+  return requirements.join(',');
+}
+
 type Pod = {
   metadata: { uid: string; name: string; deletionTimestamp?: string };
   status?: {
@@ -25,6 +59,7 @@ export type Deployment = {
   metadata: { generation?: number };
   spec: {
     replicas?: number;
+    selector?: z.infer<typeof selectorSchema>;
     template?: { metadata?: { annotations?: Record<string, string> } };
   };
   status?: {
@@ -32,6 +67,7 @@ export type Deployment = {
     replicas?: number;
     updatedReplicas?: number;
     availableReplicas?: number;
+    conditions?: { type: string; status: string; reason?: string }[];
   };
 };
 
@@ -55,8 +91,6 @@ export function isRolloutComplete(deployment: Deployment): boolean {
 export type DeploymentRestarterOptions = {
   namespace: string;
   deployment: string;
-  /** Label selector of the Bifrost pods. */
-  selector: string;
   port: number;
   pollMs?: number;
 };
@@ -83,7 +117,8 @@ export class KubernetesDeploymentRestarter implements Restarter {
   }
 
   async listInstances(): Promise<Instance[]> {
-    const path = `/api/v1/namespaces/${this.options.namespace}/pods?labelSelector=${encodeURIComponent(this.options.selector)}`;
+    const selector = podSelector((await this.getDeployment()).spec.selector);
+    const path = `/api/v1/namespaces/${this.options.namespace}/pods?labelSelector=${encodeURIComponent(selector)}`;
     const { status, json } = await this.request('GET', path);
     if (status !== 200) throw new KubeError(status, 'GET', path);
     return ((json as { items?: Pod[] }).items ?? [])
@@ -130,7 +165,21 @@ export class KubernetesDeploymentRestarter implements Restarter {
   async waitForRollout(timeoutMs: number): Promise<void> {
     const deadline = Date.now() + timeoutMs;
     for (;;) {
-      if (isRolloutComplete(await this.getDeployment())) return;
+      const deployment = await this.getDeployment();
+      const observed =
+        (deployment.status?.observedGeneration ?? 0) >= (deployment.metadata.generation ?? 0);
+      if (
+        observed &&
+        deployment.status?.conditions?.some(
+          (condition) =>
+            condition.type === 'Progressing' &&
+            condition.status === 'False' &&
+            condition.reason === 'ProgressDeadlineExceeded',
+        )
+      ) {
+        throw new Error('Bifrost Deployment rollout failed: ProgressDeadlineExceeded');
+      }
+      if (isRolloutComplete(deployment)) return;
       if (Date.now() > deadline) throw new Error(`rollout not complete after ${timeoutMs} ms`);
       await sleep(this.pollMs);
     }

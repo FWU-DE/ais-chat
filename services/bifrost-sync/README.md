@@ -16,6 +16,8 @@ Replica checks are not atomic with external scaling. Coordinate scaling with con
 
 On startup, interrupted writes become `failed` and trigger a restart. An interrupted rollout resumes with the persisted annotation value, without starting a second rollout. Failed state writes terminate the process so startup recovery can continue.
 
+On SIGTERM or SIGINT, the service closes the HTTP server and waits for the active sync or rollout. Set `terminationGracePeriodSeconds` to allow it to finish; if Kubernetes kills the process first, startup recovery handles the persisted phase (local mode marks interrupted writes `failed` without restarting Bifrost).
+
 ## API
 
 Calls except `/healthz` require `Authorization: Bearer <BIFROST_SYNC_TOKEN>`. Bodies contain clear-text provider keys and are not logged.
@@ -29,36 +31,38 @@ The caller supplies a stable hash of the complete desired config, including cred
 
 ## Kubernetes
 
-Run one service replica with `strategy: Recreate`: a second process would mistake an active sync for interrupted writes. Set `enableServiceLinks: false` and `NODE_EXTRA_CA_CERTS=/var/run/secrets/kubernetes.io/serviceaccount/ca.crt`.
+Run one service replica with `strategy: Recreate`: a second process would mistake an active sync for interrupted writes. Set `enableServiceLinks: false`. The Kubernetes client loads in-cluster credentials and applies the cluster CA only to Kubernetes requests; `NODE_EXTRA_CA_CERTS` is not required.
 
 Pre-create the state ConfigMap. The service account needs these permissions in the Bifrost namespace:
 
-| Resource      | Verbs       | Restriction                                          |
-| ------------- | ----------- | ---------------------------------------------------- |
-| `pods`        | get, list   | selector must identify the Bifrost Deployment's pods |
-| `deployments` | get, patch  | Bifrost Deployment via `resourceNames`               |
-| `configmaps`  | get, update | state ConfigMap via `resourceNames`                  |
+| Resource      | Verbs       | Restriction                                           |
+| ------------- | ----------- | ----------------------------------------------------- |
+| `pods`        | get, list   | selected via the Bifrost Deployment's `spec.selector` |
+| `deployments` | get, patch  | Bifrost Deployment via `resourceNames`                |
+| `configmaps`  | get, update | state ConfigMap via `resourceNames`                   |
 
 No pod eviction or PodDisruptionBudget is required by the service. Deployment patch permission covers the whole template; Kubernetes RBAC cannot restrict it to the restart annotation.
 
 If a restart patch fails or a rollout hangs, pods from before the writes block further syncs even if Ready. Fix the cause and run `kubectl rollout restart deployment/<bifrost> -n <namespace>`; replacing all stale pods lifts the block.
 
+The rollout wait ends early when Kubernetes reports `Progressing=False` with `ProgressDeadlineExceeded` for the observed Deployment generation; otherwise `ROLLOUT_TIMEOUT_MS` bounds the wait.
+
 Bifrost readiness must reflect its ability to load the config. The service trusts Kubernetes readiness and does not detect a pod that reports Ready but cannot decrypt credentials. Rolling restarts can cut requests exceeding the Deployment's termination grace period.
 
 ## Configuration
 
-| Variable                                                  | Default                                         | Meaning                                             |
-| --------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------- |
-| `BIFROST_SYNC_TOKEN`                                      | required, min. 16 chars                         | Bearer token                                        |
-| `BIFROST_ADMIN_USERNAME`, `BIFROST_ADMIN_PASSWORD`        | required                                        | Bifrost admin credentials                           |
-| `DEPLOYMENT_NAME`, `POD_SELECTOR`                         | required                                        | Bifrost Deployment and pod selector                 |
-| `POD_PORT`                                                | `8080`                                          | Bifrost port on pod IPs                             |
-| `NAMESPACE`, `STATE_CONFIGMAP`                            | service-account namespace, `bifrost-sync-state` | State location                                      |
-| `ROLLOUT_TIMEOUT_MS`, `POLL_MS`, `RESTART_RETRY_DELAY_MS` | `600000`, `2000`, `2000`                        | Rollout deadline and retry intervals                |
-| `PORT`, `HOST`, `LOG_LEVEL`                               | `8080`, `0.0.0.0`, `info`                       | HTTP and logging settings                           |
-| `SYNC_MODE`                                               | `kubernetes`                                    | `kubernetes` or `local`                             |
-| `BIFROST_ADMIN_URL`                                       | required in local mode                          | Direct URL of the single Bifrost instance           |
-| `STATE_FILE`                                              | `./bifrost-sync-state.json`                     | Local state file; use a persistent volume in Docker |
+| Variable                                                  | Default                                         | Meaning                                                          |
+| --------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------- |
+| `BIFROST_SYNC_TOKEN`                                      | required, min. 16 chars                         | Bearer token                                                     |
+| `BIFROST_ADMIN_USERNAME`, `BIFROST_ADMIN_PASSWORD`        | required                                        | Bifrost admin credentials                                        |
+| `DEPLOYMENT_NAME`                                         | required in Kubernetes mode                     | Bifrost Deployment; pod selection comes from its `spec.selector` |
+| `POD_PORT`                                                | `8080`                                          | Bifrost port on pod IPs                                          |
+| `NAMESPACE`, `STATE_CONFIGMAP`                            | service-account namespace, `bifrost-sync-state` | State location                                                   |
+| `ROLLOUT_TIMEOUT_MS`, `POLL_MS`, `RESTART_RETRY_DELAY_MS` | `600000`, `2000`, `2000`                        | Rollout deadline and retry intervals                             |
+| `PORT`, `HOST`, `LOG_LEVEL`                               | `8080`, `0.0.0.0`, `info`                       | HTTP and logging settings                                        |
+| `SYNC_MODE`                                               | `kubernetes`                                    | `kubernetes` or `local`                                          |
+| `BIFROST_ADMIN_URL`                                       | required in local mode                          | Direct URL of the single Bifrost instance                        |
+| `STATE_FILE`                                              | `./bifrost-sync-state.json`                     | Local state file; use a persistent volume in Docker              |
 
 Restart patches retry up to three times on network errors, `429` and `5xx`, reusing the same annotation value. Replica count comes from the Deployment. Use `POD_PORT`, not `BIFROST_PORT`, which Kubernetes service links may populate with a `tcp://…` URL.
 

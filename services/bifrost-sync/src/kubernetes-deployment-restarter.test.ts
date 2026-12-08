@@ -17,6 +17,7 @@ const deployment = (
   metadata: { generation: overrides.generation ?? 2 },
   spec: {
     replicas: overrides.replicas ?? 2,
+    selector: { matchLabels: { 'app.kubernetes.io/name': 'bifrost' } },
     template: {
       metadata: {
         annotations: overrides.annotation ? { [ANNOTATION]: overrides.annotation } : {},
@@ -33,7 +34,6 @@ const restarter = (respond: (call: KubeCall) => { status: number; json: unknown 
     restarter: new KubernetesDeploymentRestarter(kube.request, {
       namespace: 'bifrost',
       deployment: 'bifrost',
-      selector: 'app.kubernetes.io/name=bifrost',
       port: 8080,
       pollMs,
     }),
@@ -164,29 +164,33 @@ describe('KubernetesDeploymentRestarter pods', () => {
   });
 
   test('lists pods with IP, readiness and terminating state, sorted by name', async () => {
-    const { restarter: r, calls } = restarter(() => ({
+    const { restarter: r, calls } = restarter((call) => ({
       status: 200,
-      json: {
-        items: [
-          pod('b'),
-          pod('a', {}, [{ type: 'Ready', status: 'False' }]),
-          pod('c', { deletionTimestamp: '2026-11-25T08:00:00Z' }),
-          { ...pod('d'), status: { phase: 'Failed' } },
-          {
-            ...pod('v6'),
-            status: {
-              phase: 'Running',
-              podIP: 'fd00::1',
-              conditions: [{ type: 'Ready', status: 'True' }],
+      json:
+        call.path === DEPLOYMENT_PATH
+          ? deployment({})
+          : {
+              items: [
+                pod('b'),
+                pod('a', {}, [{ type: 'Ready', status: 'False' }]),
+                pod('c', { deletionTimestamp: '2026-11-25T08:00:00Z' }),
+                { ...pod('d'), status: { phase: 'Failed' } },
+                {
+                  ...pod('v6'),
+                  status: {
+                    phase: 'Running',
+                    podIP: 'fd00::1',
+                    conditions: [{ type: 'Ready', status: 'True' }],
+                  },
+                },
+              ],
             },
-          },
-        ],
-      },
     }));
 
     const instances = await r.listInstances();
 
-    expect(calls[0]!.path).toBe(
+    expect(calls[0]!.path).toBe(DEPLOYMENT_PATH);
+    expect(calls[1]!.path).toBe(
       '/api/v1/namespaces/bifrost/pods?labelSelector=app.kubernetes.io%2Fname%3Dbifrost',
     );
     expect(instances.map((i) => [i.name, i.ready, i.terminating])).toEqual([

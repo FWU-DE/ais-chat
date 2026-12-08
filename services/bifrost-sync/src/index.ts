@@ -17,15 +17,14 @@ if (env.mode === 'local') {
   restarter = new LocalBifrost(env.bifrostAdminUrl);
   store = await FileStateStore.open(env.stateFile);
 } else {
-  if (!env.deploymentName || !env.podSelector) {
-    throw new Error('kubernetes mode requires DEPLOYMENT_NAME and POD_SELECTOR');
+  if (!env.deploymentName) {
+    throw new Error('kubernetes mode requires DEPLOYMENT_NAME');
   }
   const kube = inClusterConfig(env.namespace);
-  const request = createKubeRequest(kube);
+  const request = createKubeRequest(kube.config);
   restarter = new KubernetesDeploymentRestarter(request, {
     namespace: kube.namespace,
     deployment: env.deploymentName,
-    selector: env.podSelector,
     port: env.podPort,
     pollMs: env.pollMs,
   });
@@ -52,6 +51,7 @@ const shutdown = async (): Promise<void> => {
   if (shuttingDown) return;
   shuttingDown = true;
   await server.close();
+  await orchestrator.whenIdle();
 };
 process.once('SIGTERM', () => void shutdown());
 process.once('SIGINT', () => void shutdown());
