@@ -12,8 +12,7 @@ import { downloadFileFromBlob } from '@/utils/files/blob-download';
 import {
   createConversationExportMessages,
   formatConversationExport,
-  markdownToDocxBlob,
-} from '@/utils/files/markdown-docx';
+} from '@/utils/files/conversation-export';
 
 import type { ConversationDownloadFile } from './conversation-download-context';
 import { useConversationDownload } from './conversation-download-context';
@@ -49,6 +48,7 @@ export async function fetchConversationMessageDownload({
   });
   const gptName = characterName ?? 'AIS.chat';
   const conversationName = conversationTitle ?? 'Konversation';
+  const { markdownToDocxBlob } = await import('@/utils/files/markdown-docx');
   return {
     blob: await markdownToDocxBlob(
       formatConversationExport({
