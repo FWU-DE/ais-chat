@@ -58,9 +58,9 @@ export default function TemplateListView({ userId }: { userId?: string }) {
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Vorlagen</CardTitle>
+          <CardTitle>Offizielle Vorlagen</CardTitle>
           <CardDescription>
-            Liste aller globalen Vorlagen: Dialogpartner, Assistenten und Lernszenarien.
+            Liste aller offiziellen Vorlagen, Dialogpartner, Assistenten und Lernszenarien.
           </CardDescription>
           <CardAction>
             <Button onClick={() => setIsModalOpen(true)}>Neue Vorlage</Button>
