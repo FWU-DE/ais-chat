@@ -81,7 +81,8 @@ Key file: `packages/shared/src/knotenpunkt/index.ts`
 ### Initial Setup
 
 ```sh
-nvm use && corepack enable && corepack prepare && pnpm i
+nvm use && npx get-pnpm  # once; then open a new terminal
+pnpm i
 ```
 
 ### Running Applications

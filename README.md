@@ -85,9 +85,7 @@ Before the application can be started, you need to install the necessary tools.
 
 ```sh
 nvm use # sets up the node version
-npm i -g corepack # Node 25+ no longer bundles corepack
-corepack enable # sets up the proper package manager
-corepack prepare
+npx get-pnpm # installs pnpm (open a new terminal afterwards); it switches to the version in `packageManager` by itself
 pnpm i # installs the dependencies
 ```
 

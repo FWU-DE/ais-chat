@@ -1,7 +1,8 @@
 FROM node:26.14.0-alpine AS service-builder
 
-ENV PNPM_HOME=/pnpm
-ENV PATH=$PNPM_HOME:$PATH
+ENV PNPM_HOME=/usr/local/pnpm
+ENV PATH=$PNPM_HOME/bin:$PATH
+ENV PNPM_NO_MODIFY_PATH=1
 
 WORKDIR /app
 
@@ -13,7 +14,7 @@ COPY services/calculator/src ./services/calculator/src
 COPY packages/typescript-config/package.json packages/typescript-config/base.json ./packages/typescript-config/
 # Deploy creates the standalone production tree; without injected workspace packages,
 # pnpm's default deploy implementation is incompatible, so use the legacy mode.
-RUN npm install -g corepack@0.37.0 && corepack enable && corepack prepare \
+RUN npx get-pnpm@0.1.1 \
   && pnpm install --filter @ais-chat/calculator-service... --frozen-lockfile --prefer-offline \
   && pnpm --filter @ais-chat/calculator-service build \
   && pnpm deploy --legacy --filter @ais-chat/calculator-service --prod /prod \
