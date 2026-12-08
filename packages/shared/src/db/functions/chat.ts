@@ -1,8 +1,8 @@
-import { and, desc, eq, gt, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, like, max, or, sql } from 'drizzle-orm';
 
 import { logError } from '../../logging/logging';
 import { isNotNull } from '../../utils/guard';
-import { getImageContentType } from '../../utils/image-content-type';
+import { IMAGE_FILE_EXTENSIONS } from '../../utils/image-content-type';
 import { db } from '..';
 import {
   ConversationMessageFileMappingTable,
@@ -228,8 +228,10 @@ export async function dbGetRecentOwnedConversationImages({
   userId: string;
   limit: number;
 }) {
+  const latestMessageOrder = max(conversationMessageTable.orderNumber);
+  const latestAttachment = max(ConversationMessageFileMappingTable.createdAt);
   const rows = await db
-    .select({ file: fileTable, orderNumber: conversationMessageTable.orderNumber })
+    .select({ file: fileTable })
     .from(ConversationMessageFileMappingTable)
     .innerJoin(
       conversationMessageTable,
@@ -247,26 +249,17 @@ export async function dbGetRecentOwnedConversationImages({
         eq(fileTable.userId, userId),
         isNull(conversationTable.deletedAt),
         isNull(conversationMessageTable.deletedAt),
+        or(
+          like(fileTable.type, 'image/%'),
+          inArray(sql`lower(${fileTable.type})`, [...IMAGE_FILE_EXTENSIONS]),
+        ),
       ),
     )
-    .orderBy(
-      desc(conversationMessageTable.orderNumber),
-      desc(ConversationMessageFileMappingTable.createdAt),
-    );
+    .groupBy(fileTable.id)
+    .orderBy(desc(latestMessageOrder), desc(latestAttachment))
+    .limit(limit);
 
-  const seenFileIds = new Set<string>();
-  const files = [];
-  for (const { file } of rows) {
-    if (!getImageContentType(file.type).startsWith('image/') || seenFileIds.has(file.id)) {
-      continue;
-    }
-    seenFileIds.add(file.id);
-    files.push(file);
-    if (files.length >= limit) {
-      break;
-    }
-  }
-  return files;
+  return rows.map(({ file }) => file);
 }
 
 export async function dbGetConversations(userId: string) {

@@ -353,31 +353,28 @@ describe('generated image database operations', () => {
     expect(tx.txInsert).toHaveBeenCalledOnce();
   });
 
-  it('returns recent unique image files while excluding non-images', async () => {
+  it('returns the image files the database selects, in the order it returns them', async () => {
     const newestImage = { id: 'newest', type: 'image/png' };
-    const rows = [
-      { file: newestImage, orderNumber: 5 },
-      { file: newestImage, orderNumber: 4 },
-      { file: { id: 'document', type: 'application/pdf' }, orderNumber: 3 },
-      { file: { id: 'older-image', type: 'jpg' }, orderNumber: 2 },
-      { file: { id: 'unused', type: 'webp' }, orderNumber: 1 },
-    ];
-    const orderBy = vi.fn().mockResolvedValue(rows);
+    const olderImage = { id: 'older-image', type: 'jpg' };
+    const limit = vi.fn().mockResolvedValue([{ file: newestImage }, { file: olderImage }]);
+    const orderBy = vi.fn().mockReturnValue({ limit });
     const query = {
       from: vi.fn(),
       innerJoin: vi.fn(),
       where: vi.fn(),
+      groupBy: vi.fn(),
       orderBy,
     };
     query.from.mockReturnValue(query);
     query.innerJoin.mockReturnValue(query);
     query.where.mockReturnValue(query);
+    query.groupBy.mockReturnValue(query);
     mocks.select.mockReturnValue(query);
 
     await expect(
       dbGetRecentOwnedConversationImages({ conversationId: 'conv-1', userId: 'user-1', limit: 2 }),
-    ).resolves.toEqual([newestImage, { id: 'older-image', type: 'jpg' }]);
-    expect(query.innerJoin).toHaveBeenCalledTimes(3);
-    expect(query.orderBy).toHaveBeenCalledOnce();
+    ).resolves.toEqual([newestImage, olderImage]);
+    expect(query.groupBy).toHaveBeenCalledOnce();
+    expect(limit).toHaveBeenCalledWith(2);
   });
 });
