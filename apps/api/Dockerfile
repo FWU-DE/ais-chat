@@ -7,8 +7,9 @@ FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96
 ENV TURBO_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 
-# Node 25+ no longer bundles corepack
-RUN npm install -g corepack@0.37.0
+ENV PNPM_HOME=/usr/local/pnpm
+ENV PATH=$PNPM_HOME/bin:$PATH
+ENV PNPM_NO_MODIFY_PATH=1
 
 FROM base AS builder-base
 
@@ -21,7 +22,7 @@ FROM builder-base AS pruner
 WORKDIR /app
 COPY . .
 # setup pnpm and pnpm install in order to install turbo in the correct version
-RUN corepack enable && corepack prepare
+RUN npx get-pnpm@0.1.1
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --filter . --frozen-lockfile --dev --prefer-offline
 
@@ -43,7 +44,7 @@ COPY --from=pruner /app/out/pnpm-workspace.yaml .
 COPY --from=pruner /app/out/json/ .
 
 # First install the dependencies (as they change less often)
-RUN corepack enable && corepack prepare
+RUN npx get-pnpm@0.1.1
 # Use a hoisted node_modules layout so runtime resolution works with our build output:
 # - tsup bundles internal workspace packages (e.g. @ais-chat/*) into the API bundle
 # - any third‑party deps imported by those bundled packages (e.g. drizzle-orm) must be resolvable
