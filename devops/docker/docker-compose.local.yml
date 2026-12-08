@@ -125,7 +125,7 @@ services:
       retries: 3
 
   gotenberg:
-    image: gotenberg/gotenberg:9.11.0-chromium
+    image: gotenberg/gotenberg:9.12.0-chromium
     command:
       - gotenberg
       - --api-port=8002
