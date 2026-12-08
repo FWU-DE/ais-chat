@@ -2,6 +2,6 @@
 description: Define the change and its acceptance criteria
 ---
 
-Load the `delivery-workflow` skill and run only its **Spec** phase.
+Load the `delivery-spec` skill and follow its instructions.
 
 Target or context: $ARGUMENTS
