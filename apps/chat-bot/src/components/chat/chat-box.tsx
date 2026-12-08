@@ -138,13 +138,14 @@ export function ChatBox({
       <div className="flex w-full min-w-0 flex-col items-end gap-4 self-end pb-0 pt-0 mb-4">
         {/* Display images */}
         {imageFiles.length > 0 && (
-          <div className="flex flex-row gap-2 overflow-auto">
+          <div className="flex w-full min-w-0 flex-row flex-wrap justify-end gap-2">
             {imageFiles.map((file) => (
               // The authenticated scaled-image fallback only works for files owned by the current user (fileMapping).
               <MessageImageAttachment
                 file={file}
                 key={file.id}
                 allowFallbackUrl={fileMapping !== undefined}
+                className="max-w-[min(20rem,100%)]"
               />
             ))}
           </div>

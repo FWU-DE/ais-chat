@@ -14,6 +14,7 @@ import { logError } from '@shared/logging';
 
 import type { AiActivityStep } from '@/types/ai-activity';
 import type { SerializedError } from '@/types/chat';
+import { GENERATED_IMAGE_FILE_ID_PATTERN } from '@/utils/chat/generated-image';
 
 const STREAM_EVENT_PREFIX = '\u001e';
 
@@ -50,7 +51,7 @@ export function decodeChatStreamEvent(chunk: string): ChatStreamEvent | null {
 
     if (event.type === 'generated_image') {
       return typeof event.fileId === 'string' &&
-        /^file_generated_[A-Za-z0-9_-]+$/.test(event.fileId) &&
+        GENERATED_IMAGE_FILE_ID_PATTERN.test(event.fileId) &&
         typeof event.content === 'string'
         ? { type: 'generated_image', fileId: event.fileId, content: event.content }
         : null;

@@ -675,6 +675,89 @@ describe('sendChatMessage', () => {
     expect(mocks.sendRabbitmqEventMock).toHaveBeenCalled();
   });
 
+  it('saves only an empty placeholder when a standard chat fails after partial output', async () => {
+    const partialMessages = [{ role: 'assistant', content: 'Partial answer before the failure' }];
+    mocks.runAgentLoopMock.mockImplementationOnce(
+      ({ onAgentLoopError }: Parameters<typeof runAgentLoop>[0]) => {
+        void onAgentLoopError?.(
+          new Error('provider exploded'),
+          {
+            usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+            priceInCents: 1,
+            modelUsages: [],
+          },
+          partialMessages as never,
+        );
+      },
+    );
+    mocks.dbInsertChatContentMock.mockClear();
+    mocks.dbInsertChatContentBatchMock.mockClear();
+
+    const { sendChatMessage } = await import('./chat-service');
+    const result = await sendChatMessage({
+      conversationId: conversation.id,
+      messages,
+      modelId: mainModel.id,
+      user: createUser(),
+    });
+    await collectStream(result.stream);
+
+    expect(mocks.dbInsertChatContentMock).toHaveBeenCalledWith(
+      expect.objectContaining({ role: 'assistant', content: '' }),
+    );
+    expect(mocks.dbInsertChatContentBatchMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps partial output of a failed image chat', async () => {
+    const activeConversation = {
+      ...conversation,
+      type: 'chat',
+      characterId: null,
+      learningScenarioId: null,
+      assistantId: null,
+    };
+    mocks.dbGetOrCreateConversationMock.mockResolvedValueOnce(activeConversation as never);
+    mocks.getAvailableImageModelsForFederalStateMock.mockResolvedValue([imageModel]);
+    mocks.getDefaultImageModelMock.mockResolvedValue(imageModel);
+    const partialMessages = [{ role: 'assistant', content: 'Partial answer before the failure' }];
+    mocks.runAgentLoopMock.mockImplementationOnce(
+      ({ onAgentLoopError }: Parameters<typeof runAgentLoop>[0]) => {
+        void onAgentLoopError?.(
+          new Error('provider exploded'),
+          {
+            usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+            priceInCents: 1,
+            modelUsages: [],
+          },
+          partialMessages as never,
+        );
+      },
+    );
+    mocks.dbInsertChatContentBatchMock.mockClear();
+    mocks.dbInsertChatContentMock.mockClear();
+
+    const { sendChatMessage } = await import('./chat-service');
+    const result = await sendChatMessage({
+      conversationId: conversation.id,
+      messages,
+      modelId: mainModel.id,
+      user: createUser(),
+    });
+    await collectStream(result.stream);
+
+    expect(mocks.dbInsertChatContentMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ content: '' }),
+    );
+    expect(mocks.dbInsertChatContentBatchMock).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({
+          role: 'assistant',
+          content: 'Partial answer before the failure',
+        }),
+      ]),
+    );
+  });
+
   it('persists retrieve_entire_file tool calls and results', async () => {
     mocks.runAgentLoopMock.mockImplementationOnce(
       ({ onComplete }: Parameters<typeof runAgentLoop>[0]) => {

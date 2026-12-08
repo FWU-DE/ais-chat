@@ -87,24 +87,29 @@ export function useMainChat(options: {
       let pending = '';
       const stream = new ReadableStream<string>({
         async pull(controller) {
-          const { done, value } = await reader.read();
-          pending += decoder.decode(value, { stream: !done });
-          const lines = pending.split('\n');
-          pending = lines.pop() ?? '';
-          for (const line of lines) {
-            if (line.length > 0) {
-              const parsed: unknown = JSON.parse(line);
-              if (typeof parsed !== 'string') {
-                throw new Error('Invalid chat stream frame');
+          let enqueued = false;
+          while (!enqueued) {
+            const { done, value } = await reader.read();
+            pending += decoder.decode(value, { stream: !done });
+            const lines = pending.split('\n');
+            pending = lines.pop() ?? '';
+            for (const line of lines) {
+              if (line.length > 0) {
+                const parsed: unknown = JSON.parse(line);
+                if (typeof parsed !== 'string') {
+                  throw new Error('Invalid chat stream frame');
+                }
+                controller.enqueue(parsed);
+                enqueued = true;
               }
-              controller.enqueue(parsed);
             }
-          }
-          if (done) {
-            if (pending.length > 0) {
-              throw new Error('Incomplete chat stream frame');
+            if (done) {
+              if (pending.length > 0) {
+                throw new Error('Incomplete chat stream frame');
+              }
+              controller.close();
+              return;
             }
-            controller.close();
           }
         },
         cancel(reason) {

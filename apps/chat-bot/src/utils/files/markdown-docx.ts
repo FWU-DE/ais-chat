@@ -29,6 +29,7 @@ import aiBadge from '@/assets/ai-badge.png';
 import type { ConversationDownloadFile } from '@/components/chat/conversation-download-context';
 import { activateLivePlots } from '@/components/chat/plot/live-plots';
 import { getPlotKey } from '@/components/chat/plot/rendered-plots';
+import { GENERATED_IMAGE_FILE_ID_PATTERN } from '@/utils/chat/generated-image';
 import { getCodeTitle, PLOT_LANGUAGE } from '@/utils/code-blocks';
 import {
   type DocumentImageReferences,
@@ -322,12 +323,12 @@ export function createConversationExportMessages({
     const files = fileMapping.get(message.id) ?? [];
     const generatedFileIds = new Set(
       files
-        .filter((file) => /^file_generated_[A-Za-z0-9_-]+$/.test(file.id) && isImageFile(file.name))
+        .filter((file) => GENERATED_IMAGE_FILE_ID_PATTERN.test(file.id) && isImageFile(file.name))
         .map((file) => file.id),
     );
     if (
       message.generatedImageFileId !== undefined &&
-      /^file_generated_[A-Za-z0-9_-]+$/.test(message.generatedImageFileId)
+      GENERATED_IMAGE_FILE_ID_PATTERN.test(message.generatedImageFileId)
     ) {
       generatedFileIds.add(message.generatedImageFileId);
     }

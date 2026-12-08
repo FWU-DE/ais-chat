@@ -659,7 +659,7 @@ export async function sendChatMessage({
     agentLoopMessages: AiCoreMessage[],
   ) {
     try {
-      if (hasPersistableAgentLoopOutput(agentLoopMessages)) {
+      if (imageGeneration !== undefined && hasPersistableAgentLoopOutput(agentLoopMessages)) {
         await persistAssistantMessage({
           ...billedUsage,
           agentLoopMessages,

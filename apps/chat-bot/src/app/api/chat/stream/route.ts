@@ -1,10 +1,13 @@
 import { TokenPointsExceededError } from '@ais-chat/ai-core/errors';
+import * as Sentry from '@sentry/nextjs';
 import { BusinessError } from '@shared/error/business-error';
+import { logError } from '@shared/logging';
 import { z } from 'zod';
 
 import { sendChatMessage } from '@/app/api/chat/chat-service';
 import { requireAuth } from '@/auth/requireAuth';
 import { userHasCompletedTraining } from '@/auth/utils';
+import { STREAM_CHAT_MESSAGE_ROUTE_NAME } from '@/server-action-names';
 import { serializeStreamError } from '@/utils/streaming';
 import { checkProductAccess } from '@/utils/vidis/access';
 
@@ -18,6 +21,12 @@ const requestSchema = z
   .strict();
 
 export async function POST(request: Request) {
+  return Sentry.withServerActionInstrumentation(STREAM_CHAT_MESSAGE_ROUTE_NAME, () =>
+    handleStreamChatMessage(request),
+  );
+}
+
+async function handleStreamChatMessage(request: Request) {
   if (request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json') {
     return Response.json({ error: { name: 'Error', message: 'Expected JSON' } }, { status: 415 });
   }
@@ -86,6 +95,9 @@ export async function POST(request: Request) {
         : error instanceof TokenPointsExceededError
           ? 429
           : 500;
+    if (!(error instanceof BusinessError) && !(error instanceof TokenPointsExceededError)) {
+      logError('An unexpected error occurred during chat stream request.', error);
+    }
     return Response.json({ error: safeError }, { status });
   }
 }

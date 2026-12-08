@@ -7,6 +7,7 @@ import RehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import RemarkMathPlugin from 'remark-math-extended';
 
+import { GENERATED_IMAGE_FILE_ID_PATTERN } from '@/utils/chat/generated-image';
 import { cn } from '@/utils/tailwind';
 
 import { GeneratedChatImage } from './generated-chat-image';
@@ -51,7 +52,8 @@ export default function MarkdownDisplay({
         rehypePlugins={[[RehypeKatex, KATEX_RENDER_OPTIONS], rehypeJsxGraphPlot]}
         urlTransform={(url) => (url.startsWith('attachment://') ? url : defaultUrlTransform(url))}
         components={{
-          img({ src, alt, ...props }) {
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars
+          img({ src, alt, node, ...props }) {
             const source = typeof src === 'string' ? src : '';
             if (source.startsWith('attachment://')) {
               let fileId = '';
@@ -62,7 +64,7 @@ export default function MarkdownDisplay({
               }
               if (
                 !generatedImageFileIds?.has(fileId) ||
-                !/^file_generated_[A-Za-z0-9_-]+$/.test(fileId)
+                !GENERATED_IMAGE_FILE_ID_PATTERN.test(fileId)
               ) {
                 return null;
               }
@@ -70,7 +72,6 @@ export default function MarkdownDisplay({
                 <GeneratedChatImage
                   src={`/api/files/${encodeURIComponent(fileId)}/scaled-image?width=768&height=768`}
                   alt={alt ?? ''}
-                  className="my-3 h-auto max-h-[70vh] max-w-[min(100%,400px)] rounded-lg object-contain"
                   {...props}
                 />
               );
