@@ -58,10 +58,10 @@ export function createServer(orchestrator: Orchestrator, options: ServerOptions)
     return reply.code('unchanged' in started ? 200 : 202).send(started);
   });
 
-  app.get('/v1/status', async () => orchestrator.status());
+  app.get('/v1/status', () => orchestrator.status());
 
-  app.get('/metrics', async (_request, reply) => {
-    const state = await orchestrator.readState();
+  app.get('/metrics', (_request, reply) => {
+    const state = orchestrator.metrics();
     const lines = [
       '# TYPE bifrost_sync_phase gauge',
       ...PHASES.map((p) => `bifrost_sync_phase{phase="${p}"} ${state.phase === p ? 1 : 0}`),

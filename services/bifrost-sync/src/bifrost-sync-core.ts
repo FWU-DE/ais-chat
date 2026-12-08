@@ -1,7 +1,6 @@
 import {
   type BifrostProviderConfig,
   BifrostProviderSyncError,
-  type BifrostProviderSyncLogger,
   deleteStaleManagedProviders,
   ensureBifrostVirtualKeyProviderAccess,
   syncBifrostProvider,
@@ -11,21 +10,11 @@ import type { SyncError } from './types';
 
 export type BifrostTarget = { baseUrl: string; username: string; password: string };
 
-// The core logs response bodies and error objects. Requests carry provider keys, so nothing
-// from the core reaches our logs except the message we build here.
-export const silentLogger: BifrostProviderSyncLogger = {};
-
-export const connectionOf = (target: BifrostTarget) => ({
-  bifrostAdminUrl: target.baseUrl,
-  bifrostAdminUsername: target.username,
-  bifrostAdminPassword: target.password,
-});
-
-export function describeError(error: unknown): string {
-  if (error instanceof BifrostProviderSyncError) {
-    return `Bifrost responded with HTTP ${error.status ?? 'error'}`;
+function describeError(error: unknown): string {
+  if (error instanceof BifrostProviderSyncError && error.status !== undefined) {
+    return `Bifrost responded with HTTP ${error.status}`;
   }
-  return error instanceof Error ? error.message.slice(0, 200) : 'unknown error';
+  return 'Bifrost sync failed';
 }
 
 /**
@@ -36,12 +25,17 @@ export async function syncAll(
   target: BifrostTarget,
   desired: BifrostProviderConfig[],
 ): Promise<SyncError[]> {
-  const connection = connectionOf(target);
+  // Omit the optional logger because Bifrost response bodies may contain provider keys.
+  const connection = {
+    bifrostAdminUrl: target.baseUrl,
+    bifrostAdminUsername: target.username,
+    bifrostAdminPassword: target.password,
+  };
   const errors: SyncError[] = [];
 
   for (const providerConfig of desired) {
     try {
-      await syncBifrostProvider({ ...connection, providerConfig, logger: silentLogger });
+      await syncBifrostProvider({ ...connection, providerConfig });
     } catch (error) {
       errors.push({
         provider: providerConfig.provider,
@@ -53,7 +47,7 @@ export async function syncAll(
   if (errors.length > 0) return errors;
 
   try {
-    await deleteStaleManagedProviders(desired, { ...connection, logger: silentLogger });
+    await deleteStaleManagedProviders(desired, connection);
   } catch (error) {
     return [{ provider: '*', step: 'delete-stale', message: describeError(error) }];
   }
@@ -62,7 +56,6 @@ export async function syncAll(
     await ensureBifrostVirtualKeyProviderAccess({
       ...connection,
       providerConfigs: desired,
-      logger: silentLogger,
     });
   } catch (error) {
     return [{ provider: '*', step: 'virtual-keys', message: describeError(error) }];

@@ -49,9 +49,6 @@ export class FakeCluster implements Restarter {
     this.addPod();
   }
 
-  uids(): string[] {
-    return this.instances.map((pod) => pod.id);
-  }
   listInstances(): Promise<Instance[]> {
     return Promise.resolve(structuredClone(this.instances));
   }

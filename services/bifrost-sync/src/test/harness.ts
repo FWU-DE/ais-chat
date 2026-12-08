@@ -5,7 +5,6 @@ import { Orchestrator, type OrchestratorOptions } from '../orchestrator';
 import type { SyncRequest } from '../schemas';
 import { createServer } from '../server';
 import { FakeCluster } from './fake-cluster';
-import { MemoryStateStore } from './memory-state-store';
 
 export const TOKEN = 'test-token-0123456789';
 
@@ -50,9 +49,7 @@ export async function createHarness(
   const { replicas = 2, ...overrides } = options;
   const cluster = new FakeCluster(replicas);
   const sync = vi.fn<typeof syncAll>().mockResolvedValue([]);
-  const store = new MemoryStateStore();
   const logs: LogLine[] = [];
-  const fatalErrors: unknown[] = [];
   const logger = {
     info: (obj: Record<string, unknown>, msg: string) => logs.push({ level: 'info', obj, msg }),
     error: (obj: Record<string, unknown>, msg: string) => logs.push({ level: 'error', obj, msg }),
@@ -61,12 +58,10 @@ export async function createHarness(
     adminUsername: 'admin',
     adminPassword: 'admin-test-password',
     rolloutTimeoutMs: 5000,
-    onFatal: (error) => fatalErrors.push(error),
     restartRetryDelayMs: 1,
     ...overrides,
   };
-  const makeOrchestrator = () =>
-    new Orchestrator(cluster, store, orchestratorOptions, logger, sync);
+  const makeOrchestrator = () => new Orchestrator(cluster, orchestratorOptions, logger, sync);
   const orchestrator = makeOrchestrator();
   const app = createServer(orchestrator, { token: TOKEN });
   await app.ready();
@@ -89,9 +84,7 @@ export async function createHarness(
   return {
     cluster,
     sync,
-    store,
     logs,
-    fatalErrors,
     orchestrator,
     makeOrchestrator,
     app,

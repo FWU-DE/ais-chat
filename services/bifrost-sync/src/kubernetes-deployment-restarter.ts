@@ -8,7 +8,6 @@ import type { Instance } from './types';
  * RBAC the service needs, in the namespace of the Bifrost Deployment:
  *   pods         get, list
  *   deployments  get, patch   (only the Bifrost Deployment, via resourceNames)
- *   configmaps   get, update  (only the state ConfigMap, via resourceNames)
  * The service does not evict pods, so it needs no `pods/eviction`.
  */
 

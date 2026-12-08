@@ -133,7 +133,7 @@ describe('GET /v1/status and /metrics', () => {
     expect(status.lastSyncedHash).toBe('hash-target');
   });
 
-  test('exposes only the phase and the last success, both from the persisted state', async () => {
+  test('exposes only the phase and the last success', async () => {
     await h.post(syncRequest());
     await h.runToEnd();
     const response = await h.app.inject({ method: 'GET', url: '/metrics', headers: h.auth });
@@ -146,7 +146,7 @@ describe('GET /v1/status and /metrics', () => {
     expect(response.body).not.toContain('duration');
   });
 
-  test('a new service instance reports the same phase from the persisted state', async () => {
+  test('a new service instance starts idle without previous metrics', async () => {
     h.sync.mockResolvedValue([{ provider: 'pa', step: 'provider', message: 'HTTP 500' }]);
     await h.post(syncRequest());
     await h.runToEnd();
@@ -156,7 +156,8 @@ describe('GET /v1/status and /metrics', () => {
     const app = createServer(fresh, { token: TOKEN });
     const response = await app.inject({ method: 'GET', url: '/metrics', headers: h.auth });
 
-    expect(response.body).toContain('bifrost_sync_phase{phase="failed"} 1');
+    expect(response.body).toContain('bifrost_sync_phase{phase="idle"} 1');
+    expect(response.body).not.toContain('bifrost_sync_last_success_timestamp_seconds');
     await app.close();
   });
 

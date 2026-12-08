@@ -219,12 +219,9 @@ services:
       BIFROST_ADMIN_URL: http://bifrost:8080
       <<: *bifrost-admin-environment
       BIFROST_SYNC_TOKEN: ${BIFROST_SYNC_TOKEN:-local-bifrost-sync-token}
-      STATE_FILE: /app/services/bifrost-sync/data/state.json
       PORT: '8080'
     ports:
       - '127.0.0.1:${BIFROST_SYNC_HOST_PORT:-8090}:8080'
-    volumes:
-      - bifrost_sync_data:/app/services/bifrost-sync/data
     depends_on:
       bifrost:
         condition: service_healthy
@@ -284,7 +281,6 @@ services:
 
 volumes:
   bifrost_data:
-  bifrost_sync_data:
   keycloak_data:
   postgres_data:
   valkey_data:

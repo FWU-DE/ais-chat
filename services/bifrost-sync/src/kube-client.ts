@@ -7,7 +7,7 @@ export type ClusterConfig = { config: KubeConfig; namespace: string };
 
 export type KubeResponse = { status: number; json: unknown };
 
-/** One call to the Kubernetes API. Injected into the restarter and the state store, so tests can fake it. */
+/** One call to the Kubernetes API, injected into the restarter. */
 export type KubeRequest = (
   method: string,
   path: string,

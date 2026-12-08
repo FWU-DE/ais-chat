@@ -13,7 +13,6 @@ export type LastRun = {
   note?: string;
 };
 
-/** Persisted write result, so a restart can finish the rollout. */
 export type RunOutcome = {
   result: RunResult;
   errors: SyncError[];
@@ -24,26 +23,9 @@ export type RunInfo = {
   id: string;
   startedAt: string;
   step: string;
-  contentHash?: string;
-  /** Value of the `restartedAt` annotation of this run. Patching it again with the same value changes nothing. */
-  restartedAt?: string;
-  outcome?: RunOutcome;
 };
 
-export type State = {
-  phase: Phase;
-  run?: RunInfo;
-  lastRun?: LastRun;
-  lastSyncedHash?: string;
-  lastSuccessAt?: string;
-  /**
-   * UIDs of the pods that existed when the service last wrote to Bifrost, or may have (taken
-   * before the rollout, and after a crash). Such a pod holds the state from before the writes and
-   * the old key IDs, and a sync through it would delete keys. A run starts only if none of them
-   * exists anymore. The UID is exact: no clock and no timestamp with a resolution of seconds.
-   */
-  podsAtLastWrite?: string[];
-};
+export type State = StatusDto & { lastSuccessAt?: string };
 
 export type Instance = {
   id: string;
@@ -63,10 +45,10 @@ export class ConflictError extends Error {
   }
 }
 
-/** What `GET /v1/status` returns. Mapped explicitly from `State`. */
+/** What `GET /v1/status` returns. */
 export type StatusDto = {
   phase: Phase;
-  run?: { id: string; startedAt: string; step: string };
+  run?: RunInfo;
   lastRun?: LastRun;
   lastSyncedHash?: string;
 };
