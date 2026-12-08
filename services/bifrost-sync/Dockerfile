@@ -3,7 +3,7 @@
 # like apps/api, not with `pnpm deploy --legacy`.
 ARG CI=true
 
-FROM node:24.22.3-trixie-slim@sha256:af02d57b57719b9657a45199a79264a9437940cd55b3c7b3fc99615654f124a0 AS base
+FROM node:24.23.0-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143 AS base
 ENV TURBO_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 
@@ -38,7 +38,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --prod --prefer-offline --filter @ais-chat/bifrost-sync-service...
 
 # Distroless runtime image: no shell, package manager or busybox
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:6abfcb367ebc291572c774c1592a986be2ab26a2486f73093401327495a5962a AS runner
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:8beef58914f2d015cc01f24e8b004761363b7613163049cb7b751eb475cfe5a7 AS runner
 
 # distroless has no node on PATH; keeps `node` resolvable for exec hooks
 ENV PATH=/nodejs/bin:$PATH

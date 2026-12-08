@@ -60,18 +60,39 @@ beforeAll(async () => {
   );
   const image = compose.match(/image: (ghcr\.io\/maximhq\/bifrost:\S+)/)?.[1];
   if (!image) throw new Error('Bifrost image missing from local Compose');
+  const config = z
+    .looseObject({ framework: z.looseObject({ pricing: z.looseObject({}) }) })
+    .parse(
+      JSON.parse(
+        await readFile(
+          new URL('../../../devops/docker/bifrost/config.json', import.meta.url),
+          'utf8',
+        ),
+      ),
+    );
+  // Bifrost loads public catalogs on startup, even when periodic refresh is disabled.
+  const catalogs = {
+    'pricing.json': { 'test-model': { provider: 'openai', mode: 'chat', input_cost_per_token: 0 } },
+    'parameters.json': { 'test-model': { supports_reasoning: false } },
+    'mcp-library.json': { servers: [] },
+  };
+  Object.assign(config.framework.pricing, {
+    pricing_url: 'file:///app/data/pricing.json',
+    model_parameters_url: 'file:///app/data/parameters.json',
+    mcp_library_url: 'file:///app/data/mcp-library.json',
+  });
   container = await new GenericContainer(image)
     .withEnvironment({
       BIFROST_ADMIN_USERNAME: 'admin',
       BIFROST_ADMIN_PASSWORD: 'integration-password',
-      BIFROST_API_KEY: 'sk-test-virtual-key',
+      BIFROST_API_KEY: 'sk-bf-integration-test-key',
     })
-    .withCopyFilesToContainer([
-      {
-        source: new URL('../../../devops/docker/bifrost/config.json', import.meta.url).pathname,
-        target: '/app/data/config.json',
-      },
-    ])
+    .withCopyContentToContainer(
+      Object.entries({ 'config.json': config, ...catalogs }).map(([name, content]) => ({
+        content: JSON.stringify(content),
+        target: `/app/data/${name}`,
+      })),
+    )
     .withExposedPorts(8080)
     .withWaitStrategy(Wait.forHttp('/health', 8080))
     .withStartupTimeout(90_000)
