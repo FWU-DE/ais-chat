@@ -7,6 +7,7 @@ import { sendCharacterMessageAction } from '@/app/api/character/actions';
 import { sendChatMessageAction } from '@/app/api/chat/actions';
 import { sendLearningScenarioMessageAction } from '@/app/api/learning-scenario/actions';
 import { type ChatStatus, type UIMessage } from '@/types/chat';
+import { CHAT_MESSAGE_ID_HEADER, createChatStreamDecoder } from '@/utils/chat-stream-transport';
 
 import {
   type ChatMessage,
@@ -73,7 +74,7 @@ export function useMainChat(options: {
           },
         };
       }
-      const messageId = response.headers.get('X-Chat-Message-Id');
+      const messageId = response.headers.get(CHAT_MESSAGE_ID_HEADER);
       if (!messageId) {
         await response.body.cancel().catch(() => undefined);
         return {
@@ -82,31 +83,18 @@ export function useMainChat(options: {
         };
       }
 
-      const decoder = new TextDecoder();
       const reader = response.body.getReader();
-      let pending = '';
+      const decoder = createChatStreamDecoder();
       const stream = new ReadableStream<string>({
         async pull(controller) {
           let enqueued = false;
           while (!enqueued) {
             const { done, value } = await reader.read();
-            pending += decoder.decode(value, { stream: !done });
-            const lines = pending.split('\n');
-            pending = lines.pop() ?? '';
-            for (const line of lines) {
-              if (line.length > 0) {
-                const parsed: unknown = JSON.parse(line);
-                if (typeof parsed !== 'string') {
-                  throw new Error('Invalid chat stream frame');
-                }
-                controller.enqueue(parsed);
-                enqueued = true;
-              }
+            for (const chunk of decoder.decodeLines(value, done)) {
+              controller.enqueue(chunk);
+              enqueued = true;
             }
             if (done) {
-              if (pending.length > 0) {
-                throw new Error('Incomplete chat stream frame');
-              }
               controller.close();
               return;
             }

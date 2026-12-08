@@ -86,6 +86,23 @@ describe('markdownToDocxBlob', () => {
     expect(waitForPlotActivationMock).not.toHaveBeenCalled();
   });
 
+  it('keeps resolving images that directly follow an unmapped attachment reference', async () => {
+    const fileId = 'file_generated_after_unmapped';
+    const reference = getDocumentAttachmentReference(fileId);
+    const imageUrl = `/api/files/${fileId}/scaled-image?width=768&height=768`;
+
+    await markdownToDocxBlob({
+      markdownBlocks: [
+        {
+          markdown: `![Missing](attachment://file_uploaded_gone)![Mapped](${reference})`,
+          imageReferences: new Map([[reference, imageUrl]]),
+        },
+      ],
+    });
+
+    expect(bakeAiBadgeMock).toHaveBeenCalledWith(imageUrl, aiBadge.src);
+  });
+
   it('embeds generated images using the shared AI badge asset', async () => {
     const fileId = 'file_generated_docx';
     const sourceUrl = `/api/files/${fileId}/scaled-image?width=768&height=768`;

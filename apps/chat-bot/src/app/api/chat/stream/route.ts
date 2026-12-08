@@ -8,6 +8,7 @@ import { sendChatMessage } from '@/app/api/chat/chat-service';
 import { requireAuth } from '@/auth/requireAuth';
 import { userHasCompletedTraining } from '@/auth/utils';
 import { STREAM_CHAT_MESSAGE_ROUTE_NAME } from '@/server-action-names';
+import { CHAT_MESSAGE_ID_HEADER, encodeChatStreamFrame } from '@/utils/chat-stream-transport';
 import { serializeStreamError } from '@/utils/streaming';
 import { checkProductAccess } from '@/utils/vidis/access';
 
@@ -68,7 +69,7 @@ async function handleStreamChatMessage(request: Request) {
           if (done) {
             controller.close();
           } else {
-            controller.enqueue(encoder.encode(`${JSON.stringify(value)}\n`));
+            controller.enqueue(encoder.encode(encodeChatStreamFrame(value)));
           }
         } catch (error) {
           controller.error(error);
@@ -82,7 +83,7 @@ async function handleStreamChatMessage(request: Request) {
       headers: {
         'Content-Type': 'application/x-ndjson; charset=utf-8',
         'Cache-Control': 'no-cache, no-transform',
-        'X-Chat-Message-Id': result.messageId,
+        [CHAT_MESSAGE_ID_HEADER]: result.messageId,
       },
     });
   } catch (error) {

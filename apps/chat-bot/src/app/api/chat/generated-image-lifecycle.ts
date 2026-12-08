@@ -34,8 +34,8 @@ export function createGeneratedImageMarkdown(altText: string, imageReference: st
 
 type StagedImage = {
   fileId: string;
-  data: Buffer;
   altText: string;
+  byteLength: number;
 };
 
 type AcceptedImage = ConversationGeneratedImage & {
@@ -56,7 +56,8 @@ function findImageReferencePattern(imageReference: string): RegExp {
 }
 
 export function createGeneratedImageLifecycle() {
-  const stagedImages = new Map<string, StagedImage>();
+  // A single answer produces at most one image, so one staged slot is enough.
+  let stagedImage: StagedImage | undefined;
   let acceptedImage: AcceptedImage | undefined;
   let persisted = false;
 
@@ -73,7 +74,7 @@ export function createGeneratedImageLifecycle() {
       body: data,
       contentType: 'image/png',
     });
-    stagedImages.set(fileId, { fileId, data, altText });
+    stagedImage = { fileId, altText, byteLength: data.length };
     return { fileId };
   }
 
@@ -95,10 +96,9 @@ export function createGeneratedImageLifecycle() {
       return false;
     }
     const { fileId, imageReference, markdown, altText } = parsed.data;
-    const stagedImage = stagedImages.get(fileId);
     const expectedReference = getDocumentAttachmentReference(fileId);
     if (
-      stagedImage === undefined ||
+      stagedImage?.fileId !== fileId ||
       stagedImage.altText !== altText ||
       imageReference !== expectedReference ||
       markdown !== createGeneratedImageMarkdown(altText, expectedReference)
@@ -108,6 +108,10 @@ export function createGeneratedImageLifecycle() {
 
     acceptedImage = { fileId, altText, toolCallId, imageReference, markdown };
     return true;
+  }
+
+  function hasAcceptedImage(): boolean {
+    return acceptedImage !== undefined;
   }
 
   function hasMeaningfulToolOutput({
@@ -133,8 +137,7 @@ export function createGeneratedImageLifecycle() {
     }
 
     const { fileId, altText, toolCallId, imageReference, markdown } = acceptedImage;
-    const stagedImage = stagedImages.get(fileId);
-    if (stagedImage === undefined) {
+    if (stagedImage?.fileId !== fileId) {
       throw new Error('Generated image bytes were not staged');
     }
 
@@ -189,7 +192,7 @@ export function createGeneratedImageLifecycle() {
       file: {
         fileId,
         name: `generated_image_${Date.now()}.png`,
-        size: stagedImage.data.length,
+        size: stagedImage.byteLength,
         type: 'image/png',
         conversationMessageId: assistantMessageId,
       },
@@ -201,22 +204,22 @@ export function createGeneratedImageLifecycle() {
       return;
     }
 
-    const results = await Promise.allSettled(
-      [...stagedImages.keys()].map((fileId) =>
-        deleteFileFromS3({ key: `message_attachments/${fileId}` }),
-      ),
-    );
-    for (const result of results) {
-      if (result.status === 'rejected') {
-        logError('Error cleaning up staged generated image:', result.reason);
-      }
+    if (stagedImage === undefined) {
+      return;
     }
-    stagedImages.clear();
+    const fileId = stagedImage.fileId;
+    stagedImage = undefined;
+    try {
+      await deleteFileFromS3({ key: `message_attachments/${fileId}` });
+    } catch (error) {
+      logError('Error cleaning up staged generated image:', error);
+    }
   }
 
   return {
     stageImage,
     recordToolResult,
+    hasAcceptedImage,
     hasMeaningfulToolOutput,
     prepareMessagesAndStreamPayload,
     cleanupUnpersisted,

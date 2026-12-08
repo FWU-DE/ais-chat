@@ -71,7 +71,7 @@ export async function copyChatReplyImageOnly(content: HTMLElement): Promise<void
   if (!image) {
     throw new Error('No rendered generated image to copy');
   }
-  await navigator.clipboard.write([
-    new ClipboardItem({ 'image/png': await loadGeneratedImage(image) }),
-  ]);
+  // Pass the blob as a promise so write() starts within the click's user activation.
+  const blobPromise = loadGeneratedImage(image);
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobPromise })]);
 }

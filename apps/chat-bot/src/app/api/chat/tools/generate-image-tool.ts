@@ -3,6 +3,7 @@ import { toolParameters } from '@ais-chat/ai-core/chat/tool-parameters';
 import type { ToolCall, ToolHandlerOptions, ToolOutcome } from '@ais-chat/ai-core/chat/types';
 import type { LlmModel } from '@ais-chat/api-database';
 import type { ConversationSelectModel, FileModel } from '@shared/db/schema';
+import { logError } from '@shared/logging';
 import sharp from 'sharp';
 import { z } from 'zod';
 
@@ -22,11 +23,15 @@ import type { ToolActivity, ToolDefinition, ToolRegistration } from './types';
 
 const MAX_PROMPT_LENGTH = 4000;
 const MAX_ALT_TEXT_LENGTH = 200;
-const SLOT_LIST_LIMIT = 4;
+export const IMAGE_REFERENCE_SLOT_LIMIT = 4;
 const argsSchema = z.object({
   prompt: z.string().trim().min(1).max(MAX_PROMPT_LENGTH),
   altText: z.string().trim().min(1).max(MAX_ALT_TEXT_LENGTH),
-  referenceSlots: z.array(z.number().int().min(1)).max(SLOT_LIST_LIMIT).optional().default([]),
+  referenceSlots: z
+    .array(z.number().int().min(1))
+    .max(IMAGE_REFERENCE_SLOT_LIMIT)
+    .optional()
+    .default([]),
 });
 
 type GeneratedImageToolResult = z.infer<typeof generatedImageToolResultSchema>;
@@ -59,7 +64,9 @@ function parseGenericToolResult(
   raw: unknown,
 ): GeneratedImageToolResult | import('@ais-chat/ai-core/chat/types').ToolErrorResult | undefined {
   const parsed = generatedImageToolResultSchema.safeParse(raw);
-  if (parsed.success) return parsed.data;
+  if (parsed.success) {
+    return parsed.data;
+  }
   return parseGenericPersistedToolResult<GeneratedImageToolResult>(raw);
 }
 
@@ -73,7 +80,7 @@ export function buildGenerateImageTool(
     return undefined;
   }
   const referenceDescriptions = [...options.references]
-    .slice(-SLOT_LIST_LIMIT)
+    .slice(-IMAGE_REFERENCE_SLOT_LIMIT)
     .map((file, index) => {
       const safeName =
         file.name
@@ -107,7 +114,7 @@ export function buildGenerateImageTool(
           type: 'array',
           description: 'Optional unique 1-based slots for recent active chat images.',
           items: { type: 'integer' },
-          maxItems: SLOT_LIST_LIMIT,
+          maxItems: IMAGE_REFERENCE_SLOT_LIMIT,
         },
       }),
     }),
@@ -132,7 +139,7 @@ export function buildGenerateImageTool(
     if (handlerOptions?.abortSignal?.aborted) {
       return { error: 'The image request was cancelled before generation started.' };
     }
-    const references = [...options.references].slice(-SLOT_LIST_LIMIT);
+    const references = [...options.references].slice(-IMAGE_REFERENCE_SLOT_LIMIT);
     const referenceSlots = references.length === 0 ? [] : requestedReferenceSlots;
     if (new Set(referenceSlots).size !== referenceSlots.length) {
       return { error: 'Reference slots must be unique.' };
@@ -209,6 +216,10 @@ export function buildGenerateImageTool(
       if (error instanceof TokenPointsExceededError) {
         return { error: 'The image could not be generated because the usage budget is exhausted.' };
       }
+      logError('Image generation failed unexpectedly.', error, {
+        modelId: options.model.id,
+        generationAttemptStarted,
+      });
       return { error: 'The image could not be generated. Please try again later.' };
     }
   };

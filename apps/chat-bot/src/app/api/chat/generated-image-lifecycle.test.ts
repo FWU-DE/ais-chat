@@ -258,6 +258,31 @@ describe('createGeneratedImageLifecycle', () => {
     );
   });
 
+  it('reports an accepted image only after a matching tool result was recorded', async () => {
+    const lifecycle = await stageImage();
+    expect(lifecycle.hasAcceptedImage()).toBe(false);
+
+    lifecycle.recordToolResult({
+      name: TOOL_NAMES.generateImage,
+      toolCallId,
+      result: toolResult() as never,
+    });
+
+    expect(lifecycle.hasAcceptedImage()).toBe(true);
+  });
+
+  it('does not report an accepted image when the tool result does not match the staged image', async () => {
+    const lifecycle = await stageImage();
+
+    lifecycle.recordToolResult({
+      name: TOOL_NAMES.generateImage,
+      toolCallId,
+      result: toolResult({ altText: 'Different alt text' }) as never,
+    });
+
+    expect(lifecycle.hasAcceptedImage()).toBe(false);
+  });
+
   it('keeps staged images after persistence succeeds', async () => {
     const lifecycle = await stageImage();
     lifecycle.markPersisted();

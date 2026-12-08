@@ -569,6 +569,7 @@ describe('sendChatMessage', () => {
           };
 
           onToolResult?.({ toolCallId: 'image-call', name: TOOL_NAMES.generateImage, result });
+
           await onComplete?.({
             usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
             priceInCents: 1,
@@ -708,7 +709,7 @@ describe('sendChatMessage', () => {
     expect(mocks.dbInsertChatContentBatchMock).not.toHaveBeenCalled();
   });
 
-  it('keeps partial output of a failed image chat', async () => {
+  it('saves only an empty placeholder when an image chat fails before any image is accepted', async () => {
     const activeConversation = {
       ...conversation,
       type: 'chat',
@@ -719,7 +720,6 @@ describe('sendChatMessage', () => {
     mocks.dbGetOrCreateConversationMock.mockResolvedValueOnce(activeConversation as never);
     mocks.getAvailableImageModelsForFederalStateMock.mockResolvedValue([imageModel]);
     mocks.getDefaultImageModelMock.mockResolvedValue(imageModel);
-    const partialMessages = [{ role: 'assistant', content: 'Partial answer before the failure' }];
     mocks.runAgentLoopMock.mockImplementationOnce(
       ({ onAgentLoopError }: Parameters<typeof runAgentLoop>[0]) => {
         void onAgentLoopError?.(
@@ -729,12 +729,12 @@ describe('sendChatMessage', () => {
             priceInCents: 1,
             modelUsages: [],
           },
-          partialMessages as never,
+          [{ role: 'assistant', content: 'Unrelated partial text' }] as never,
         );
       },
     );
-    mocks.dbInsertChatContentBatchMock.mockClear();
     mocks.dbInsertChatContentMock.mockClear();
+    mocks.dbInsertChatContentBatchMock.mockClear();
 
     const { sendChatMessage } = await import('./chat-service');
     const result = await sendChatMessage({
@@ -745,17 +745,37 @@ describe('sendChatMessage', () => {
     });
     await collectStream(result.stream);
 
-    expect(mocks.dbInsertChatContentMock).not.toHaveBeenCalledWith(
-      expect.objectContaining({ content: '' }),
+    expect(mocks.dbInsertChatContentMock).toHaveBeenCalledWith(
+      expect.objectContaining({ role: 'assistant', content: '' }),
     );
-    expect(mocks.dbInsertChatContentBatchMock).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({
-          role: 'assistant',
-          content: 'Partial answer before the failure',
-        }),
-      ]),
-    );
+    expect(mocks.dbInsertChatContentBatchMock).not.toHaveBeenCalled();
+  });
+
+  it('does not offer image generation when no image model is available', async () => {
+    mocks.dbGetOrCreateConversationMock.mockResolvedValueOnce({
+      ...conversation,
+      type: 'chat',
+      characterId: null,
+      learningScenarioId: null,
+      assistantId: null,
+    } as never);
+    mocks.getAvailableImageModelsForFederalStateMock.mockResolvedValue([]);
+    mocks.getDefaultImageModelMock.mockResolvedValue(undefined);
+
+    const { sendChatMessage } = await import('./chat-service');
+    const result = await sendChatMessage({
+      conversationId: conversation.id,
+      messages,
+      modelId: mainModel.id,
+      user: createUser(),
+    });
+    await collectStream(result.stream);
+
+    expect(mocks.getDefaultImageModelMock).toHaveBeenCalled();
+    expect(mocks.dbGetRecentOwnedConversationImagesMock).not.toHaveBeenCalled();
+    expect(mocks.buildToolsMock.mock.calls.at(-1)?.[0]).toMatchObject({
+      imageGeneration: undefined,
+    });
   });
 
   it('persists retrieve_entire_file tool calls and results', async () => {

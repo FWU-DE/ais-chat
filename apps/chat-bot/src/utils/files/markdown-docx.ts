@@ -23,7 +23,7 @@ import remarkGfm from 'remark-gfm';
 import RemarkMathPlugin from 'remark-math-extended';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
-import { visit } from 'unist-util-visit';
+import { SKIP, visit } from 'unist-util-visit';
 
 import aiBadge from '@/assets/ai-badge.png';
 import type { ConversationDownloadFile } from '@/components/chat/conversation-download-context';
@@ -416,7 +416,9 @@ export async function markdownToDocxBlob(
       }
       const mappedUrl = mapDocumentAttachmentReference(url, authorizedReferences);
       if (mappedUrl === undefined) {
+        // The next sibling moves into this index, so continue from here instead of skipping it.
         parent.children.splice(index, 1);
+        return [SKIP, index];
       } else if ('url' in node) {
         node.url = mappedUrl;
       }

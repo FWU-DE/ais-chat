@@ -7,11 +7,13 @@ const mocks = vi.hoisted(() => ({
   convertImage: vi.fn(),
   fetchInputImages: vi.fn(),
   generateBilledImage: vi.fn(),
+  logError: vi.fn(),
   sharp: vi.fn(),
   stageImage: vi.fn(),
 }));
 
 vi.mock('sharp', () => ({ default: mocks.sharp }));
+vi.mock('@shared/logging', () => ({ logError: mocks.logError }));
 vi.mock('@/app/(authed)/(chat-bot)/image-generation/image-generation-input-files', () => ({
   fetchInputImages: mocks.fetchInputImages,
 }));
@@ -234,6 +236,25 @@ describe('buildGenerateImageTool', () => {
       }),
     );
     expect(result).toMatchObject({ usedReferences: true, omittedReferenceCount: 0 });
+  });
+
+  it('logs unexpected provider failures with the model but not budget exhaustion', async () => {
+    const tool = createImageTool();
+
+    mocks.generateBilledImage.mockRejectedValueOnce(new Error('provider 500'));
+    await expect(tool.handler(promptArgs)).resolves.toEqual({
+      error: 'The image could not be generated. Please try again later.',
+    });
+    expect(mocks.logError).toHaveBeenCalledWith(
+      'Image generation failed unexpectedly.',
+      expect.any(Error),
+      expect.objectContaining({ modelId: imageModel.id }),
+    );
+
+    mocks.logError.mockClear();
+    mocks.generateBilledImage.mockRejectedValueOnce(new TokenPointsExceededError());
+    await tool.handler(promptArgs);
+    expect(mocks.logError).not.toHaveBeenCalled();
   });
 
   it('allows a retry when the budget check fails before generation starts', async () => {

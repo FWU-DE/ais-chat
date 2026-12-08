@@ -34,6 +34,7 @@ import { dbUpdateLastUsedModelByUserId } from '@shared/db/functions/user';
 import type {
   AssistantSelectModel,
   CharacterSelectModel,
+  ConversationSelectModel,
   LearningScenarioSelectModel,
 } from '@shared/db/schema';
 import type { ConversationMessageModel, InsertConversationMessageModel } from '@shared/db/types';
@@ -70,7 +71,10 @@ import { buildTools } from './build-tools';
 import { createGeneratedImageLifecycle } from './generated-image-lifecycle';
 import { prepareAgentMessages } from './prepare-agent-messages';
 import { constructChatSystemPrompt } from './system-prompt';
-import type { GeneratedImageToolOptions } from './tools/generate-image-tool';
+import {
+  type GeneratedImageToolOptions,
+  IMAGE_REFERENCE_SLOT_LIMIT,
+} from './tools/generate-image-tool';
 import {
   annotateMessageAttachmentNames,
   convertToAiCoreMessages,
@@ -169,6 +173,62 @@ async function handleRegenerationProcessing({
  * Server Action to send a chat message and stream the response.
  * Returns a streamable value that the client can consume.
  */
+async function resolveChatImageToolOptions({
+  user,
+  conversation,
+  safetyModelName,
+  stageImage,
+}: {
+  user: UserAndContext;
+  conversation: ConversationSelectModel;
+  safetyModelName?: string;
+  stageImage: GeneratedImageToolOptions['stageImage'];
+}): Promise<GeneratedImageToolOptions | undefined> {
+  const isEligibleChat =
+    user.userRole === 'teacher' &&
+    user.federalState.featureToggles.isImageGenerationEnabled === true &&
+    conversation.type === 'chat' &&
+    conversation.characterId === null &&
+    conversation.learningScenarioId === null &&
+    conversation.assistantId === null;
+  if (!isEligibleChat) {
+    return undefined;
+  }
+
+  const imageModel = await getDefaultImageModel({
+    imageModels: await getAvailableImageModelsForFederalState({
+      federalStateId: user.federalState.id,
+    }),
+    federalStateId: user.federalState.id,
+  });
+  if (!imageModel) {
+    return undefined;
+  }
+
+  const [imageModelError, imageModelAndApiKey] = await getModelAndApiKeyWithResult({
+    modelId: imageModel.id,
+    federalStateId: user.federalState.id,
+  });
+  if (imageModelError !== null) {
+    return undefined;
+  }
+
+  const references = await dbGetRecentOwnedConversationImages({
+    conversationId: conversation.id,
+    userId: user.id,
+    limit: IMAGE_REFERENCE_SLOT_LIMIT,
+  });
+  return {
+    user,
+    conversation,
+    model: imageModel,
+    apiKeyId: imageModelAndApiKey.apiKeyId,
+    safetyModelName,
+    references,
+    stageImage,
+  };
+}
+
 export async function sendChatMessage({
   conversationId,
   messages,
@@ -425,6 +485,14 @@ export async function sendChatMessage({
     apiKeyId,
   });
 
+  const generatedImageLifecycle = createGeneratedImageLifecycle();
+  const imageGeneration = await resolveChatImageToolOptions({
+    user,
+    conversation: activeConversation,
+    safetyModelName: safetyModel?.name,
+    stageImage: generatedImageLifecycle.stageImage,
+  });
+
   const {
     stream,
     signal: generationSignal,
@@ -432,51 +500,6 @@ export async function sendChatMessage({
     done,
     error: streamError,
   } = createTextStream({ requestSignal });
-
-  const generatedImageLifecycle = createGeneratedImageLifecycle();
-
-  const imageGenerationAllowed =
-    user.userRole === 'teacher' &&
-    user.federalState.featureToggles.isImageGenerationEnabled === true &&
-    activeConversation.type === 'chat' &&
-    activeConversation.characterId === null &&
-    activeConversation.learningScenarioId === null &&
-    activeConversation.assistantId === null;
-  let imageGeneration: GeneratedImageToolOptions | undefined;
-
-  if (imageGenerationAllowed) {
-    const availableImageModels = await getAvailableImageModelsForFederalState({
-      federalStateId: user.federalState.id,
-    });
-    const imageModel = await getDefaultImageModel({
-      imageModels: availableImageModels,
-      federalStateId: user.federalState.id,
-    });
-
-    if (imageModel) {
-      const [imageModelError, imageModelAndApiKey] = await getModelAndApiKeyWithResult({
-        modelId: imageModel.id,
-        federalStateId: user.federalState.id,
-      });
-
-      if (imageModelError === null) {
-        const references = await dbGetRecentOwnedConversationImages({
-          conversationId: activeConversation.id,
-          userId: user.id,
-          limit: 4,
-        });
-        imageGeneration = {
-          user,
-          conversation: activeConversation,
-          model: imageModel,
-          apiKeyId: imageModelAndApiKey.apiKeyId,
-          safetyModelName: safetyModel?.name,
-          references,
-          stageImage: generatedImageLifecycle.stageImage,
-        };
-      }
-    }
-  }
 
   const tools = buildTools({
     user,
@@ -659,7 +682,10 @@ export async function sendChatMessage({
     agentLoopMessages: AiCoreMessage[],
   ) {
     try {
-      if (imageGeneration !== undefined && hasPersistableAgentLoopOutput(agentLoopMessages)) {
+      if (
+        generatedImageLifecycle.hasAcceptedImage() &&
+        hasPersistableAgentLoopOutput(agentLoopMessages)
+      ) {
         await persistAssistantMessage({
           ...billedUsage,
           agentLoopMessages,
