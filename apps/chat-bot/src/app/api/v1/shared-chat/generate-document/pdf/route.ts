@@ -1,18 +1,21 @@
+import {
+  dbGetSharedChatConversation,
+  dbGetSharedChatConversationToolCalls,
+} from '@shared/db/functions/shared-chat-conversation';
+import { ForbiddenError } from '@shared/error';
+import { verify } from '@shared/shared-chat';
 import { requiredNonEmptyString } from '@shared/utils/zod';
 import { NextResponse } from 'next/server';
 
 import { createPdfResponse } from '@/app/api/generate-document/pdf/pdf-response';
-import {
-  generatePdfFromMarkdown,
-  pdfRequestSchema,
-} from '@/app/api/generate-document/pdf/pdf-service';
-import { getSharedChatDocument } from '@/app/api/shared-chat/shared-chat-document-service';
+import { pdfAssetsSchema } from '@/app/api/generate-document/pdf/pdf-service';
+import { getSharedChatEntity } from '@/app/api/shared-chat/shared-chat-get-entity';
 import { sharedChatCommonRequestSchema } from '@/app/api/shared-chat/shared-chat-request-schemas';
 import { handleErrorInRoute } from '@/error/handle-error-in-route';
 
 const sharedChatPdfRequestSchema = sharedChatCommonRequestSchema
   .extend({ toolCallId: requiredNonEmptyString('toolCallId is required') })
-  .extend(pdfRequestSchema.pick({ images: true, plots: true }).shape);
+  .extend(pdfAssetsSchema.shape);
 
 export async function POST(request: Request) {
   try {
@@ -23,15 +26,27 @@ export async function POST(request: Request) {
 
     const { inviteCode, entityType, entityId, sharedSessionId, toolCallId, images, plots } =
       parsed.data;
-    const document = await getSharedChatDocument({
+    const entity = await getSharedChatEntity({ inviteCode, entityType, entityId });
+    verify.sharedChatIsNotDeleted(entity);
+    verify.sharedChatIsNotSuspended(entity);
+
+    // The caller is anonymous, so the document comes from the stored call of this shared chat
+    // session, not from the client.
+    const conversation = await dbGetSharedChatConversation({
+      conversationId: sharedSessionId,
       inviteCode,
       entityType,
       entityId,
-      sharedSessionId,
+    });
+    if (conversation === undefined) {
+      throw new ForbiddenError('Session does not belong to this shared chat');
+    }
+    const toolCalls = await dbGetSharedChatConversationToolCalls({
+      conversationId: conversation.id,
       toolCallId,
     });
 
-    return createPdfResponse(await generatePdfFromMarkdown({ ...document, images, plots }));
+    return await createPdfResponse({ toolCalls, toolCallId, images, plots });
   } catch (error) {
     return handleErrorInRoute(error);
   }

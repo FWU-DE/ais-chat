@@ -11,10 +11,7 @@ import {
   type DocumentImageReferences,
   getDocumentAttachmentReference,
 } from '@/utils/files/document-images';
-import {
-  createGeneratedDocumentBlob,
-  type SharedChatDocumentContext,
-} from '@/utils/files/generated-document';
+import { createGeneratedDocumentBlob, type DocumentSource } from '@/utils/files/generated-document';
 import { PPTX_IMAGE_SIZE } from '@/utils/files/generated-document-format';
 import { isImageFile } from '@/utils/files/generic';
 
@@ -67,14 +64,14 @@ export function GeneratedDocumentAttachment({
   fileName,
   fileMapping,
   messageFileMapping,
-  sharedChat,
+  documentSource,
 }: {
   toolCallId: string;
   document: AiActivityDocument;
   fileName: string;
   fileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>;
   messageFileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>;
-  sharedChat?: SharedChatDocumentContext;
+  documentSource: DocumentSource;
 }) {
   const tCommon = useTranslations('common');
   const tFiles = useTranslations('file-interaction');
@@ -95,7 +92,7 @@ export function GeneratedDocumentAttachment({
           ),
           {
             title: document.title,
-            sharedChat: sharedChat && { ...sharedChat, toolCallId },
+            pdfDocument: { ...documentSource, toolCallId },
           },
         ),
         fileName,

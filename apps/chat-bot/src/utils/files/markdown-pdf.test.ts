@@ -23,6 +23,7 @@ vi.mock('./plot-image', () => ({
 import { markdownToPdfBlob } from './markdown-pdf';
 
 const PLOT = '{"elements":[["point",[0,0]]]}';
+const CONVERSATION_DOCUMENT = { conversationId: 'conversation-1', toolCallId: 'call-1' };
 
 function mockFetch() {
   return vi
@@ -57,19 +58,14 @@ afterEach(() => {
 });
 
 describe('markdownToPdfBlob', () => {
-  it('sends Markdown and title to the PDF route and returns the PDF', async () => {
+  it('sends the tool call id instead of the document to the PDF route and returns the PDF', async () => {
     const fetchSpy = mockFetch();
 
-    const blob = await markdownToPdfBlob('# Hallo', undefined, 'Titel');
+    const blob = await markdownToPdfBlob('# Hallo', CONVERSATION_DOCUMENT);
 
     expect(await blob.text()).toBe('%PDF-test');
     expect(sentUrl(fetchSpy)).toBe('/api/generate-document/pdf');
-    expect(sentBody(fetchSpy)).toEqual({
-      markdown: '# Hallo',
-      title: 'Titel',
-      images: [],
-      plots: [],
-    });
+    expect(sentBody(fetchSpy)).toEqual({ ...CONVERSATION_DOCUMENT, images: [], plots: [] });
   });
 
   it('sends the tool call id instead of the document to the shared chat route', async () => {
@@ -82,7 +78,7 @@ describe('markdownToPdfBlob', () => {
       toolCallId: 'call-1',
     };
 
-    await markdownToPdfBlob('# Hallo', undefined, 'Titel', sharedChat);
+    await markdownToPdfBlob('# Hallo', sharedChat);
 
     expect(sentUrl(fetchSpy)).toBe('/api/v1/shared-chat/generate-document/pdf');
     expect(sentBody(fetchSpy)).toEqual({ ...sharedChat, images: [], plots: [] });
@@ -98,6 +94,7 @@ describe('markdownToPdfBlob', () => {
 
     await markdownToPdfBlob(
       '![Foto](attachment://used)\n\n![Bild][ref]\n\n[ref]: attachment://reference',
+      CONVERSATION_DOCUMENT,
       imageReferences,
     );
 
@@ -114,6 +111,7 @@ describe('markdownToPdfBlob', () => {
 
     await markdownToPdfBlob(
       `\`\`\`jsxgraph-json\n${PLOT}\n\`\`\`\n\n\`\`\`jsxgraph-json\n${PLOT}\n\`\`\`\n\n\`\`\`jsxgraph-json\nnot json\n\`\`\``,
+      CONVERSATION_DOCUMENT,
     );
 
     expect(mocks.renderPlotImage).toHaveBeenCalledTimes(1);
@@ -128,7 +126,7 @@ describe('markdownToPdfBlob', () => {
       (_, index) => `\`\`\`jsxgraph-json\n{"elements":[["point",[${index},0]]]}\n\`\`\``,
     );
 
-    await markdownToPdfBlob(blocks.join('\n\n'));
+    await markdownToPdfBlob(blocks.join('\n\n'), CONVERSATION_DOCUMENT);
 
     expect(sentBody(fetchSpy).plots).toHaveLength(10);
   });
@@ -137,20 +135,22 @@ describe('markdownToPdfBlob', () => {
     const fetchSpy = mockFetch();
     mocks.renderPlotImage.mockResolvedValue(undefined);
 
-    await markdownToPdfBlob(`\`\`\`jsxgraph-json\n${PLOT}\n\`\`\``);
+    await markdownToPdfBlob(`\`\`\`jsxgraph-json\n${PLOT}\n\`\`\``, CONVERSATION_DOCUMENT);
 
     expect(sentBody(fetchSpy).plots).toEqual([]);
 
     mocks.renderPlotImage.mockRejectedValue(new Error('render failed'));
-    await expect(markdownToPdfBlob(`\`\`\`jsxgraph-json\n${PLOT}\n\`\`\``)).rejects.toThrow(
-      'render failed',
-    );
+    await expect(
+      markdownToPdfBlob(`\`\`\`jsxgraph-json\n${PLOT}\n\`\`\``, CONVERSATION_DOCUMENT),
+    ).rejects.toThrow('render failed');
     expect(mocks.restoreLivePlots).toHaveBeenCalledTimes(2);
   });
 
   it('throws when the PDF route responds with an error', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('boom', { status: 500 }));
 
-    await expect(markdownToPdfBlob('# Hallo')).rejects.toThrow('PDF generation failed: 500');
+    await expect(markdownToPdfBlob('# Hallo', CONVERSATION_DOCUMENT)).rejects.toThrow(
+      'PDF generation failed: 500',
+    );
   });
 });

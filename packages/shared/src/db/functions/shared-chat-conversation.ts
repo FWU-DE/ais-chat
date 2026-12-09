@@ -1,4 +1,4 @@
-import { and, eq, exists, gt, inArray, lt, notExists, or } from 'drizzle-orm';
+import { and, eq, exists, gt, inArray, lt, notExists, or, sql } from 'drizzle-orm';
 
 import { db } from '..';
 import {
@@ -109,6 +109,29 @@ export async function dbGetSharedChatConversationMessages(conversationId: string
     .from(sharedChatConversationMessageTable)
     .where(eq(sharedChatConversationMessageTable.conversationId, conversationId))
     .orderBy(sharedChatConversationMessageTable.orderNumber);
+}
+
+export async function dbGetSharedChatConversationToolCalls({
+  conversationId,
+  toolCallId,
+}: {
+  conversationId: string;
+  toolCallId: string;
+}) {
+  const [row] = await db
+    .select({ toolCalls: sharedChatConversationMessageTable.toolCalls })
+    .from(sharedChatConversationMessageTable)
+    .where(
+      and(
+        eq(sharedChatConversationMessageTable.conversationId, conversationId),
+        eq(sharedChatConversationMessageTable.role, 'assistant'),
+        // tool_calls is json, not jsonb, so it has to be cast for containment
+        sql`${sharedChatConversationMessageTable.toolCalls}::jsonb @> ${JSON.stringify([{ id: toolCallId }])}::jsonb`,
+      ),
+    )
+    .limit(1);
+
+  return row?.toolCalls ?? undefined;
 }
 
 export async function dbGetSharedChatConversationMessageFileIds(conversationId: string) {

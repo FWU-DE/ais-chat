@@ -41,6 +41,20 @@ export const generateDocumentArgsSchema = z
     }
   });
 
+export function getGeneratedDocumentData(
+  toolCalls: readonly ToolCall[] | undefined,
+  toolCallId: string,
+) {
+  const toolCall = toolCalls?.find(
+    (call) => call.id === toolCallId && call.name === TOOL_NAMES.generateDocument,
+  );
+  if (toolCall === undefined) {
+    return undefined;
+  }
+  const parsed = generateDocumentArgsSchema.safeParse(parseJsonRecord(toolCall.arguments));
+  return parsed.success ? parsed.data : undefined;
+}
+
 export type GenerateDocumentToolResult = {
   status: 'created';
   fileName: string;

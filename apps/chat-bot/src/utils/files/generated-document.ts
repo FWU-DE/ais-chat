@@ -8,19 +8,21 @@ export type SharedChatDocumentContext = {
   sharedSessionId: string;
 };
 
+export type DocumentSource = { conversationId: string } | SharedChatDocumentContext;
+
 // The server renders the PDF from the stored generate_document call with this id.
-export type SharedChatDocumentRequest = SharedChatDocumentContext & { toolCallId: string };
+export type PdfDocumentReference = DocumentSource & { toolCallId: string };
 
 export async function createGeneratedDocumentBlob(
   content: string,
   format: GeneratedDocumentFormat,
-  imageReferences?: DocumentImageReferences,
-  { title, sharedChat }: { title?: string; sharedChat?: SharedChatDocumentRequest } = {},
+  imageReferences: DocumentImageReferences | undefined,
+  { title, pdfDocument }: { title?: string; pdfDocument: PdfDocumentReference },
 ): Promise<Blob> {
   // Loaded on demand so the document libraries are not part of every chat page.
   if (format === 'pdf') {
     const { markdownToPdfBlob } = await import('./markdown-pdf');
-    return markdownToPdfBlob(content, imageReferences, title, sharedChat);
+    return markdownToPdfBlob(content, pdfDocument, imageReferences);
   }
 
   if (format === 'html') {
