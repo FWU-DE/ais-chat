@@ -39,7 +39,7 @@ Users who work with images in AIS.chat want to look at an image in full size and
 
 ### AI label
 
-- AC-11: A generated image in the chat history shows the AI label by default, and its switch in the fullscreen view starts on.
+- AC-11: When the page loads, every generated image in the chat history shows the AI label, and its switch is on the first time its fullscreen view opens. Reopening the view later shows the image's current choice, not the default.
 - AC-12: Switching the AI label off in the fullscreen view removes the label from that image in the view and, after closing, from that image in the chat history. Other generated images in the same chat keep their label.
 - AC-13: Switching the AI label back on restores it on that image in the view and in the chat history.
 - AC-14: After the AI label of a chat image is switched off, these all contain that image without the label, and other generated images with their label:
@@ -58,7 +58,7 @@ Users who work with images in AIS.chat want to look at an image in full size and
 
 - **Non-functional requirements:**
   - Keyboard operation and focus handling (AC-18).
-  - The view is announced as a dialog with an accessible name, and every button has a German accessible label.
+  - The view is announced as a dialog with an accessible name. Every button has an accessible label, and all texts in the view follow the page's language (German by default; shared chats may use another).
   - The image uses the same alternative text as in the chat or on the Bildgenerierung page.
   - The view works on mobile, tablet and desktop (AC-4).
   - The fullscreen image may be loaded in higher resolution than the thumbnail, within the existing limit for scaled images.
