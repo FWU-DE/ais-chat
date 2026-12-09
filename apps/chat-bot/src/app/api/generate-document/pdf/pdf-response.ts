@@ -1,5 +1,5 @@
 import type { ToolCall } from '@ais-chat/ai-core/chat/types';
-import { ForbiddenError } from '@shared/error';
+import { ForbiddenError, InvalidArgumentError } from '@shared/error';
 import { NextResponse } from 'next/server';
 
 import { getGeneratedDocumentData } from '@/app/api/chat/tools/generate-document-tool';
@@ -16,8 +16,11 @@ export async function createPdfResponse({
   toolCallId: string;
 }) {
   const document = getGeneratedDocumentData(toolCalls, toolCallId);
-  if (document?.format !== 'pdf') {
+  if (document === undefined) {
     throw new ForbiddenError('Document does not belong to this conversation');
+  }
+  if (document.format !== 'pdf') {
+    throw new InvalidArgumentError('Document is not a PDF');
   }
 
   const pdf = await generatePdfFromMarkdown({

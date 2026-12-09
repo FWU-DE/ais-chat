@@ -95,7 +95,6 @@ describe('POST /api/generate-document/pdf', () => {
     ['no matching message', undefined],
     ['an unknown tool call id', [generateDocumentCall('# Hallo', 'call-2')]],
     ['another tool', [generateDocumentCall('# Hallo', 'call-1', 'web_search')]],
-    ['another format', [generateDocumentCall('# Hallo', 'call-1', 'generate_document', 'docx')]],
     [
       'invalid tool call arguments',
       [{ id: 'call-1', name: 'generate_document', arguments: 'not json' }],
@@ -106,6 +105,17 @@ describe('POST /api/generate-document/pdf', () => {
     const response = await POST(buildRequest(validBody));
 
     expect(response.status).toBe(403);
+    expect(generatePdfFromMarkdown).not.toHaveBeenCalled();
+  });
+
+  it('answers 400 for another format', async () => {
+    vi.mocked(dbGetConversationToolCalls).mockResolvedValue([
+      generateDocumentCall('# Hallo', 'call-1', 'generate_document', 'docx'),
+    ]);
+
+    const response = await POST(buildRequest(validBody));
+
+    expect(response.status).toBe(400);
     expect(generatePdfFromMarkdown).not.toHaveBeenCalled();
   });
 
