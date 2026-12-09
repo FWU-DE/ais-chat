@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createFileName } from './file-name';
+import { createFileName } from './document-file-name';
 
 describe('createFileName', () => {
   const create = (title: string | undefined) =>

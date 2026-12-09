@@ -1,4 +1,4 @@
-import { getSliderRange, type PlotElement } from '@/utils/plot/plot-spec';
+import { getSliderRange, type PlotElement } from '@shared/plot/plot-spec';
 
 export type SliderDefinition = {
   name: string;

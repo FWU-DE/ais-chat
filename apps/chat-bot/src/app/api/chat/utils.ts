@@ -5,13 +5,13 @@ import {
 } from '@ais-chat/ai-core';
 import type { LlmModel } from '@ais-chat/api-database';
 import { type FileModel } from '@shared/db/schema';
+import { getDocumentAttachmentReference } from '@shared/document-generation/document-images';
 import { UnexpectedError } from '@shared/error/unexpected-error';
 import { logError } from '@shared/logging';
 import { escape } from 'he';
 
 import { TOTAL_CHAT_LENGTH_LIMIT } from '@/configuration-text-inputs/const';
 import { type ChatMessage } from '@/types/chat';
-import { getDocumentAttachmentReference } from '@/utils/files/document-images';
 
 import { ChatAttachmentWithMessageId } from '../file-operations/preprocess-image';
 import { env as imageAttachmentEnv } from './image-attachment-env';

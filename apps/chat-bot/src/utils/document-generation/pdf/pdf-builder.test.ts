@@ -7,20 +7,20 @@ const mocks = vi.hoisted(() => ({
   renderPlotImage: vi.fn(),
 }));
 
-vi.mock('./document-images', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./document-images')>()),
+vi.mock('@shared/document-generation/document-images', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@shared/document-generation/document-images')>()),
   loadDocumentImage: mocks.loadDocumentImage,
 }));
 vi.mock('@/components/chat/plot/live-plots', () => ({
   activateLivePlots: mocks.activateLivePlots,
 }));
 vi.mock('@/components/chat/plot/rendered-plots', () => ({ getPlotKey: () => 'plot-key' }));
-vi.mock('./plot-image', () => ({
+vi.mock('../document-plots/plot-image', () => ({
   renderPlotImage: mocks.renderPlotImage,
   waitForPlotActivation: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { markdownToPdfBlob } from './markdown-pdf';
+import { markdownToPdfBlob } from './pdf-builder';
 
 const PLOT = '{"elements":[["point",[0,0]]]}';
 const CONVERSATION_DOCUMENT = { conversationId: 'conversation-1', toolCallId: 'call-1' };

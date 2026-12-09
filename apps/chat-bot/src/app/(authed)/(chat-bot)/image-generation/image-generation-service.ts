@@ -110,7 +110,7 @@ export async function handleImageGeneration({
   const inputImages = await fetchInputImages({ inputFileIds, userId });
 
   let conversationId: string | undefined;
-  let generatedFileId: string | undefined;
+  let generatedDocumentId: string | undefined;
   let generatedUserMessageId: string | undefined;
   let generatedAssistantMessageId: string | undefined;
   let baseOrderNumber = 0;
@@ -192,7 +192,7 @@ export async function handleImageGeneration({
       body: imageBuffer,
       contentType: 'image/png',
     });
-    generatedFileId = fileId;
+    generatedDocumentId = fileId;
 
     // Create file record in database
     await dbInsertFile({
@@ -242,10 +242,10 @@ export async function handleImageGeneration({
       userMessageId: userMessage.id,
     };
   } catch (error) {
-    if (generatedFileId !== undefined) {
+    if (generatedDocumentId !== undefined) {
       await Promise.allSettled([
-        deleteFileFromS3({ key: `message_attachments/${generatedFileId}` }),
-        dbDeleteFileAndDetachFromConversation([generatedFileId]),
+        deleteFileFromS3({ key: `message_attachments/${generatedDocumentId}` }),
+        dbDeleteFileAndDetachFromConversation([generatedDocumentId]),
       ]).then((results) => {
         for (const result of results) {
           if (result.status === 'rejected') {

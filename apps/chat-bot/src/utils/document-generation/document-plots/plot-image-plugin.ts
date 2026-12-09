@@ -1,12 +1,11 @@
+import { arrayBufferToBase64 } from '@shared/document-generation/document-images';
+import { PLOT_LANGUAGE } from '@shared/plot/code-block-meta';
+import { replacePlotBlocksWithImages } from '@shared/plot/replace-plot-blocks';
 import type { Root } from 'mdast';
 import type { Plugin } from 'unified';
 import { visit } from 'unist-util-visit';
 
-import { PLOT_LANGUAGE } from '@/utils/code-blocks';
-import { replacePlotBlocksWithImages } from '@/utils/plot/replace-plot-blocks';
-
-import { arrayBufferToBase64 } from './document-images';
-import { renderDocumentPlots } from './document-markdown';
+import { renderDocumentPlots } from './render-document-plots';
 
 export const PLOT_PLACEHOLDER = '[Grafik konnte nicht dargestellt werden]';
 

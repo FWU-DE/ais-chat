@@ -956,9 +956,21 @@ importers:
       drizzle-zod:
         specifier: 0.8.3
         version: 0.8.3(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1))(zod@4.6.7)
+      he:
+        specifier: 2.0.0
+        version: 2.0.0
       ioredis:
         specifier: 6.1.1
         version: 6.1.1(supports-color@7.2.0)
+      jszip:
+        specifier: 3.10.2
+        version: 3.10.2
+      katex:
+        specifier: 0.19.1
+        version: 0.19.1
+      mathml2omml:
+        specifier: 0.5.0
+        version: 0.5.0
       nanoid:
         specifier: 6.0.2
         version: 6.0.2
@@ -968,7 +980,43 @@ importers:
       pg:
         specifier: 8.23.1
         version: 8.23.1
+      pptxgenjs:
+        specifier: 4.0.1
+        version: 4.0.1
       rabbitmq-client:
+        specifier: 5.2.0
+        version: 5.2.0
+      rehype-document:
+        specifier: 7.0.3
+        version: 7.0.3
+      rehype-katex:
+        specifier: 7.0.1
+        version: 7.0.1
+      rehype-sanitize:
+        specifier: 6.0.0
+        version: 6.0.0
+      rehype-stringify:
+        specifier: 10.0.1
+        version: 10.0.1
+      remark-gfm:
+        specifier: 4.0.1
+        version: 4.0.1(supports-color@7.2.0)
+      remark-math-extended:
+        specifier: 6.1.1
+        version: 6.1.1(supports-color@7.2.0)
+      remark-parse:
+        specifier: 11.0.0
+        version: 11.0.0(supports-color@7.2.0)
+      remark-rehype:
+        specifier: 11.1.2
+        version: 11.1.2
+      strip-json-comments:
+        specifier: 5.1.0
+        version: 5.1.0
+      unified:
+        specifier: 11.0.5
+        version: 11.0.5
+      unist-util-visit:
         specifier: 5.2.0
         version: 5.2.0
       unstorage:
@@ -990,6 +1038,15 @@ importers:
       '@dotenvx/dotenvx':
         specifier: 2.38.2
         version: 2.38.2
+      '@types/he':
+        specifier: 1.2.3
+        version: 1.2.3
+      '@types/katex':
+        specifier: 0.16.8
+        version: 0.16.8
+      '@types/mdast':
+        specifier: 4.0.4
+        version: 4.0.4
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11

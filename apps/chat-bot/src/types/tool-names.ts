@@ -1,3 +1,5 @@
+import { GENERATE_DOCUMENT_TOOL_NAME } from '@shared/document-generation/generate-document-tool-call-helper';
+
 export const TOOL_NAMES = {
   webSearch: 'web_search',
   webScraper: 'web_scraper',
@@ -6,7 +8,7 @@ export const TOOL_NAMES = {
   mundoSearch: 'mundo_search',
   mathCalculate: 'math_calculate',
   createPlot: 'create_plot',
-  generateDocument: 'generate_document',
+  generateDocument: GENERATE_DOCUMENT_TOOL_NAME,
   listModels: 'list_models',
 } as const;
 

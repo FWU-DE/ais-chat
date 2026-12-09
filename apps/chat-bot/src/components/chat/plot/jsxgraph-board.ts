@@ -1,13 +1,12 @@
 import { logWarning } from '@shared/logging/logging';
-import JXG from 'jsxgraph';
-
 import {
   type BoundingBox,
   getSliderRange,
   type PlotElement,
   type PlotParent,
   type PlotSpec,
-} from '@/utils/plot/plot-spec';
+} from '@shared/plot/plot-spec';
+import JXG from 'jsxgraph';
 
 const DEFAULT_BOUNDING_BOX: BoundingBox = [-5, 5, 5, -5];
 

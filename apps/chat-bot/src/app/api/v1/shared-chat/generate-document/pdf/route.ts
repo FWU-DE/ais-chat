@@ -2,13 +2,16 @@ import {
   dbGetSharedChatConversation,
   dbGetSharedChatConversationToolCalls,
 } from '@shared/db/functions/shared-chat-conversation';
+import { getGeneratedDocument } from '@shared/document-generation/generate-document-tool-call-helper';
+import {
+  generatePdfFromMarkdown,
+  pdfAssetsSchema,
+} from '@shared/document-generation/pdf/pdf-renderer';
 import { ForbiddenError } from '@shared/error';
 import { verify } from '@shared/shared-chat';
 import { requiredNonEmptyString } from '@shared/utils/zod';
 import { NextResponse } from 'next/server';
 
-import { createPdfResponse } from '@/app/api/generate-document/pdf/pdf-response';
-import { pdfAssetsSchema } from '@/app/api/generate-document/pdf/pdf-service';
 import { getSharedChatEntity } from '@/app/api/shared-chat/shared-chat-get-entity';
 import { sharedChatCommonRequestSchema } from '@/app/api/shared-chat/shared-chat-request-schemas';
 import { handleErrorInRoute } from '@/error/handle-error-in-route';
@@ -46,7 +49,11 @@ export async function POST(request: Request) {
       toolCallId,
     });
 
-    return await createPdfResponse({ toolCalls, toolCallId, images, plots });
+    const { title, content } = getGeneratedDocument(toolCalls, toolCallId, 'pdf');
+    const pdf = await generatePdfFromMarkdown({ markdown: content, title, images, plots });
+    return new NextResponse(new Uint8Array(pdf), {
+      headers: { 'Cache-Control': 'no-store', 'Content-Type': 'application/pdf' },
+    });
   } catch (error) {
     return handleErrorInRoute(error);
   }

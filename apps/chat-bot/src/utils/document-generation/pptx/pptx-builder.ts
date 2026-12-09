@@ -1,25 +1,15 @@
-import JSZip from 'jszip';
-import type { Definition, PhrasingContent, Root } from 'mdast';
-import PptxGenJS from 'pptxgenjs';
-import remarkGfm from 'remark-gfm';
-import RemarkMathPlugin from 'remark-math-extended';
-import remarkParse from 'remark-parse';
-import { unified } from 'unified';
-import { visit } from 'unist-util-visit';
-
+import { PPTX_IMAGE_SIZE } from '@shared/document-generation/constants';
 import {
   arrayBufferToBase64,
   type DocumentImageReferences,
+  getReferencedImageSources,
   loadDocumentImage,
   type LoadedDocumentImage,
-} from '../document-images';
-import { getReferencedImageSources } from '../document-markdown';
-import { PPTX_IMAGE_SIZE } from '../generated-document-format';
-import { remarkPlotImages } from '../remark-plot-images';
-import { createBlockUnits } from './pptx-blocks';
-import { collectInline, type InlineResult } from './pptx-inline';
-import { BODY_HEIGHT, paginate } from './pptx-layout';
-import { insertEquations } from './pptx-math';
+} from '@shared/document-generation/document-images';
+import { createBlockUnits } from '@shared/document-generation/pptx/pptx-blocks';
+import { collectInline, type InlineResult } from '@shared/document-generation/pptx/pptx-inline';
+import { BODY_HEIGHT, paginate } from '@shared/document-generation/pptx/pptx-layout';
+import { insertEquations } from '@shared/document-generation/pptx/pptx-math';
 import {
   BODY_FONT,
   BODY_WIDTH,
@@ -29,8 +19,23 @@ import {
   PPTX_THEME,
   type PptxTheme,
   TITLE_MASTER,
-} from './pptx-themes';
-import type { BuildContext, ImageSource, SlideDraft, Unit } from './pptx-types';
+} from '@shared/document-generation/pptx/pptx-themes';
+import type {
+  BuildContext,
+  ImageSource,
+  SlideDraft,
+  Unit,
+} from '@shared/document-generation/pptx/pptx-types';
+import JSZip from 'jszip';
+import type { Definition, PhrasingContent, Root } from 'mdast';
+import PptxGenJS from 'pptxgenjs';
+import remarkGfm from 'remark-gfm';
+import RemarkMathPlugin from 'remark-math-extended';
+import remarkParse from 'remark-parse';
+import { unified } from 'unified';
+import { visit } from 'unist-util-visit';
+
+import { remarkPlotImages } from '../document-plots/plot-image-plugin';
 
 const PPTX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 

@@ -49,21 +49,21 @@ vi.mock('pptxgenjs', () => ({
     }
   },
 }));
-vi.mock('../document-images', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../document-images')>()),
+vi.mock('@shared/document-generation/document-images', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@shared/document-generation/document-images')>()),
   loadDocumentImage: mocks.loadDocumentImage,
 }));
 vi.mock('@/components/chat/plot/live-plots', () => ({
   activateLivePlots: mocks.activateLivePlots,
 }));
 vi.mock('@/components/chat/plot/rendered-plots', () => ({ getPlotKey: () => 'plot-key' }));
-vi.mock('../plot-image', () => ({
+vi.mock('../document-plots/plot-image', () => ({
   renderPlotImage: mocks.renderPlotImage,
   waitForPlotActivation: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { PLOT_PLACEHOLDER } from '../remark-plot-images';
-import { markdownToPptxBlob } from './markdown-pptx';
+import { PLOT_PLACEHOLDER } from '../document-plots/plot-image-plugin';
+import { markdownToPptxBlob } from './pptx-builder';
 
 const PLOT = '{"elements":[["point",[0,0]]]}';
 

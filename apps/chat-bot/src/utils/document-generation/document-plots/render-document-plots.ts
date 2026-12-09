@@ -1,10 +1,10 @@
+import { PLOT_LANGUAGE } from '@shared/plot/code-block-meta';
+import { getValidPlotSpec, type PlotSpec } from '@shared/plot/plot-spec';
 import type { Root } from 'mdast';
 import { visit } from 'unist-util-visit';
 
 import { activateLivePlots } from '@/components/chat/plot/live-plots';
 import { getPlotKey } from '@/components/chat/plot/rendered-plots';
-import { PLOT_LANGUAGE } from '@/utils/code-blocks';
-import { getValidPlotSpec, type PlotSpec } from '@/utils/plot/plot-spec';
 
 import { type PlotImage, renderPlotImage, waitForPlotActivation } from './plot-image';
 
@@ -44,16 +44,4 @@ export async function renderDocumentPlots(
     restoreLivePlots();
   }
   return images;
-}
-
-// Get all image targets used in the Markdown, so only those uploads are loaded.
-export function getReferencedImageSources(root: Root) {
-  const sources = new Set<string>();
-  visit(root, 'image', (node) => {
-    sources.add(node.url);
-  });
-  visit(root, 'definition', (node) => {
-    sources.add(node.url);
-  });
-  return sources;
 }

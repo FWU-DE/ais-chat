@@ -1,6 +1,5 @@
+import type { PlotElement } from '@shared/plot/plot-spec';
 import { describe, expect, it } from 'vitest';
-
-import type { PlotElement } from '@/utils/plot/plot-spec';
 
 import { getSliderDefinitions } from './slider-definitions';
 
