@@ -2,16 +2,14 @@
 
 ## Objective
 
-Teachers can create images today only on the separate image generation page. They want to ask for an image in a normal chat and get it inside the answer, next to the text, without switching pages. They also want to change images they uploaded or generated earlier in the same chat.
-
-An earlier attempt (`feat/TD-1711-chat-image-generation`) was not merged. It was unclear how it should work and too complex. This spec replaces it. Wherever a simple option and a flexible one both work, it picks the simple one.
+Currently teachers can create images only on the separate image generation page. They want to generate an image in a normal chat and get it inside the answer. They also want to change images they uploaded or generated earlier in the same chat.
 
 ## Scope
 
 - In scope:
   - A tool for generating images in the **normal chat**.
   - Showing the generated image inside the answer.
-  - Using earlier chat images as references.
+  - Using earlier images, from the same chat, as references.
   - Showing the step in AI activity.
   - Billing.
   - The AI marker.
