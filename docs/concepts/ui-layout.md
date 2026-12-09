@@ -2,6 +2,18 @@
 
 This document describes concepts and best practices for building responsive UI layouts in this repository. It is intended for both agents and developers.
 
+## Goals
+
+- **Usability:** simple and clear structures that are easy to understand and not overloaded.
+- **Responsive:** optimized for the school environment. Students mainly use tablets, teachers mainly use PCs. Mobile devices are supported as well.
+- **Accessibility:** the application targets WCAG 2.2 level AA. Accessibility is checked automatically with axe in the e2e tests (see [testing.md](testing.md)).
+
+## Technologies and Themes
+
+The UI is built with React, Next.js, Tailwind CSS and shadcn/ui (`packages/ui`). The application supports a light and a dark theme. shadcn components use the theme colors; custom components must support both themes as well. In addition, the colors can be customized per federal state (design configuration).
+
+All UI texts are internationalized (see [AGENTS.md](../../AGENTS.md#internationalization)).
+
 ## Breakpoints
 
 The repository defines exactly two breakpoints (see

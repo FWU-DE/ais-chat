@@ -9,8 +9,9 @@ Help coding agents ship safe changes quickly in the `ais-chat` monorepo (TypeScr
 ## Documentation Index
 
 - **[README.md](README.md)** — Setup instructions, quick start, local development, Docker usage
-- **[docs/structure.md](docs/structure.md)** — Detailed project structure and directory purpose
+- **[docs/README.md](docs/README.md)** — Architecture documentation (arc42): building blocks and code map, domain model, runtime flows, glossary. Update it in the same change when a feature changes entities, modules or core flows
 - **[docs/concepts/README.md](docs/concepts/README.md)** — Index of topic-specific concept and best-practice docs; check this list for a relevant doc before implementing related features
+- **[docs/adrs/README.md](docs/adrs/README.md)** — Architecture decision records
 - **[apps/chat-bot/e2e/README.md](apps/chat-bot/e2e/README.md)** — E2E and load testing guide
 - **[SECURITY.md](SECURITY.md)** — Security issue reporting
 - **[packages/ui/README.md](packages/ui/README.md)** — shadcn/ui component library usage
@@ -65,9 +66,9 @@ TypeScript monorepo (Turborepo + pnpm) with:
 
 ### AI Request Flow
 
-UI/apps → shared services → `@ais-chat/ai-core` → knotenpunkt → `${env.apiUrl}/v1/models`
+UI/apps → shared services → `@ais-chat/ai-core` → Bifrost (AI gateway) → LLM providers
 
-Key file: `packages/shared/src/knotenpunkt/index.ts`
+The chatbot calls `@ais-chat/ai-core` in-process, not via `apps/api`. Models and billing per API key are read from and written to the API DB.
 
 ### Critical Patterns
 
@@ -183,8 +184,9 @@ After making any file changes:
 ### Naming Conventions
 
 - `camelCase` for variables and functions
-- `PascalCase` for classes and interfaces
+- `PascalCase` for classes, interfaces and React components
 - `UPPER_SNAKE_CASE` for constants
+- `kebab-case` for folders and files
 
 ### Comments
 
