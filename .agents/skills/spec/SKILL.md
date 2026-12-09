@@ -15,7 +15,7 @@ description: Define the scope and acceptance criteria for a significant AIS.chat
 1. Run the idea dialogue (understand → challenge → check feasibility → refine → conclude), max. ~3 questions per round, options with a recommendation for open points.
 2. Identify who needs the change, what happens today, and what should happen instead. Agree on what is in and out of scope. If the request combines several independent changes, agree on which to specify first.
 3. Check assumptions against the code and existing specs. Use the terms the product already uses. If the request conflicts with an existing requirement, point out the conflict and ask the user to choose; don't silently drop or weaken the requirement.
-4. Write one observable outcome per acceptance criterion. Give each criterion an ID (`AC-1`, `AC-2`, …), a starting condition or action, and a clear pass/fail outcome. For an error case, say what the user or caller sees.
+4. Write one observable outcome per acceptance criterion. Give each criterion an ID (`AC-1`, `AC-2`, …), a starting condition or action, and a clear pass/fail outcome. For an error case, say what the user or caller sees. When several criteria have the same outcome, write that outcome in identical words, so a difference in wording always means a difference in behavior. Keep each criterion and its own condition; align the wording instead of merging or removing criteria.
 5. Check which cross-cutting concerns apply: roles and permissions, private vs. shared chats, validation and error cases, federal-state settings, data retention, usage and cost, and UI accessibility and translations. Record the relevant requirements; leave implementation choices for the plan.
 6. Create `specs/<slug>.md` using the requirements sections of the template. Record decisions and unresolved questions. Update an active spec only for the same change; for a follow-up to shipped behavior, write a new spec and link to the earlier one if available.
 
@@ -44,6 +44,7 @@ dialogue runs in rounds until requirements are clear.
 - [ ] Every requirement agreed in the idea dialogue can be traced to the spec; none was dropped or weakened
 - [ ] Conflicts surfaced to the user, not silently resolved — both criteria quoted, options offered, decision recorded
 - [ ] ACs pass INVEST — atomic and testable above all
+- [ ] Criteria with the same outcome use identical wording for it; any difference in wording reflects a real difference in behavior
 - [ ] Error cases state what the user or caller sees, including status codes or error types when they are part of the contract
 - [ ] Relevant differences between similar surfaces are explicit (e.g. private vs. shared chats or federal-state settings)
 - [ ] The template's requirements and impact sections cover the applicable concerns; mark the rest not applicable. Leave schema and other implementation choices for `@plan`
