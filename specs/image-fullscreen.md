@@ -1,0 +1,116 @@
+# TD-1740: Fullscreen view for chat images
+
+## Objective
+
+Users who work with images in AIS.chat want to look at an image in full size and then copy or download it without hunting for actions under small thumbnails. For AI-generated images they also want to decide whether the AI label („KI-Kennzeichnung“) stays on the image before reusing it. Today, generated images on the Bildgenerierung page have copy, download and an AI-label switch under the image, but there's no larger view. Images in the chat history (uploaded or, with TD-1711, generated) have no fullscreen view, and generated images in the chat can't have their AI label removed.
+
+## Scope
+
+- In scope:
+  - A fullscreen view for AI-generated images in the chat history (introduced by TD-1711), with copy, download, an AI-label switch and close.
+  - A fullscreen view for images that users uploaded and sent in a chat (private, assistant and shared chats), with copy, download and close.
+  - A fullscreen view on the Bildgenerierung page for the generated result image (with the AI-label switch) and for the attached input images (copy, download and close only).
+  - Applying the per-image AI-label choice in the chat history and in every copy and export of that image during the current page session.
+- Out of scope:
+  - Storing the AI-label choice. A reload restores the label on every image.
+  - One AI-label switch for the whole chat.
+  - A notice about the duty to label AI-generated content when the label is switched off.
+  - Images that are still in the chat input and haven't been sent yet.
+  - Images outside chats and Bildgenerierung, such as assistant, character or learning-scenario avatars and pictures.
+  - Zoom, pan, rotate, or browsing between images inside the fullscreen view.
+
+## Acceptance criteria
+
+### Open and layout
+
+- AC-1: In the chat history, each AI-generated image shows a fullscreen button at its top right (secondary button with a shadow, as in the design). Clicking the button or the image opens the fullscreen view of that image.
+- AC-2: Clicking an image that a user uploaded and sent in a private, assistant or shared chat opens the fullscreen view of that image. Each of these images also shows the fullscreen button at its top right.
+- AC-3: On the Bildgenerierung page, clicking the generated result image or its fullscreen button, or one of the attached input images, opens the fullscreen view of that image.
+- AC-4: In the fullscreen view, the whole image is visible without page or dialog scrollbars, at the largest size that fits the window and keeps its aspect ratio. This holds for portrait, landscape and square images, and when the window is resized.
+
+### Actions
+
+- AC-5: For an AI-generated image (in the chat or on the Bildgenerierung page), the fullscreen view shows **Bild kopieren**, **Bild herunterladen**, the **KI-Kennzeichnung** switch and a close button (X).
+- AC-6: For an uploaded image or a Bildgenerierung input image, the fullscreen view shows **Bild kopieren**, **Bild herunterladen** and the close button (X), and no AI-label switch.
+- AC-7: **Bild kopieren** puts the image shown in the fullscreen view on the clipboard and shows the existing success message. For a generated image, the copied image has the AI label if and only if the switch is on.
+- AC-8: **Bild herunterladen** downloads the image shown in the fullscreen view as a file. For a generated image, the file has the AI label if and only if the switch is on.
+- AC-9: If copying or downloading fails, the view stays open and shows the existing error message („Bild konnte nicht kopiert werden“ or „Bild konnte nicht heruntergeladen werden“).
+- AC-10: Copy, download and the AI-label switch are disabled until the image in the fullscreen view has loaded.
+
+### AI label
+
+- AC-11: A generated image in the chat history shows the AI label by default, and its switch in the fullscreen view starts on.
+- AC-12: Switching the AI label off in the fullscreen view removes the label from that image in the view and, after closing, from that image in the chat history. Other generated images in the same chat keep their label.
+- AC-13: Switching the AI label back on restores it on that image in the view and in the chat history.
+- AC-14: After the AI label of a chat image is switched off, these all contain that image without the label, and other generated images with their label:
+  - **Antwort kopieren** for the reply that contains the image
+  - the DOCX download of that reply
+  - the DOCX download of the whole chat
+- AC-15: Reloading the page shows every generated image with the AI label again.
+- AC-16: On the Bildgenerierung page, the switch in the fullscreen view and the existing **KI-Kennzeichnung** switch under the image always show the same state. Changing either one updates the image, copy and download in both places.
+
+### Close and keyboard
+
+- AC-17: The fullscreen view closes when the user clicks X, clicks anywhere outside the image and the action bar, or presses Escape. Clicking the image or the action bar doesn't close it.
+- AC-18: Using only the keyboard, the user can open the fullscreen view from the fullscreen button and then reach every action in it. While the view is open, focus stays inside it. After it closes, focus returns to the element that opened it.
+
+## Requirements and impact
+
+- **Non-functional requirements:**
+  - Keyboard operation and focus handling (AC-18).
+  - The view is announced as a dialog with an accessible name, and every button has a German accessible label.
+  - The image uses the same alternative text as in the chat or on the Bildgenerierung page.
+  - The view works on mobile, tablet and desktop (AC-4).
+  - The fullscreen image may be loaded in higher resolution than the thumbnail, within the existing limit for scaled images.
+- **Data model:** No new stored data. The AI-label choice lives only in the open page (AC-15). No change to the App DB or the API DB.
+- **Interfaces and errors:**
+  - Affected surfaces:
+    - chat history in private and assistant chats
+    - shared chats (`/ua`)
+    - the Bildgenerierung page, including saved Bildgenerierung chats
+  - Errors use the existing toast messages (AC-9).
+  - The image request uses the existing authorization for each surface. Files the viewer may not access stay inaccessible, and the view shows the existing failure state instead of the image.
+  - No public API changes.
+- **Access control:**
+  - The view only shows images the viewer can already see in the chat or on the page.
+  - In shared chats, images load through the shared-chat-scoped image access. Anonymous viewers must not gain access to files beyond that chat.
+- **Side effects:** None. No usage or token costs, and no messages are changed.
+- **Other criteria:**
+  - Generated chat images exist only where TD-1711 enables them (teachers, with image generation enabled for their federal state). Shared chats therefore only show uploaded images.
+  - Every surface uses the same view.
+  - The label baked into copies and downloads matches the label shown in the view.
+- **Tests:**
+  - For each kind of image, check how the view opens and which actions it shows (AC-1 to AC-6).
+  - Check that the view fits portrait, landscape and square images without scrollbars (AC-4).
+  - Check the copy and download results with the label on and off (AC-7, AC-8).
+  - Check that copy and download show an error when they fail (AC-9).
+  - Check how the label behaves for each image in the chat history, in copy and DOCX of a reply, in the DOCX of the whole chat, and after a reload (AC-11 to AC-15).
+  - Check that both switches on the Bildgenerierung page stay in sync (AC-16).
+  - Check every way to close the view, and that a click on the image or action bar doesn't close it (AC-17).
+  - Check keyboard and focus behavior (AC-18).
+  - Negative case: an anonymous shared-chat viewer can't open images from outside that chat.
+- **Documentation impact:** No user guide in the repository describes image actions. No concept doc needs updating.
+
+## Decisions
+
+- This spec builds on TD-1711, which generates images in the chat. `@plan` starts only after TD-1711 is merged, or the plan names TD-1711 as a prerequisite.
+- The AI-label switch applies to one image at a time and can be switched back on. This matches the Bildgenerierung page, and the label stays on images the user hasn't looked at.
+- A removed AI label applies everywhere for that image during the session:
+  - chat history
+  - copy and download of the image
+  - **Antwort kopieren**
+  - DOCX of a single reply
+  - DOCX of the whole chat
+
+  What the user sees is what gets exported.
+
+- Uploaded images get the fullscreen view in every chat where they appear, including shared chats.
+- On the Bildgenerierung page, the switch in the view and the switch under the image are one state. Input images also open in the fullscreen view, with copy and download only.
+- Switching the label off shows no notice, the same as on the Bildgenerierung page today.
+
+## Open questions
+
+None that block planning. To confirm with design during planning:
+
+- Does the fullscreen button on uploaded images appear only on hover and focus, or always?
+- Where does the action bar sit on small screens?
