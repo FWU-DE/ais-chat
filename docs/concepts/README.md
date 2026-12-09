@@ -47,3 +47,4 @@ pattern applies to more than one feature.
 | [container-images.md](container-images.md) | Changing a Dockerfile base image or runtime stage |
 | [docker-publishing.md](docker-publishing.md) | Changing `.github/workflows/docker.yml` or the conditions under which images are pushed to GHCR |
 | [mermaid-diagrams.md](mermaid-diagrams.md) | Adding or editing diagrams in `docs/` (Mermaid syntax, GitHub and VS Code preview) |
+| [file-generation.md](file-generation.md) | Changing `generate_document` or the DOCX, PDF, HTML and PPTX renderers (flow, prompt, shared-chat PDF route, Gotenberg, PPTX layout and formulas); decisions and alternatives are in [adrs/adr-file-generation.md](../adrs/adr-file-generation.md) |
