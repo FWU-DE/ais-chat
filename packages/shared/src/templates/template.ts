@@ -13,6 +13,11 @@ export type TemplateModel = {
   isDeleted: boolean;
 };
 
+export type TemplateListItemModel = TemplateModel & {
+  federalStateCount: number;
+  federalStateTotal: number;
+};
+
 export type TemplateToFederalStateMapping = {
   federalStateId: string;
   isMapped: boolean;

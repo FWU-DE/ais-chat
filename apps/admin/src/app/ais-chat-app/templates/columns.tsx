@@ -1,6 +1,6 @@
 'use client';
 
-import { TemplateModel } from '@shared/templates/template';
+import { TemplateListItemModel } from '@shared/templates/template';
 import { formatDateToGermanTimestamp } from '@shared/utils/date';
 import { ColumnDef } from '@tanstack/react-table';
 import { DataTableFeatures } from '@ui/components/data-table';
@@ -9,14 +9,16 @@ import { sortableHeader } from '@/components/common/SortableHeader';
 
 import { getTemplateTypeName } from './templateTypeName';
 
-export const columns: ColumnDef<DataTableFeatures, TemplateModel>[] = [
+export const columns: ColumnDef<DataTableFeatures, TemplateListItemModel>[] = [
   {
     accessorKey: 'id',
-    header: sortableHeader('Id'),
+    header: 'Id',
+    enableSorting: false,
   },
   {
     accessorKey: 'originalId',
-    header: sortableHeader('Original Id'),
+    header: 'Original Id',
+    enableSorting: false,
     cell: ({ row }) => row.original.originalId ?? '—',
   },
   {
@@ -27,6 +29,12 @@ export const columns: ColumnDef<DataTableFeatures, TemplateModel>[] = [
   {
     accessorKey: 'name',
     header: sortableHeader('Name'),
+  },
+  {
+    accessorKey: 'federalStateCount',
+    header: 'Bundesländer',
+    enableSorting: false,
+    cell: ({ row }) => `${row.original.federalStateCount}/${row.original.federalStateTotal}`,
   },
   {
     accessorKey: 'createdAt',

@@ -13,6 +13,8 @@ type FormFieldCheckboxProps<
   description?: string;
   disabled?: boolean;
   variant?: 'default' | 'compact';
+  /** Replaces the default change handling; call `applyChange` to update the form value. */
+  onCheckedChange?: (checked: boolean, applyChange: (checked: boolean) => void) => void;
 };
 
 export function FormFieldCheckbox<
@@ -25,6 +27,7 @@ export function FormFieldCheckbox<
   description,
   disabled = false,
   variant = 'default',
+  onCheckedChange,
 }: FormFieldCheckboxProps<TFieldValues, TName>) {
   return (
     <Controller
@@ -39,7 +42,11 @@ export function FormFieldCheckbox<
               <Checkbox
                 id={field.name + '-checkbox'}
                 checked={field.value}
-                onCheckedChange={field.onChange}
+                onCheckedChange={(checked) =>
+                  onCheckedChange
+                    ? onCheckedChange(checked === true, field.onChange)
+                    : field.onChange(checked)
+                }
                 disabled={disabled}
               />
               <FieldLabel htmlFor={field.name + '-checkbox'}>{label}</FieldLabel>

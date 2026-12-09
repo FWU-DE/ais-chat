@@ -53,11 +53,15 @@ export function CreateTemplateModal({ isOpen, onClose, onSuccess }: CreateTempla
 
     try {
       const pathOnly = extractPath(url.trim());
-      const resultId = await createTemplateFromUrlAction(pathOnly);
+      const result = await createTemplateFromUrlAction(pathOnly);
 
-      if (resultId) {
-        onSuccess?.();
-        onClose();
+      if (result.success) {
+        if (result.value) {
+          onSuccess?.();
+          onClose();
+        }
+      } else {
+        setError(result.error.message);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ein unbekannter Fehler ist aufgetreten.');
