@@ -19,6 +19,7 @@ import { Skeleton } from '@ui/components/skeleton';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
+import { toast } from 'sonner';
 
 import { ROUTES } from '@/consts/routes';
 
@@ -40,8 +41,13 @@ export default function TemplateListView({ userId }: { userId?: string }) {
 
   const loadTemplates = async () => {
     startTransition(async () => {
-      const templates = await getTemplatesAction(userId);
-      setTemplates(templates);
+      const result = await getTemplatesAction(userId);
+      if (result.success) {
+        setTemplates(result.value);
+      } else {
+        toast.error(result.error.message);
+        setTemplates([]);
+      }
     });
   };
 
