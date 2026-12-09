@@ -124,11 +124,19 @@ async function getCharacterTemplates(
       ),
     );
 
+  if (templates.length === 0) return [];
+
   const counts = new Map(
     (
       await db
         .select({ id: characterTemplateMappingTable.characterId, count: count() })
         .from(characterTemplateMappingTable)
+        .where(
+          inArray(
+            characterTemplateMappingTable.characterId,
+            templates.map((template) => template.id),
+          ),
+        )
         .groupBy(characterTemplateMappingTable.characterId)
     ).map((row) => [row.id, row.count]),
   );
@@ -161,11 +169,19 @@ async function getAssistantTemplates(
       ),
     );
 
+  if (templates.length === 0) return [];
+
   const counts = new Map(
     (
       await db
         .select({ id: assistantTemplateMappingTable.assistantId, count: count() })
         .from(assistantTemplateMappingTable)
+        .where(
+          inArray(
+            assistantTemplateMappingTable.assistantId,
+            templates.map((template) => template.id),
+          ),
+        )
         .groupBy(assistantTemplateMappingTable.assistantId)
     ).map((row) => [row.id, row.count]),
   );
@@ -198,6 +214,8 @@ async function getLearningScenarioTemplates(
       ),
     );
 
+  if (templates.length === 0) return [];
+
   const counts = new Map(
     (
       await db
@@ -206,6 +224,12 @@ async function getLearningScenarioTemplates(
           count: count(),
         })
         .from(learningScenarioTemplateMappingTable)
+        .where(
+          inArray(
+            learningScenarioTemplateMappingTable.learningScenarioId,
+            templates.map((template) => template.id),
+          ),
+        )
         .groupBy(learningScenarioTemplateMappingTable.learningScenarioId)
     ).map((row) => [row.id, row.count]),
   );
