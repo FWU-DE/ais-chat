@@ -1,8 +1,9 @@
 # ADR-011: File Generation in the Chat
 
+- **Date:** 2026-12-09
 - **Status:** PDF via Gotenberg, PPTX via PptxGenJS, and DOCX and HTML implemented
 - **Ticket:** TD-1541
-- **Scope:** DOCX, PDF, HTML, and PPTX; ODT is not generated (see Decisions)
+- **Scope:** DOCX, PDF, HTML, and PPTX; ODT is not generated (see Decision)
 - **Implementation:** Structure, processes, and details are documented in
   [file-generation.md](../concepts/file-generation.md). This document records what was decided,
   why, and which alternatives were rejected.
@@ -271,3 +272,17 @@ the Gotenberg container is not an option because it would require access to the 
 A dedicated client-side writer that maps the Markdown syntax tree to ODF XML and packages it as a ZIP
 would be preferable. Formulas would be the most complex part. This would again require custom code and
 ongoing maintenance. A server-side service would require another separate container.
+
+## Consequences
+
+- DOCX, HTML, and PPTX generation requires no additional server infrastructure. Plot rendering, Canvas,
+  and session-bound image URLs remain available in the browser.
+- PDF generation introduces a Gotenberg container, Gotenberg must not be exposed outside the internal network.
+- The PDF endpoint accepts a `toolCallId` and validated image data rather than arbitrary Markdown or HTML.
+  The server loads the stored content, so the generated PDF matches the displayed document and client HTML is never executed.
+- The download button is shown only after the conversation has been saved. PDF generation still depends on
+  the client supplying the referenced plot and image data within the request-size limits.
+- Interactive HTML can contain executable JavaScript and must therefore be treated as untrusted content.
+- PPTX remains editable, but its layout follows Markdown slide rules and
+  formulas require OMML post-processing.
+- ODT is not generated directly. Users must generate DOCX first and convert or save it separately as ODT.
