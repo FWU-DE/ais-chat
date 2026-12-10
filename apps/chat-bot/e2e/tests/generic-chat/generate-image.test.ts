@@ -57,6 +57,33 @@ test('copies the generated image as rich content with the image embedded', async
   await deleteChat(page, path.basename(page.url()));
 });
 
+test('embeds a generated image in a generated document', async ({ page }) => {
+  const answer = await generateImageInChat(page);
+  const src = await answer.getByRole('img', { name: 'Generiertes Bild' }).getAttribute('src');
+  const fileId = /\/api\/files\/([^/]+)\/scaled-image/.exec(src ?? '')?.[1];
+  expect(fileId).toBeTruthy();
+
+  const title = 'Bildtest';
+  await sendMessage(
+    page,
+    MOCK_LLM_COMMANDS.CALL_TOOL('generate_document', {
+      format: 'docx',
+      title,
+      content: `# ${title}\n\n![Waldbild](attachment://${encodeURIComponent(fileId ?? '')})`,
+    }),
+  );
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: `${title}.docx herunterladen` }).click();
+  const download = await downloadPromise;
+
+  const bytes = fs.readFileSync(await download.path());
+  expect(bytes.subarray(0, 2).toString('latin1')).toBe('PK');
+  expect(bytes.includes(Buffer.from('word/media/'))).toBe(true);
+
+  await deleteChat(page, path.basename(page.url()));
+});
+
 test('downloads the message as a Word file that embeds the generated image', async ({ page }) => {
   const answer = await generateImageInChat(page);
 

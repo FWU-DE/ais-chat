@@ -2,7 +2,7 @@
 
 The `generate_document` tool lets the assistant offer DOCX, PDF, HTML and PPTX files, for example
 worksheets, summaries or teaching material. The file appears below the assistant answer with download button.
-Why it is built this way and which alternatives were rejected is in [the ADR](../adrs/adr-file-generation.md).
+Why it is built this way and which alternatives were rejected is in [the ADR](../adrs/adr-011-file-generation.md).
 
 ## Flow
 
@@ -137,6 +137,7 @@ unified → remark-parse → remark-math-extended → remark-gfm → remark-docx
 
 - `markdown-docx.ts` is also used by the conversation export (`formatConversationExport`), that way
   styling stays the same for both.
+- Generated images (file metadata `generatedImage: true`, see [chat-image-generation.md](chat-image-generation.md)) are embedded with the AI marker baked in, through `bakeGeneratedImageDataUrl`. Other images are not changed.
 - Images go through `loadDocumentImage` (at most 240 px, converted to PNG if needed). Unresolved
   image targets are fetched directly, including external URLs.
 
