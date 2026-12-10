@@ -46,66 +46,72 @@ async function setAdminMapping(adminPage: Page, mapped: boolean) {
   await expect(adminPage.getByText('Template-Zuordnungen erfolgreich aktualisiert.')).toBeVisible();
 }
 
-test('official sharing works across chat-bot and admin', async ({ page, browser }) => {
-  const name = `Offiziell ${nanoid(8)}`;
-  await createAssistant(page);
-  await configureAssistant(page, { name });
-  const editorUrl = page.url();
-  const ownerId = await getAssistantOwnerIdFromEditor(page);
-  const originalPermissions = await getUserPermissionsRow(ownerId);
-  const otherContext = await browser.newContext({ storageState: AUTH_FILES.teacher2 });
-  const otherPage = await otherContext.newPage();
-  const adminContext = await browser.newContext({
-    storageState: EDITOR_AUTH_FILE,
-    baseURL: ADMIN_BASE_URL,
-  });
-  const adminPage = await adminContext.newPage();
+test(
+  'official sharing works across chat-bot and admin',
+  { tag: '@smoke' },
+  async ({ page, browser }) => {
+    const name = `Offiziell ${nanoid(8)}`;
+    await createAssistant(page);
+    await configureAssistant(page, { name });
+    const editorUrl = page.url();
+    const ownerId = await getAssistantOwnerIdFromEditor(page);
+    const originalPermissions = await getUserPermissionsRow(ownerId);
+    const otherContext = await browser.newContext({ storageState: AUTH_FILES.teacher2 });
+    const otherPage = await otherContext.newPage();
+    const adminContext = await browser.newContext({
+      storageState: EDITOR_AUTH_FILE,
+      baseURL: ADMIN_BASE_URL,
+    });
+    const adminPage = await adminContext.newPage();
 
-  try {
-    // Without the permission the option is not offered
-    await restoreUserPermissionsRow(ownerId, undefined);
-    await page.reload();
-    await expect(page.getByTestId('official-sharing-checkbox')).toHaveCount(0);
+    try {
+      // Without the permission the option is not offered
+      await restoreUserPermissionsRow(ownerId, undefined);
+      await page.reload();
+      await expect(page.getByTestId('official-sharing-checkbox')).toHaveCount(0);
 
-    await setCreateOfficialTemplatesPermission(ownerId, true);
-    await page.reload();
-    await page.waitForLoadState('networkidle');
+      await setCreateOfficialTemplatesPermission(ownerId, true);
+      await page.reload();
+      await page.waitForLoadState('networkidle');
 
-    await shareOfficially(page, [E2E_FEDERAL_STATE]);
-    await page.waitForLoadState('networkidle');
+      await shareOfficially(page, [E2E_FEDERAL_STATE]);
+      await page.waitForLoadState('networkidle');
 
-    // Other teacher of the federal state sees the official template
-    await expect((await officialCards(otherPage, name)).first()).toBeVisible({ timeout: 15000 });
+      // Other teacher of the federal state sees the official template
+      await expect((await officialCards(otherPage, name)).first()).toBeVisible({ timeout: 15000 });
 
-    // Admin: template is listed for the owner with one assigned federal state
-    const row = await openTemplateInAdmin(adminPage, ownerId, name);
-    await expect(row.getByRole('cell').nth(4)).toHaveText(/^1\/\d+$/);
-    await row.click();
-    await expect(adminPage.getByRole('checkbox', { name: E2E_FEDERAL_STATE })).toBeChecked();
+      // Admin: template is listed for the owner with one assigned federal state
+      const row = await openTemplateInAdmin(adminPage, ownerId, name);
+      await expect(row.getByRole('cell').nth(4)).toHaveText(/^1\/\d+$/);
+      await row.click();
+      await expect(adminPage.getByRole('checkbox', { name: E2E_FEDERAL_STATE })).toBeChecked();
 
-    // Admin: removing the federal state hides the template from the other teacher
-    await setAdminMapping(adminPage, false);
-    await expect(await officialCards(otherPage, name)).toHaveCount(0);
+      // Admin: removing the federal state hides the template from the other teacher
+      await setAdminMapping(adminPage, false);
+      await expect(await officialCards(otherPage, name)).toHaveCount(0);
 
-    // Admin: assigning it again makes it visible again
-    await setAdminMapping(adminPage, true);
-    await expect((await officialCards(otherPage, name)).first()).toBeVisible({ timeout: 15000 });
+      // Admin: assigning it again makes it visible again
+      await setAdminMapping(adminPage, true);
+      await expect((await officialCards(otherPage, name)).first()).toBeVisible({ timeout: 15000 });
 
-    // Author: unpublishing removes it from the admin list and from the other teacher
-    await page.goto(editorUrl);
-    await page.waitForLoadState('networkidle');
-    await toggleOfficialSharing(page);
-    await expect(page.getByTestId('official-sharing-checkbox')).not.toBeChecked();
-    await expect(page.getByTestId('official-federal-states-select')).toHaveCount(0);
+      // Author: unpublishing removes it from the admin list and from the other teacher
+      await page.goto(editorUrl);
+      await page.waitForLoadState('networkidle');
+      await toggleOfficialSharing(page);
+      await expect(page.getByTestId('official-sharing-checkbox')).not.toBeChecked();
+      await expect(page.getByTestId('official-federal-states-select')).toHaveCount(0);
 
-    await adminPage.goto(`/ais-chat-app/templates?userId=${ownerId}`);
-    await expect(adminPage.getByTestId('data-table-row').filter({ hasText: name })).toHaveCount(0);
-    await expect(await officialCards(otherPage, name)).toHaveCount(0);
-  } finally {
-    await otherContext.close();
-    await adminContext.close();
-    await restoreUserPermissionsRow(ownerId, originalPermissions);
-    await page.goto(editorUrl);
-    await deleteAssistantFromDetailPage(page);
-  }
-});
+      await adminPage.goto(`/ais-chat-app/templates?userId=${ownerId}`);
+      await expect(adminPage.getByTestId('data-table-row').filter({ hasText: name })).toHaveCount(
+        0,
+      );
+      await expect(await officialCards(otherPage, name)).toHaveCount(0);
+    } finally {
+      await otherContext.close();
+      await adminContext.close();
+      await restoreUserPermissionsRow(ownerId, originalPermissions);
+      await page.goto(editorUrl);
+      await deleteAssistantFromDetailPage(page);
+    }
+  },
+);
