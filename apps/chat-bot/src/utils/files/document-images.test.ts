@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { createConversationExportMessages, formatConversationExport } from './conversation-export';
 import { arrayBufferToBase64, loadDocumentImage } from './document-images';
-import { createConversationExportMessages, formatConversationExport } from './markdown-docx';
 
 describe('formatConversationExport', () => {
   it('uses the image URL as the Markdown destination', () => {

@@ -6,7 +6,7 @@ services:
   # so that a service is reachable under the same URL from within a container and
   # from the browser
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2-3
+    image: quay.io/keycloak/keycloak:26.8.2-4
     restart: unless-stopped
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
@@ -32,7 +32,7 @@ services:
 
   # Fix keycloak volume permissions (runs with uid 1000)
   fix-keycloak-volume-ownership:
-    image: alpine:3.24.4
+    image: alpine:3.25.0
     restart: no
     entrypoint: /bin/sh -c "chown 1000 /keycloak"
     volumes:
@@ -97,7 +97,7 @@ services:
 
   # Xberg text extraction service
   xberg:
-    image: ghcr.io/xberg-io/xberg:1.5.4-core
+    image: ghcr.io/xberg-io/xberg:1.5.5-core
     restart: unless-stopped
     environment:
       XBERG_API_TOKEN: ais-chat-xberg-token
@@ -227,7 +227,7 @@ services:
 
   # Gotenberg renders generated PDF documents, only reachable inside the compose network
   gotenberg:
-    image: gotenberg/gotenberg:9.11.0-chromium
+    image: gotenberg/gotenberg:9.12.0-chromium
     command:
       - gotenberg
       - --api-port=8002
@@ -399,7 +399,7 @@ services:
 
   # Initialization container
   ais-chat-init:
-    image: alpine:3.24.4
+    image: alpine:3.25.0
     restart: no
     environment:
       # Database URLs for both databases

@@ -20,7 +20,7 @@ export async function AdminAppSidebar() {
           <SidebarItem label="Berechtigungen" href={ROUTES.app.userPermissions} />
         </>
       )}
-      {canAccessApp && <SidebarItem label="Vorlagen" href={ROUTES.app.templates} />}
+      {canAccessApp && <SidebarItem label="Offizielle Vorlagen" href={ROUTES.app.templates} />}
       {canAccessApp && (
         <SidebarItem label="Community Vorlagen" href={ROUTES.app.communityTemplates} />
       )}

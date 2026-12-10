@@ -24,16 +24,14 @@ import RemarkMathPlugin from 'remark-math-extended';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 
-import type { ConversationDownloadFile } from '@/components/chat/conversation-download-context';
 import { getCodeTitle } from '@/utils/code-blocks';
 import { type DocumentImageReferences, loadDocumentImage } from '@/utils/files/document-images';
-import { isImageFile } from '@/utils/files/generic';
 
+import { type ConversationExport, PARAGRAPH_SPACER } from './conversation-export';
 import { remarkPlotImages } from './remark-plot-images';
 
 // Preinstalled on Windows, macOS and iPadOS, and the font of the PDF export.
 const DOCUMENT_FONT = 'Arial';
-const PARAGRAPH_SPACER = '\u200B';
 const TABLE_CELL_PADDING = 80;
 const CODE_BLOCK_HORIZONTAL_PADDING = 160;
 const CODE_BLOCK_VERTICAL_PADDING = 120;
@@ -45,11 +43,6 @@ const TABLE_BORDER = {
   size: 4,
   style: BorderStyle.SINGLE,
 };
-
-// encodeURI leaves parentheses untouched, but an unescaped ')' can end a Markdown image destination early.
-function encodeMarkdownImageDestination(value: string) {
-  return encodeURI(value).replaceAll('(', '%28').replaceAll(')', '%29');
-}
 
 const paddedCodeBlockPlugin: RemarkDocxPlugin = (() => {
   const highlightCodeBlocks = shikiPlugin({ theme: 'night-owl' });
@@ -199,84 +192,6 @@ const styledBlocksPlugin: RemarkDocxPlugin = async () => ({
     });
   },
 });
-
-export type ConversationExportMessage = {
-  id: string;
-  role: string;
-  content: string;
-  images: Array<{ alt: string; url: string }>;
-};
-
-export type ConversationExport = {
-  markdownBlocks: Array<{ markdown: string }>;
-};
-
-export function createConversationExportMessages({
-  messages,
-  fileMapping,
-  imageUrl = (file) => `/api/files/${file.id}/scaled-image?width=200&height=320`,
-}: {
-  messages: Array<
-    Pick<ConversationExportMessage, 'id' | 'role' | 'content'> & { createdAt?: Date }
-  >;
-  fileMapping: ReadonlyMap<string, ConversationDownloadFile[]>;
-  imageUrl?: (file: ConversationDownloadFile) => string;
-}): ConversationExportMessage[] {
-  return messages.map(({ id, role, content }) => ({
-    id,
-    role,
-    content,
-    images: (fileMapping.get(id) ?? [])
-      .filter((file) => isImageFile(file.name))
-      .map((file) => ({
-        alt: file.name,
-        url: imageUrl(file),
-      })),
-  }));
-}
-
-export function formatConversationExport({
-  messages,
-  createdAt,
-  modelName,
-  conversationTitle,
-}: {
-  messages: ConversationExportMessage[];
-  createdAt: string;
-  modelName: string;
-  conversationTitle?: string;
-}): ConversationExport {
-  const formattedDate = new Intl.DateTimeFormat('de-DE', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    timeZone: 'Europe/Berlin',
-  }).format(new Date(createdAt));
-  const markdownBlocks: ConversationExport['markdownBlocks'] = [];
-
-  if (conversationTitle !== undefined) {
-    markdownBlocks.push({ markdown: `# Konversation: ${conversationTitle}` });
-  }
-  markdownBlocks.push({ markdown: `Erstellt am: ${formattedDate}` });
-
-  for (const { role, content, images } of messages) {
-    markdownBlocks.push({ markdown: PARAGRAPH_SPACER });
-    const messageHeading = role === 'user' ? 'Nutzer/in' : 'AIS.chat';
-    markdownBlocks.push({ markdown: `### ${messageHeading}:` }, { markdown: content });
-    markdownBlocks.push(
-      ...images.map(({ alt, url }) => ({
-        markdown: `![${alt}](${encodeMarkdownImageDestination(url)})`,
-      })),
-    );
-  }
-
-  markdownBlocks.push(
-    { markdown: PARAGRAPH_SPACER },
-    { markdown: PARAGRAPH_SPACER },
-    { markdown: `#### Generiert von AIS.chat unter Nutzung von ${modelName}` },
-  );
-
-  return { markdownBlocks };
-}
 
 function createDocxOptions(imageReferences: DocumentImageReferences): DocxOptions {
   const loadImage = async (reference: string) => {

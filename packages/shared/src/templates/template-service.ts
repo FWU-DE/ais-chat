@@ -36,6 +36,7 @@ import {
 import { logError } from '@shared/logging';
 import { copyFileInS3 } from '@shared/s3';
 import {
+  TemplateListItemModel,
   TemplateModel,
   TemplateToFederalStateMapping,
   TemplateTypes,
@@ -46,7 +47,7 @@ import {
   buildLearningScenarioPictureKey,
 } from '@shared/utils/picture-key';
 import { generateUUID } from '@shared/utils/uuid';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, count, eq, inArray } from 'drizzle-orm';
 
 const templateTypeMap: Record<string, TemplateTypes> = {
   assistants: 'assistant',
@@ -83,18 +84,29 @@ export async function copyEntityPictureIfExists({
  * This function is used in admin ui to manage global templates.
  * @returns A list of all global templates
  */
-export async function getTemplates(): Promise<TemplateModel[]> {
-  const [characterTemplates, assistantTemplates, learningScenarioTemplates] = await Promise.all([
-    getCharacterTemplates(),
-    getAssistantTemplates(),
-    getLearningScenarioTemplates(),
-  ]);
+export async function getTemplates(userId?: string): Promise<TemplateListItemModel[]> {
+  const [characterTemplates, assistantTemplates, learningScenarioTemplates, federalStateTotal] =
+    await Promise.all([
+      getCharacterTemplates(userId),
+      getAssistantTemplates(userId),
+      getLearningScenarioTemplates(userId),
+      getFederalStateTotal(),
+    ]);
 
-  return [...characterTemplates, ...assistantTemplates, ...learningScenarioTemplates];
+  return [...characterTemplates, ...assistantTemplates, ...learningScenarioTemplates].map(
+    (template) => ({ ...template, federalStateTotal }),
+  );
 }
 
-/** Fetch all character templates from the database. */
-async function getCharacterTemplates(): Promise<TemplateModel[]> {
+async function getFederalStateTotal(): Promise<number> {
+  const [result] = await db.select({ total: count() }).from(federalStateTable);
+  return result?.total ?? 0;
+}
+
+/** Fetch all global character templates, optionally only those owned by the given user. */
+async function getCharacterTemplates(
+  userId?: string,
+): Promise<(TemplateModel & { federalStateCount: number })[]> {
   const templates = await db
     .select({
       id: characterTable.id,
@@ -105,16 +117,41 @@ async function getCharacterTemplates(): Promise<TemplateModel[]> {
       isDeleted: characterTable.isDeleted,
     })
     .from(characterTable)
-    .where(eq(characterTable.isGlobal, true));
+    .where(
+      and(
+        eq(characterTable.isGlobal, true),
+        userId ? eq(characterTable.userId, userId) : undefined,
+      ),
+    );
+
+  if (templates.length === 0) return [];
+
+  const counts = new Map(
+    (
+      await db
+        .select({ id: characterTemplateMappingTable.characterId, count: count() })
+        .from(characterTemplateMappingTable)
+        .where(
+          inArray(
+            characterTemplateMappingTable.characterId,
+            templates.map((template) => template.id),
+          ),
+        )
+        .groupBy(characterTemplateMappingTable.characterId)
+    ).map((row) => [row.id, row.count]),
+  );
 
   return templates.map((template) => ({
     ...template,
     type: 'character',
+    federalStateCount: counts.get(template.id) ?? 0,
   }));
 }
 
-/** Fetch all assistant templates from the database. */
-async function getAssistantTemplates(): Promise<TemplateModel[]> {
+/** Fetch all global assistant templates, optionally only those owned by the given user. */
+async function getAssistantTemplates(
+  userId?: string,
+): Promise<(TemplateModel & { federalStateCount: number })[]> {
   const templates = await db
     .select({
       id: assistantTable.id,
@@ -125,16 +162,41 @@ async function getAssistantTemplates(): Promise<TemplateModel[]> {
       isDeleted: assistantTable.isDeleted,
     })
     .from(assistantTable)
-    .where(eq(assistantTable.isGlobal, true));
+    .where(
+      and(
+        eq(assistantTable.isGlobal, true),
+        userId ? eq(assistantTable.userId, userId) : undefined,
+      ),
+    );
+
+  if (templates.length === 0) return [];
+
+  const counts = new Map(
+    (
+      await db
+        .select({ id: assistantTemplateMappingTable.assistantId, count: count() })
+        .from(assistantTemplateMappingTable)
+        .where(
+          inArray(
+            assistantTemplateMappingTable.assistantId,
+            templates.map((template) => template.id),
+          ),
+        )
+        .groupBy(assistantTemplateMappingTable.assistantId)
+    ).map((row) => [row.id, row.count]),
+  );
 
   return templates.map((template) => ({
     ...template,
     type: 'assistant',
+    federalStateCount: counts.get(template.id) ?? 0,
   }));
 }
 
-/** Fetch all learning scenario templates from the database. */
-async function getLearningScenarioTemplates(): Promise<TemplateModel[]> {
+/** Fetch all global learning scenario templates, optionally only those owned by the given user. */
+async function getLearningScenarioTemplates(
+  userId?: string,
+): Promise<(TemplateModel & { federalStateCount: number })[]> {
   const templates = await db
     .select({
       id: learningScenarioTable.id,
@@ -145,11 +207,37 @@ async function getLearningScenarioTemplates(): Promise<TemplateModel[]> {
       isDeleted: learningScenarioTable.isDeleted,
     })
     .from(learningScenarioTable)
-    .where(eq(learningScenarioTable.isGlobal, true));
+    .where(
+      and(
+        eq(learningScenarioTable.isGlobal, true),
+        userId ? eq(learningScenarioTable.userId, userId) : undefined,
+      ),
+    );
+
+  if (templates.length === 0) return [];
+
+  const counts = new Map(
+    (
+      await db
+        .select({
+          id: learningScenarioTemplateMappingTable.learningScenarioId,
+          count: count(),
+        })
+        .from(learningScenarioTemplateMappingTable)
+        .where(
+          inArray(
+            learningScenarioTemplateMappingTable.learningScenarioId,
+            templates.map((template) => template.id),
+          ),
+        )
+        .groupBy(learningScenarioTemplateMappingTable.learningScenarioId)
+    ).map((row) => [row.id, row.count]),
+  );
 
   return templates.map((template) => ({
     ...template,
     type: 'learning-scenario',
+    federalStateCount: counts.get(template.id) ?? 0,
   }));
 }
 

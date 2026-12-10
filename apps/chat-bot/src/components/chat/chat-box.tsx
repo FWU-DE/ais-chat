@@ -274,8 +274,10 @@ export function ChatBox({
       : [],
   );
   const isStreamingThisMessage = isLastNonUser && status === 'streaming';
+  const documentSource =
+    sharedChat ?? (conversationId === undefined ? undefined : { conversationId });
   const maybeGeneratedDocuments =
-    generatedDocuments.length > 0 && !isStreamingThisMessage ? (
+    documentSource !== undefined && generatedDocuments.length > 0 && !isStreamingThisMessage ? (
       <div className="flex w-full min-w-0 flex-row flex-wrap gap-2">
         {generatedDocuments.map(({ id, document, fileName }) => (
           <GeneratedDocumentAttachment
@@ -285,7 +287,7 @@ export function ChatBox({
             fileName={fileName}
             fileMapping={fileMapping}
             messageFileMapping={messageFileMapping}
-            sharedChat={sharedChat}
+            documentSource={documentSource}
           />
         ))}
       </div>
