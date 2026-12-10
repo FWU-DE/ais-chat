@@ -33,10 +33,6 @@ Teachers can download their own chat transcript to use in an offline lesson plan
 
 - Export the messages in the transcript view, not just those currently on screen, so scrolling does not change the download.
 
-## Open questions
-
-None.
-
 ## Plan
 
 - [ ] T1 — Add the download action to the private chat view.

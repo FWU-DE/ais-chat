@@ -108,7 +108,3 @@ Current behavior: no image has a fullscreen view. The image generation page has 
 - Uploaded images get the fullscreen view in every chat where they appear, including shared chats.
 - On the image generation page, the switch in the view and the switch under the image are one state. Input images also open in the fullscreen view, with copy and download only.
 - Switching the label off shows no notice, the same as on the image generation page today.
-
-## Open questions
-
-None.
