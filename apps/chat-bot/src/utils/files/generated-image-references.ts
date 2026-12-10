@@ -20,6 +20,14 @@ export function isGeneratedImageFile(file: ConversationDownloadFile) {
   return file.metadata?.generatedImage === true;
 }
 
+export async function bakeGeneratedImageDataUrl(url: string, size: number) {
+  const source = new URL(url, window.location.href);
+  source.searchParams.set('width', String(size));
+  source.searchParams.set('height', String(size));
+  const blob = await bakeAiBadge(source.toString(), aiBadge.src);
+  return blobToDataUrl(blob);
+}
+
 // Maps each generated image of the messages to its baked data URL, so the Word export embeds it with the AI marker.
 export async function createGeneratedImageReferences({
   messages,
@@ -37,13 +45,13 @@ export async function createGeneratedImageReferences({
   );
 
   const entries = await Promise.all(
-    generatedFiles.map(async (file) => {
-      const source = new URL(imageUrl(file), window.location.href);
-      source.searchParams.set('width', String(MAX_SCALED_IMAGE_DIMENSION));
-      source.searchParams.set('height', String(MAX_SCALED_IMAGE_DIMENSION));
-      const blob = await bakeAiBadge(source.toString(), aiBadge.src);
-      return [getDocumentAttachmentReference(file.id), await blobToDataUrl(blob)] as const;
-    }),
+    generatedFiles.map(
+      async (file) =>
+        [
+          getDocumentAttachmentReference(file.id),
+          await bakeGeneratedImageDataUrl(imageUrl(file), MAX_SCALED_IMAGE_DIMENSION),
+        ] as const,
+    ),
   );
 
   return new Map(entries);

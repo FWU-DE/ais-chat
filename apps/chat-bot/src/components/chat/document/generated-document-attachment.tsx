@@ -13,6 +13,7 @@ import {
 } from '@/utils/files/document-images';
 import { createGeneratedDocumentBlob, type DocumentSource } from '@/utils/files/generated-document';
 import { PPTX_IMAGE_SIZE } from '@/utils/files/generated-document-format';
+import { bakeGeneratedImageDataUrl } from '@/utils/files/generated-image-references';
 import { isImageFile } from '@/utils/files/generic';
 
 import DisplayFileAttachment from '../display-file-attachment';
@@ -21,7 +22,12 @@ type DocumentImageFile = {
   id: string;
   name: string;
   localUrl?: string;
+  metadata?: Record<string, unknown> | null;
 };
+
+function isGeneratedDocumentImage(file: DocumentImageFile) {
+  return file.metadata?.generatedImage === true;
+}
 
 const DEFAULT_IMAGE_SIZE = 240;
 
@@ -36,26 +42,32 @@ function withImageSize(url: string, size: number) {
   return `${parsed.pathname}${parsed.search}`;
 }
 
-function createImageReferences(
-  size: number,
-  fileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>,
-  messageFileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>,
-): DocumentImageReferences {
-  const imageReferences = new Map<string, string>();
-  for (const files of [fileMapping?.values(), messageFileMapping?.values()]) {
-    for (const fileList of files ?? []) {
-      for (const file of fileList) {
-        if (!isImageFile(file.name)) {
-          continue;
-        }
-        imageReferences.set(
-          getDocumentAttachmentReference(file.id),
-          withImageSize(file.localUrl ?? `/api/files/${file.id}/scaled-image`, size),
-        );
-      }
-    }
-  }
-  return imageReferences;
+export async function createImageReferences({
+  size,
+  fileMapping,
+  messageFileMapping,
+  bakeGeneratedImage,
+}: {
+  size: number;
+  fileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>;
+  messageFileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>;
+  bakeGeneratedImage: (url: string, size: number) => Promise<string>;
+}): Promise<DocumentImageReferences> {
+  const imageFiles = [...(fileMapping?.values() ?? []), ...(messageFileMapping?.values() ?? [])]
+    .flat()
+    .filter((file) => isImageFile(file.name));
+
+  const entries = await Promise.all(
+    imageFiles.map(async (file) => {
+      const url = file.localUrl ?? `/api/files/${file.id}/scaled-image`;
+      const target = isGeneratedDocumentImage(file)
+        ? await bakeGeneratedImage(url, size)
+        : withImageSize(url, size);
+      return [getDocumentAttachmentReference(file.id), target] as const;
+    }),
+  );
+
+  return new Map(entries);
 }
 
 export function GeneratedDocumentAttachment({
@@ -85,11 +97,12 @@ export function GeneratedDocumentAttachment({
         await createGeneratedDocumentBlob(
           document.content,
           document.format,
-          createImageReferences(
-            document.format === 'pptx' ? PPTX_IMAGE_SIZE : DEFAULT_IMAGE_SIZE,
+          await createImageReferences({
+            size: document.format === 'pptx' ? PPTX_IMAGE_SIZE : DEFAULT_IMAGE_SIZE,
             fileMapping,
             messageFileMapping,
-          ),
+            bakeGeneratedImage: bakeGeneratedImageDataUrl,
+          }),
           {
             title: document.title,
             pdfDocument: { ...documentSource, toolCallId },
