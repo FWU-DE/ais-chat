@@ -16,6 +16,7 @@ import {
   shareOfficially,
   toggleOfficialSharing,
 } from '../../utils/official-sharing';
+import { waitForDataTable } from '../../utils/utils';
 
 test.use({ storageState: AUTH_FILES.teacher });
 
@@ -29,6 +30,7 @@ async function officialCards(page: Page, name: string) {
 
 async function openTemplateInAdmin(adminPage: Page, ownerId: string, name: string) {
   await adminPage.goto(`/ais-chat-app/templates?userId=${ownerId}`);
+  await waitForDataTable(adminPage, 'template-list-table');
   const row = adminPage.getByTestId('data-table-row').filter({ hasText: name });
   await expect(row).toHaveCount(1);
   return row;
@@ -102,6 +104,7 @@ test(
       await expect(page.getByTestId('official-federal-states-select')).toHaveCount(0);
 
       await adminPage.goto(`/ais-chat-app/templates?userId=${ownerId}`);
+      await waitForDataTable(adminPage, 'template-list-table');
       await expect(adminPage.getByTestId('data-table-row').filter({ hasText: name })).toHaveCount(
         0,
       );
