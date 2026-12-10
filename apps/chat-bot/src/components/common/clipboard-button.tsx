@@ -12,7 +12,7 @@ import { useToast } from './toast';
 
 type CopyToClipboardButtonProps = {
   text: string;
-  getHtml?: () => string | undefined;
+  getHtml?: () => string | undefined | Promise<string | undefined>;
   className?: string;
   children?: ReactNode;
   variant?: ComponentProps<typeof Button>['variant'];
@@ -63,7 +63,7 @@ export default function CopyToClipboardButton({
     const clipboard = navigator.clipboard;
     const richClipboardAvailable = supportsRichClipboard(clipboard);
     try {
-      const html = richClipboardAvailable ? getHtml?.() : undefined;
+      const html = richClipboardAvailable ? await getHtml?.() : undefined;
       if (html) {
         await clipboard.write([
           new ClipboardItem({

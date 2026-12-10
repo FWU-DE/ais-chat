@@ -55,6 +55,7 @@ export function GeneratedImage({ src }: { src: string | undefined }) {
       <Image
         src={imageSrc}
         alt={t('generated-image-alt')}
+        data-generated-image=""
         width={IMAGE_WIDTH}
         height={IMAGE_HEIGHT}
         loading="eager"
