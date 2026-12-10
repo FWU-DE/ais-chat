@@ -38,7 +38,7 @@ Code: `apps/chat-bot/src/auth/`
 
 ## Chat Message
 
-A chat message is processed by an agent loop: the LLM can call tools such as web search, web scraper, file retrieval or the calculator before it gives its final answer. This applies to all chats, including assistants, characters and learning scenarios.
+A chat message is processed by an agent loop: the LLM can call tools such as web search, web scraper, file retrieval, the calculator or, in normal chats with the image generation feature, the image generation tool before it gives its final answer. This applies to all chats, including assistants, characters and learning scenarios; only the image generation tool is limited to normal chats. See [chat-image-generation.md](concepts/chat-image-generation.md).
 
 ```mermaid
 sequenceDiagram
