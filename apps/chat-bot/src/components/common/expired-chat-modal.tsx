@@ -16,12 +16,14 @@ import DownloadSharedConversationButton from '@/app/(unauth)/ua/download-shared-
 import type { ConversationDownloadFile } from '@/components/chat/conversation-download-context';
 import StopWatchDoneIcon from '@/components/icons/stopwatch-done';
 import { type ChatMessage as Message } from '@/types/chat';
+import type { ConversationExportExercise } from '@/utils/files/conversation-export';
 
 type ExpiredChatModalProps = {
   conversationMessages: Message[];
   title: string;
   fileMapping: ReadonlyMap<string, ConversationDownloadFile[]>;
   imageUrl: (file: ConversationDownloadFile) => string;
+  exercise?: ConversationExportExercise;
   handleRetry: () => void;
 };
 
@@ -30,6 +32,7 @@ export default function ExpiredChatModal({
   title,
   fileMapping,
   imageUrl,
+  exercise,
   handleRetry,
 }: ExpiredChatModalProps) {
   const t = useTranslations('sharing');
@@ -54,6 +57,7 @@ export default function ExpiredChatModal({
               <DownloadSharedConversationButton
                 primaryButton
                 characterName={title}
+                exercise={exercise}
                 conversationMessages={conversationMessages}
                 disabled={false}
                 fileMapping={fileMapping}

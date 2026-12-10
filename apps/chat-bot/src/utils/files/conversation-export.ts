@@ -16,7 +16,13 @@ export type ConversationExportMessage = {
 };
 
 export type ConversationExport = {
-  markdownBlocks: Array<{ markdown: string }>;
+  /** Highlighted blocks are rendered on a colored background. */
+  markdownBlocks: Array<{ markdown: string; highlighted?: boolean }>;
+};
+
+export type ConversationExportExercise = {
+  title: string;
+  description: string;
 };
 
 export function createConversationExportMessages({
@@ -48,11 +54,13 @@ export function formatConversationExport({
   createdAt,
   modelName,
   conversationTitle,
+  exercise,
 }: {
   messages: ConversationExportMessage[];
   createdAt: string;
   modelName: string;
   conversationTitle?: string;
+  exercise?: ConversationExportExercise;
 }): ConversationExport {
   const formattedDate = new Intl.DateTimeFormat('de-DE', {
     dateStyle: 'short',
@@ -65,6 +73,16 @@ export function formatConversationExport({
     markdownBlocks.push({ markdown: `# Konversation: ${conversationTitle}` });
   }
   markdownBlocks.push({ markdown: `Erstellt am: ${formattedDate}` });
+
+  if (exercise !== undefined && exercise.description.trim() !== '') {
+    markdownBlocks.push(
+      { markdown: PARAGRAPH_SPACER },
+      {
+        markdown: `**${exercise.title}**\n\n${exercise.description}`,
+        highlighted: true,
+      },
+    );
+  }
 
   for (const { role, content, images } of messages) {
     markdownBlocks.push({ markdown: PARAGRAPH_SPACER });
