@@ -1,6 +1,5 @@
+import { parseSyncRequest } from '@ais-chat/api-database/bifrost-provider-sync/contract';
 import { describe, expect, test } from 'vitest';
-
-import { parseSyncRequest } from './schemas';
 
 const key = (extra: object = {}) => ({
   name: 'k',
