@@ -301,7 +301,7 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
   - Covers: AC-1, AC-3, AC-5, AC-6, AC-9, AC-10, AC-14, AC-15, AC-16, AC-18, AC-19 (one case each, not every combination).
   - Verify: `cd apps/chat-bot && pnpm e2e generic-chat/generate-image.test.ts` against the Sandbox stack with the mock LLM.
 
-- [ ] T11 — E2E tests for the message actions (PR 2, TD-1834).
+- [x] T11 — E2E tests for the message actions (PR 2, TD-1834). Written with T10 in `generate-image.test.ts` on this branch, because the mock change and both test sets share one file. Check T10 in PR 1 and this together in GitHub CI.
   - Depends on: T7, T10.
   - Touches: `apps/chat-bot/e2e/tests/generic-chat/generate-image.test.ts`.
   - Details:
@@ -383,3 +383,11 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
 - Prettier `--list-different` on all changed and new files: Passed (exit 0)
 - Manually open both Word files: Not run locally
 - E2E: Not run locally; GitHub CI
+
+### T10 and T11 (e2e, written on TD-1834)
+
+- `apps/chat-bot`: `playwright test ... --list`: Passed (exit 0; 3 tests listed in `generic-chat/generate-image.test.ts`)
+- `apps/chat-bot`: `pnpm check-types`: Passed (exit 0)
+- `apps/chat-bot`: `pnpm lint`: Passed (exit 0)
+- `services/mock-llm/server.mjs`: `node --check`: Passed; the image answer helper was checked against success, error and plain-text outputs.
+- E2E run of the three tests: Not run locally; GitHub CI only.
