@@ -37,7 +37,3 @@ Admins can see which Bifrost-relevant model and provider-key changes they have s
 - Record successful model and provider-key saves in the current browser tab only if they change the desired Bifrost configuration. A later revert does not cancel the entry.
 - Show compact summaries by name and action, without tracking field values or maintaining a configuration baseline.
 - Clear tracked saves only after a confirmed successful or unchanged sync, keeping saves made during the attempt.
-
-## Open questions
-
-None.
