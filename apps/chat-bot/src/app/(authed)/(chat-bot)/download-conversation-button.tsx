@@ -15,8 +15,7 @@ import { downloadFileFromBlob } from '@/utils/files/blob-download';
 import {
   createConversationExportMessages,
   formatConversationExport,
-  markdownToDocxBlob,
-} from '@/utils/files/markdown-docx';
+} from '@/utils/files/conversation-export';
 import { cn } from '@/utils/tailwind';
 
 type DownloadConversationButtonProps = {
@@ -47,6 +46,7 @@ export async function fetchConversationDownload({
   const createdAtISOString = createdAt.toISOString();
   const gptName = characterName ?? 'AIS.chat';
   const conversationName = conversationTitle ?? 'Konversation';
+  const { markdownToDocxBlob } = await import('@/utils/files/markdown-docx');
   return {
     blob: await markdownToDocxBlob(
       formatConversationExport({

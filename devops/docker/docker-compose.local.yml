@@ -39,7 +39,7 @@ services:
       retries: 5
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2-3
+    image: quay.io/keycloak/keycloak:26.8.2-4
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
@@ -65,7 +65,7 @@ services:
 
   # keycloak runs with uid 1000, but docker creates volumes with root as owner; use a one-shot container to fix the permission
   fix-keycloak-volume-ownership:
-    image: alpine:3.24.4
+    image: alpine:3.25.0
     restart: no
     entrypoint: /bin/sh -c "chown 1000 /keycloak"
     volumes:
@@ -109,7 +109,7 @@ services:
       start_period: 40s
 
   xberg:
-    image: ghcr.io/xberg-io/xberg:1.5.4-core
+    image: ghcr.io/xberg-io/xberg:1.5.5-core
     environment:
       XBERG_API_TOKEN: ais-chat-xberg-token
       XBERG_MAX_REQUEST_BODY_BYTES: '26214400'
@@ -129,7 +129,7 @@ services:
       retries: 3
 
   gotenberg:
-    image: gotenberg/gotenberg:9.11.0-chromium
+    image: gotenberg/gotenberg:9.12.0-chromium
     command:
       - gotenberg
       - --api-port=8002
@@ -181,7 +181,7 @@ services:
 
   # One-shot init container to create the S3 bucket used by ais-chat on rustfs
   rustfs-init:
-    image: alpine:3.24.4
+    image: alpine:3.25.0
     restart: no
     entrypoint: /bin/sh -c "apk add --no-cache s3cmd && s3cmd --access_key=rustfsadmin --secret_key=RustFS-Admin-123456 --host=rustfs:9000 --host-bucket='rustfs:9000/%(bucket)' --region=eu-de --no-ssl --no-check-certificate mb s3://ais-chat"
     depends_on:

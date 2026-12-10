@@ -12,14 +12,12 @@ import { SKIP, visit } from 'unist-util-visit';
 import { z } from 'zod';
 
 import { env } from '@/env';
-import { MAX_FILE_NAME_LENGTH } from '@/utils/files/generated-document-format';
 import { replacePlotBlocksWithImages } from '@/utils/plot/replace-plot-blocks';
 
 import { PDF_STYLES } from './pdf-styles';
 
-export const pdfRequestSchema = z.object({
-  markdown: z.string().min(1).max(100_000),
-  title: z.string().trim().min(1).max(MAX_FILE_NAME_LENGTH),
+// Rendered by the browser and sent along; the Markdown itself is read from the stored tool call.
+export const pdfAssetsSchema = z.object({
   images: z
     .array(
       z.object({
@@ -40,7 +38,8 @@ export const pdfRequestSchema = z.object({
     .default([]),
 });
 
-type PdfRequest = z.infer<typeof pdfRequestSchema>;
+export type PdfAssets = z.infer<typeof pdfAssetsSchema>;
+type PdfInput = PdfAssets & { markdown: string; title: string };
 
 // Images should only be embedded as data URLs and math should keep its marker classes; the default schema of rehypeSanitize would otherwise drops both.
 const sanitizeSchema: SanitizeSchema = {
@@ -56,7 +55,7 @@ const sanitizeSchema: SanitizeSchema = {
 };
 
 // Replaces attachment:// image URLs by the uploaded data URLs and removes images that were not sent along.
-function resolveImageReferences(images: PdfRequest['images']) {
+function resolveImageReferences(images: PdfAssets['images']) {
   const imageMap = new Map(
     images.map((image) => [image.source, `data:${image.mimeType};base64,${image.data}`]),
   );
@@ -79,7 +78,7 @@ function resolveImageReferences(images: PdfRequest['images']) {
 }
 
 // Replaces jsxgraph-json code blocks by the plot images the browser rendered for exactly that code.
-function embedPlots(plots: PdfRequest['plots']) {
+function embedPlots(plots: PdfAssets['plots']) {
   const plotMap = new Map(plots.map((plot) => [plot.code, `data:image/png;base64,${plot.data}`]));
 
   return () => (tree: Root) => {
@@ -87,7 +86,7 @@ function embedPlots(plots: PdfRequest['plots']) {
   };
 }
 
-async function markdownToPdfHtml({ markdown, title, images, plots }: PdfRequest) {
+async function markdownToPdfHtml({ markdown, title, images, plots }: PdfInput) {
   const body = String(
     await unified()
       .use(remarkParse)
@@ -113,7 +112,7 @@ async function markdownToPdfHtml({ markdown, title, images, plots }: PdfRequest)
 
 const GOTENBERG_TIMEOUT_MS = 30_000;
 
-export async function generatePdfFromMarkdown(input: PdfRequest): Promise<Buffer> {
+export async function generatePdfFromMarkdown(input: PdfInput): Promise<Buffer> {
   const html = await markdownToPdfHtml(input);
   const form = new FormData();
   form.set('files', new Blob([html], { type: 'text/html' }), 'index.html');

@@ -33,7 +33,7 @@ updates:
       digests:
         applies-to: version-updates
         patterns:
-          - 'distroless/nodejs24-debian13'
+          - 'distroless/nodejs26-debian13'
           - 'node'
 
   - package-ecosystem: 'docker-compose'

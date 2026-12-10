@@ -8,9 +8,9 @@ can be pulled anonymously (no Docker account).
 <!-- prettier-ignore -->
 | Option | Pros | Cons | Verdict |
 |--------|------|------|---------|
-| Distroless (`gcr.io/distroless/nodejs24-debian13:nonroot`) | No shell/package manager/busybox, anonymous pulls, versioned tags, OS libs visible to Trivy/Dependabot, cosign-signed | glibc, so build stages must be Debian too | Chosen |
+| Distroless (`gcr.io/distroless/nodejs26-debian13:nonroot`) | No shell/package manager/busybox, anonymous pulls, versioned tags, OS libs visible to Trivy/Dependabot, cosign-signed | glibc, so build stages must be Debian too | Chosen |
 | Docker Hardened Images | Minimal, maintained | Needs a Docker account for CI, Dependabot and local pulls | Rejected |
-| Chainguard free tier | Minimal | Only `latest`, Node 24 can't be pinned | Rejected |
+| Chainguard free tier | Minimal | Only `latest`, Node 26 can't be pinned | Rejected |
 | Alpine `node` on `scratch` | Smallest | Own copy list for binaries and libs, OS libs invisible to scanners/Dependabot | Rejected |
 | Plain Alpine | Small, familiar | busybox, `sh` and `apk` stay in the image | Rejected |
 
@@ -44,7 +44,7 @@ Distroless images have no shell.
 
   ```sh
   docker run --rm -it --pid=container:<container> --network=container:<container> --user 65532:65532 \
-    --entrypoint sh gcr.io/distroless/nodejs24-debian13:debug-nonroot
+    --entrypoint sh gcr.io/distroless/nodejs26-debian13:debug-nonroot
   ```
 
   Inside: `ps`, app files under `/proc/1/root/app`, `wget -qO- http://127.0.0.1:$PORT/...`.
@@ -54,4 +54,4 @@ Distroless images have no shell.
 ### Kubernetes
 
 - `kubectl exec <pod> -- node -e "<js>"`.
-- Shell: `kubectl debug -it <pod> --target=<container> --image=gcr.io/distroless/nodejs24-debian13:debug-nonroot -- sh`.
+- Shell: `kubectl debug -it <pod> --target=<container> --image=gcr.io/distroless/nodejs26-debian13:debug-nonroot -- sh`.
