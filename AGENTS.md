@@ -160,7 +160,7 @@ After making any file changes:
 ### Git Conventions
 
 - **Jira tickets**: Use the `TD-<number>` format (for example, `TD-1234`). For ticket-based work without an identifier, ask the user for it unless they explicitly ask to work without a ticket.
-- **Branches**: For ticket-based work, use `feat/TD-<number>-<description>`. When the user explicitly requests ticketless work, use a work-type prefix and concise description, such as `feat/sidebar-shadow`, `fix/arbitrary-redirect`, or `chore/fix-formatting`.
+- **Branches**: For ticket-based work, use `feat/TD-<number>-<description>`. When the user explicitly requests ticketless work, use a work-type prefix and concise description, such as `feat/sidebar-shadow`, `fix/arbitrary-redirect`, or `chore/fix-formatting`. Branch names must always be in English, even if the ticket or request is in another language.
 - **Prefix all commits with JIRA ticket**: `TD-1234: Concise summary`
 - **Keep commit messages concise**: Short subject line, optional body if needed
 
