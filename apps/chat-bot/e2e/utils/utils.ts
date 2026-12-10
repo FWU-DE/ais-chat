@@ -43,6 +43,14 @@ export async function waitForChatHistory(page: Page) {
   await expect(page.getByTestId('chat-history-loading')).toBeHidden();
 }
 
+/**
+ * Waits until a client-side loaded `DataTable` is rendered, so row counts (including zero) are reliable.
+ * Requires the view to show a placeholder instead of the table until its data has loaded.
+ */
+export async function waitForDataTable(page: Page, testId: string) {
+  await expect(page.getByTestId(testId)).toBeVisible();
+}
+
 export async function waitForAutosave(page: Page) {
   await expect(page.getByTestId('autosave-saved').first()).toBeVisible({ timeout: 5000 });
 }
