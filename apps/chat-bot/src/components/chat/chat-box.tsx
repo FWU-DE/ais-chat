@@ -16,6 +16,7 @@ import useBreakpoints from '../hooks/use-breakpoints';
 import { AiActivityPanel } from './activity/ai-activity';
 import DisplayFileAttachment from './display-file-attachment';
 import { GeneratedDocumentAttachment } from './document/generated-document-attachment';
+import { withoutAnswerImages } from './generated-image';
 import MarkdownDisplay from './markdown-display';
 import { MessageActions } from './message-actions';
 import MessageImageAttachment, { type MessageFileModel } from './message-image-attachment';
@@ -94,11 +95,13 @@ export function ChatBox({
   const messageFiles = messageFileMapping?.get(message.id);
   // Prefer persisted files, overlaying an existing preview URL when available.
   // Fall back to message-associated files when no persisted entry exists.
-  const allFiles =
+  const allFiles = withoutAnswerImages(
+    message.role,
     dbFiles?.map((file) => {
       const localUrl = messageFiles?.find((messageFile) => messageFile.id === file.id)?.localUrl;
       return localUrl === undefined ? file : { ...file, localUrl };
-    }) ?? messageFiles;
+    }) ?? messageFiles,
+  );
   const hasFiles = allFiles !== undefined && allFiles.length > 0;
 
   const parsedUrls =

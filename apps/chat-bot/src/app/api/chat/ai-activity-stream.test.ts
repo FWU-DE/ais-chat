@@ -29,6 +29,14 @@ vi.mock('./build-tools', () => ({
       parsePersistedResult: (raw) =>
         parseGenericPersistedToolResult<MathCalculateToolSuccessResponse>(raw),
     } satisfies ToolActivity<MathCalculateToolSuccessResponse>,
+    generate_image: {
+      createStep: (call: ToolCall) => ({
+        kind: 'tool' as const,
+        id: call.id,
+        tool: 'generate_image' as const,
+      }),
+      parsePersistedResult: (raw) => parseGenericPersistedToolResult<{ fileId: string }>(raw),
+    } satisfies ToolActivity<{ fileId: string }>,
   },
 }));
 
@@ -83,6 +91,27 @@ describe('createAiActivityStream', () => {
           { kind: 'analysis-summary', content: 'Done.' },
           { kind: 'done' },
         ],
+      },
+    ]);
+  });
+
+  it('does not publish a generate_image step before its result is known', () => {
+    const updates: string[] = [];
+    const activity = createAiActivityStream((update) => updates.push(update));
+    const imageToolCall: ToolCall = { id: 'call-image', name: 'generate_image', arguments: '{}' };
+
+    activity.onToolCalls([imageToolCall]);
+    expect(decodeUpdates(updates)).toEqual([]);
+
+    activity.onToolResult({
+      toolCallId: imageToolCall.id,
+      result: { fileId: 'file_1' } as ToolResult,
+    });
+
+    expect(decodeUpdates(updates)).toEqual([
+      {
+        type: 'ai_activity',
+        steps: [{ kind: 'tool', id: 'call-image', tool: 'generate_image' }],
       },
     ]);
   });

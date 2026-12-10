@@ -215,7 +215,7 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
     - The tool: one-call limit after a success and after a failure; more than 4 references, a foreign file ID, a model without input images; no billing on a provider error or timeout; aspect ratio mapping and the square default.
     - The activity step: `createStep` with the prompt, `applyResult` on success, and a failed call.
 
-- [ ] T3 — Check the AI activity step behavior.
+- [x] T3 — Check the AI activity step behavior.
   - Depends on: T2.
   - Touches: `apps/chat-bot/src/app/api/chat/ai-activity-stream.ts` tests only, if needed. The step itself is part of T2.
   - Details: the step is shown only once the result is known, as for the other tools, and it survives a reload through `parsePersistedResult`.
@@ -224,7 +224,7 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
     - `parsePersistedResult` tolerates unknown shapes and stored failures.
     - `ai-activity-stream.test.ts`: no publish before the result.
 
-- [ ] T4 — Show the generated image in the answer.
+- [x] T4 — Show the generated image in the answer.
   - Depends on: T2.
   - Touches:
     - `apps/chat-bot/src/app/api/utils/system-prompt.ts`: tool guidelines that tell the LLM to always show the generated image once, using `![](attachment://<fileId>)` at the intended position.
@@ -353,3 +353,13 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
 - New unit tests `generate-image-tool.test.ts` (10 tests) cover one call per answer, a failed call counting as the one call, no charge on provider failure, usage only after storing, aspect ratio and square default, the reference limit, foreign and non-image references, models without input images, and the activity step. A mutation that reported usage before the upload failed the order test, and the restored file passes.
 - Manual check (generate an image in a normal chat): Not run locally.
 - E2E: Not run locally; GitHub CI.
+
+### T3 and T4 (TD-1833)
+
+- `apps/chat-bot`: `npx vitest run` on `generated-image.test.tsx`, `utils.test.ts`, `system-prompt.test.ts`, `ai-activity-stream.test.ts`, `generate-image-tool.test.ts`: Passed (exit 0; 5 files, 59 tests)
+- `apps/chat-bot`: `npx vitest run` (full unit suite): Passed (exit 0; 78 files, 765 tests, 1 skipped)
+- `apps/chat-bot`: `pnpm check-types`: Passed (exit 0)
+- `apps/chat-bot`: `pnpm lint`: Passed (exit 0)
+- Prettier `--list-different` on all changed and new files in `apps/chat-bot`: Passed (exit 0)
+- Manual check (image with text before and after, reload, uploaded and generated reference): Not run locally
+- E2E: Not run locally; GitHub CI

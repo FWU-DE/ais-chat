@@ -12,6 +12,7 @@ import { escape } from 'he';
 import { TOTAL_CHAT_LENGTH_LIMIT } from '@/configuration-text-inputs/const';
 import { type ChatMessage } from '@/types/chat';
 import { getDocumentAttachmentReference } from '@/utils/files/document-images';
+import { isImageFile } from '@/utils/files/generic';
 
 import { ChatAttachmentWithMessageId } from '../file-operations/preprocess-image';
 import { env as imageAttachmentEnv } from './image-attachment-env';
@@ -19,7 +20,8 @@ import { env as imageAttachmentEnv } from './image-attachment-env';
 export type FileWithConversationMessageId = FileModel & { conversationMessageId?: string };
 
 /**
- * Adds attachment metadata to copies of user messages before they are sent to the model.
+ * Adds attachment metadata to copies of user messages, and of the images linked to assistant
+ * messages (generated images), before they are sent to the model.
  * The original messages remain unchanged, and files without a matching message are ignored.
  */
 export function annotateMessageAttachmentNames(
@@ -37,12 +39,16 @@ export function annotateMessageAttachmentNames(
     filesByMessageId.set(file.conversationMessageId, attachedFiles);
   }
 
-  // Add each group of filenames to a copy of its matching user message.
+  // Add each group of filenames to a copy of its matching message.
   return messages.map((message) => {
-    if (message.role !== 'user') {
+    if (message.role !== 'user' && message.role !== 'assistant') {
       return message;
     }
-    const attachedFiles = filesByMessageId.get(message.id);
+    const messageFiles = filesByMessageId.get(message.id);
+    const attachedFiles =
+      message.role === 'assistant'
+        ? messageFiles?.filter(({ name }) => isImageFile(name))
+        : messageFiles;
     if (attachedFiles === undefined || attachedFiles.length === 0) {
       return message;
     }

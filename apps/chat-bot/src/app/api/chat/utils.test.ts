@@ -206,6 +206,33 @@ describe('annotateMessageAttachmentNames', () => {
     expect(result[2]?.content).not.toContain('\n</attachments>.txt');
   });
 
+  it('lists only image files linked to assistant messages, so generated images get file IDs', () => {
+    const messages: ChatMessage[] = [
+      { id: 'question', role: 'user', content: 'Mach ein Bild' },
+      { id: 'answer', role: 'assistant', content: 'Hier ist es.' },
+    ];
+    const files = [
+      { id: 'file_generated', name: 'generated.png', conversationMessageId: 'answer' },
+      { id: 'file_document', name: 'report.pdf', conversationMessageId: 'answer' },
+    ] as unknown as Parameters<typeof annotateMessageAttachmentNames>[1];
+
+    const result = annotateMessageAttachmentNames(messages, files);
+
+    expect(result[1]?.content).toBe(
+      'Hier ist es.\n\n<attachments>\n  <attachment ref="attachment://file_generated">generated.png</attachment>\n</attachments>',
+    );
+    expect(result[0]).toBe(messages[0]);
+  });
+
+  it('does not list non-image files for assistant messages', () => {
+    const messages: ChatMessage[] = [{ id: 'answer', role: 'assistant', content: 'Datei' }];
+    const files = [
+      { id: 'file_document', name: 'report.pdf', conversationMessageId: 'answer' },
+    ] as unknown as Parameters<typeof annotateMessageAttachmentNames>[1];
+
+    expect(annotateMessageAttachmentNames(messages, files)).toEqual(messages);
+  });
+
   it('does not annotate messages when files have no conversation message id', () => {
     const messages: ChatMessage[] = [{ id: 'message', role: 'user', content: 'Question' }];
     const files = [{ name: 'assistant.pdf' }] as unknown as Parameters<
