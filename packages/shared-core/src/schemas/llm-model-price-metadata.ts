@@ -31,10 +31,10 @@ export const currentLlmModelPriceMetadataVariants = [
   z
     .object({
       type: z.literal('image'),
-      inputTextTokenPrice: z.number(),
-      inputImageTokenPrice: z.number(),
-      outputTextTokenPrice: z.number(),
-      outputImageTokenPrice: z.number(),
+      inputTextTokenPriceInCentPer1MillionTokens: z.number(),
+      inputImageTokenPriceInCentPer1MillionTokens: z.number(),
+      outputTextTokenPriceInCentPer1MillionTokens: z.number(),
+      outputImageTokenPriceInCentPer1MillionTokens: z.number(),
     })
     .strict(),
   z
@@ -88,6 +88,22 @@ const legacyLlmModelPriceMetadataVariants = [
     .transform(({ type, promptTokenPrice }) => ({
       type,
       promptTokenPriceInCentPer1MillionTokens: fromTenthsOfCent(promptTokenPrice),
+    })),
+  z
+    .object({
+      type: z.literal('image'),
+      inputTextTokenPrice: z.number(),
+      inputImageTokenPrice: z.number(),
+      outputTextTokenPrice: z.number(),
+      outputImageTokenPrice: z.number(),
+    })
+    .strict()
+    .transform((metadata) => ({
+      type: metadata.type,
+      inputTextTokenPriceInCentPer1MillionTokens: metadata.inputTextTokenPrice,
+      inputImageTokenPriceInCentPer1MillionTokens: metadata.inputImageTokenPrice,
+      outputTextTokenPriceInCentPer1MillionTokens: metadata.outputTextTokenPrice,
+      outputImageTokenPriceInCentPer1MillionTokens: metadata.outputImageTokenPrice,
     })),
   // Gemini flash TTS models were once priced per token (`inputTextTokenPrice`,
   // `outputAudioTokenPrice`). Mapping them to price 0 keeps these models loadable from the database.

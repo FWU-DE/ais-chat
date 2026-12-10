@@ -21,19 +21,23 @@ function calculatePriceInCentByImageModelAndUsage({
   priceMetadata,
 }: {
   priceMetadata: {
-    inputTextTokenPrice: number;
-    inputImageTokenPrice: number;
-    outputTextTokenPrice: number;
-    outputImageTokenPrice: number;
+    inputTextTokenPriceInCentPer1MillionTokens: number;
+    inputImageTokenPriceInCentPer1MillionTokens: number;
+    outputTextTokenPriceInCentPer1MillionTokens: number;
+    outputImageTokenPriceInCentPer1MillionTokens: number;
   };
   usage: Usage;
 }) {
   // These prices are in cent per 1 million tokens
-  // Newer models include "image tokens" in their price metadata, which we calculate by multiplying the number of input/output image tokens with the input/outputImageTokenPrice.
-  const inputTextTokenPrice = usage.input_text_tokens * priceMetadata.inputTextTokenPrice;
-  const inputImageTokenPrice = usage.input_image_tokens * priceMetadata.inputImageTokenPrice;
-  const outputTextTokenPrice = (usage.output_text_tokens ?? 0) * priceMetadata.outputTextTokenPrice;
-  const outputImageTokenPrice = usage.output_image_tokens * priceMetadata.outputImageTokenPrice;
+  // Newer models include "image tokens" in their price metadata, which we calculate by multiplying the number of input/output image tokens with the input/outputImageTokenPriceInCentPer1MillionTokens.
+  const inputTextTokenPrice =
+    usage.input_text_tokens * priceMetadata.inputTextTokenPriceInCentPer1MillionTokens;
+  const inputImageTokenPrice =
+    usage.input_image_tokens * priceMetadata.inputImageTokenPriceInCentPer1MillionTokens;
+  const outputTextTokenPrice =
+    (usage.output_text_tokens ?? 0) * priceMetadata.outputTextTokenPriceInCentPer1MillionTokens;
+  const outputImageTokenPrice =
+    usage.output_image_tokens * priceMetadata.outputImageTokenPriceInCentPer1MillionTokens;
 
   return (
     (inputTextTokenPrice + inputImageTokenPrice + outputTextTokenPrice + outputImageTokenPrice) /
@@ -94,7 +98,7 @@ export async function billImageGenerationUsageToApiKey(
     }
     priceInCent = imageModel.priceMetadata.pricePerImageInCent;
   } else {
-    if (!('inputTextTokenPrice' in imageModel.priceMetadata)) {
+    if (!('inputTextTokenPriceInCentPer1MillionTokens' in imageModel.priceMetadata)) {
       throw new Error(
         `Model ${imageModel.displayName} pricing metadata does not support token-based billing`,
       );
