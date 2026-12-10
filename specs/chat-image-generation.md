@@ -241,7 +241,7 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
   - Covers: AC-25.
   - Verify: manually regenerate an answer with an image and confirm the new image is charged again and the old one disappears. Add a unit test only if a code change is needed.
 
-- [ ] T6 — Copy and read aloud.
+- [x] T6 — Copy and read aloud.
   - Depends on: T4.
   - Touches:
     - `apps/chat-bot/src/utils/files/chat-clipboard.ts`: keep generated images in the copied HTML (today all `img` are removed). Embed them as data URLs with the marker baked in by `bakeAiBadge`, so the paste target doesn't need a session.
@@ -358,4 +358,14 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
 - `apps/chat-bot`: `pnpm lint`: Passed (exit 0)
 - Prettier `--list-different` on all changed and new files in `apps/chat-bot`: Passed (exit 0)
 - Manual check (image with text before and after, reload, uploaded and generated reference): Not run locally
+- E2E: Not run locally; GitHub CI
+
+### T6 (TD-1834)
+
+- `apps/chat-bot`: `npx vitest run` on `generated-image-text.test.ts`, `chat-clipboard.test.ts`, `clipboard-button.test.tsx`, `generated-image.test.tsx`: Passed (exit 0; 4 files, 31 tests)
+- `apps/chat-bot`: `npx vitest run` (full unit suite): Passed (exit 0; 80 files, 776 tests, 1 skipped)
+- `apps/chat-bot`: `pnpm check-types`: Passed (exit 0)
+- `apps/chat-bot`: `pnpm lint`: Passed (exit 0; one import-order fix in `chat-box.tsx` by `eslint --fix`)
+- Prettier `--list-different` on all changed and new files in `apps/chat-bot`: Passed (exit 0)
+- Manual paste into Word and a plain-text editor, Chrome and Firefox: Not run locally
 - E2E: Not run locally; GitHub CI

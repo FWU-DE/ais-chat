@@ -10,6 +10,7 @@ import { replacePlotBlocks } from '@/utils/code-blocks';
 import type { SharedChatDocumentContext } from '@/utils/document-generation';
 import { getChatReplyHtml } from '@/utils/files/chat-clipboard';
 import { isImageFile } from '@/utils/files/generic';
+import { replaceGeneratedImages } from '@/utils/generated-image-text';
 import { cn } from '@/utils/tailwind';
 
 import useBreakpoints from '../hooks/use-breakpoints';
@@ -177,12 +178,18 @@ export function ChatBox({
     allFiles !== undefined || userWebSources.length > 0 || AiActivity !== null ? 'm-0 mt-4' : 'm-4';
 
   // Short description instead of the raw plot JSON for copy, read-aloud and audio.
-  const plainText = useMemo(
+  const plotText = useMemo(
     () =>
       replacePlotBlocks(message.content, (title) =>
         title ? tCommon('plot.description', { title }) : tCommon('plot.label'),
       ),
     [message.content, tCommon],
+  );
+  // Copy text has no image reference; read-aloud says where the generated image is.
+  const plainText = useMemo(() => replaceGeneratedImages(plotText, ''), [plotText]);
+  const speechText = useMemo(
+    () => replaceGeneratedImages(plotText, tCommon('generated-image-alt')),
+    [plotText, tCommon],
   );
 
   const isAssistantSpeechOnly = message.role === 'assistant' && speechOnly;
@@ -248,7 +255,7 @@ export function ChatBox({
       <AudioPlayer
         key={speechVoice ?? ''}
         isSpeechModelEnabled={isSpeechModelEnabled}
-        text={plainText}
+        text={speechText}
         isInitialMessage={isInitialMessage}
         isGenerating={isLastNonUser && status === 'streaming'}
         generateSpeechStreamFn={generateSpeechStreamFn}
