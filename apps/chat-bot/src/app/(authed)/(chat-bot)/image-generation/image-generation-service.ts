@@ -1,5 +1,5 @@
-import { generateImageWithBilling, TokenPointsExceededError } from '@ais-chat/ai-core';
-import { ImageGenerationRequestOptions } from '@ais-chat/ai-core/images/types';
+import { TokenPointsExceededError } from '@ais-chat/ai-core';
+import type { ImageGenerationRequestOptions } from '@ais-chat/ai-core/images/types';
 import type { LlmModel } from '@ais-chat/api-database';
 import {
   dbDeleteRegeneratedConversationMessage,
@@ -12,20 +12,14 @@ import { dbGetFederalStateWithApiKeyIdWithResult } from '@shared/db/functions/fe
 import {
   dbDeleteFileAndDetachFromConversation,
   dbDetachFilesFromConversationMessages,
-  dbInsertFile,
   linkFilesToConversation,
 } from '@shared/db/functions/files';
-import { dbInsertConversationUsage } from '@shared/db/functions/token-usage';
 import { NotFoundError } from '@shared/error';
 import { getAvailableImageModelsForFederalState } from '@shared/image-generation/image-generation-service';
 import { logError } from '@shared/logging';
-import {
-  constructNewMessageEvent,
-  constructTokenBudgetExceededEvent,
-  sendRabbitmqEvent,
-} from '@shared/rabbitmq';
+import { constructTokenBudgetExceededEvent, sendRabbitmqEvent } from '@shared/rabbitmq';
 import { cnanoid } from '@shared/random/randomService';
-import { deleteFileFromS3, getReadOnlySignedUrl, uploadFileToS3 } from '@shared/s3';
+import { deleteFileFromS3, getReadOnlySignedUrl } from '@shared/s3';
 import { userHasReachedTokenPointsLimit } from '@shared/users/usage';
 import { ImageStyle } from '@shared/utils/chat';
 import { generateUUID } from '@shared/utils/uuid';
@@ -35,7 +29,13 @@ import { getUser, userHasCompletedTraining } from '@/auth/utils';
 import { ImageGenerationOptions } from '@/components/image-generation/image-generation-types';
 import { checkProductAccess } from '@/utils/vidis/access';
 
-import { fetchInputImages, validateInputFiles } from './image-generation-input-files';
+import {
+  generateImageWithUsage,
+  getImageSize,
+  insertGeneratedImageFile,
+  loadInputImages,
+  uploadGeneratedImage,
+} from './generated-image-service';
 
 export interface ImageGenerationParams {
   prompt: string;
@@ -105,9 +105,7 @@ export async function handleImageGeneration({
     throw new Error('Prompt is required');
   }
 
-  validateInputFiles({ model, inputFileIds });
-
-  const inputImages = await fetchInputImages({ inputFileIds, userId });
+  const inputImages = await loadInputImages({ model, inputFileIds, userId });
 
   let conversationId: string | undefined;
   let generatedFileId: string | undefined;
@@ -167,14 +165,12 @@ export async function handleImageGeneration({
       });
     }
 
-    const size = model.imageGenerationConfig?.aspectRatio?.[options.aspectRatio] ?? 'auto';
-
     // Generate image using the service
     const result = await generateImage({
       prompt: fullPrompt.trim(),
       model,
       conversationId,
-      options: { size, inputImages },
+      options: { size: getImageSize({ model, aspectRatio: options.aspectRatio }), inputImages },
     });
 
     const image = result.data[0];
@@ -185,23 +181,11 @@ export async function handleImageGeneration({
     // Save image to S3
     const imageBuffer = Buffer.from(image, 'base64');
     const fileId = `file_${cnanoid()}`;
-    const key = `message_attachments/${fileId}`;
 
-    await uploadFileToS3({
-      key,
-      body: imageBuffer,
-      contentType: 'image/png',
-    });
+    await uploadGeneratedImage({ fileId, imageBuffer });
     generatedFileId = fileId;
 
-    // Create file record in database
-    await dbInsertFile({
-      id: fileId,
-      name: `generated_image_${Date.now()}.png`,
-      size: imageBuffer.length,
-      type: 'image/png',
-      userId,
-    });
+    await insertGeneratedImageFile({ fileId, imageBuffer, userId });
 
     // Store generated image as assistant message
     const assistantMessage = await dbInsertChatContent({
@@ -228,7 +212,7 @@ export async function handleImageGeneration({
 
     // Get signed URL for immediate return (still needed for UI display)
     const signedUrl = await getReadOnlySignedUrl({
-      key,
+      key: `message_attachments/${fileId}`,
       contentType: 'image/png',
       attachment: false,
     });
@@ -324,51 +308,18 @@ export async function generateImage({
     throw new TokenPointsExceededError();
   }
 
-  try {
-    const safetyModel = await getSafetyModel();
-    const result = await generateImageWithBilling(
-      model.id,
-      prompt.trim(),
-      federalStateObject.apiKeyId,
-      options,
-      safetyModel?.name,
-    );
+  const result = await generateImageWithUsage({
+    prompt: prompt.trim(),
+    model,
+    conversationId,
+    user,
+    apiKeyId: federalStateObject.apiKeyId,
+    options,
+    getSafetyModelName: async () => (await getSafetyModel())?.name,
+    conversation,
+  });
 
-    const costsInCent = result.priceInCents;
-
-    // Track image generation usage
-    await dbInsertConversationUsage({
-      conversationId,
-      userId: user.id,
-      modelId: model.id,
-      completionTokens: 0, // Images don't have completion tokens
-      promptTokens: 0, // Images don't have prompt tokens
-      costsInCent: costsInCent,
-    });
-
-    if (conversation) {
-      // Send RabbitMQ event for successful image generation
-      await sendRabbitmqEvent(
-        constructNewMessageEvent({
-          user,
-          promptTokens: 0, // Images don't use tokens
-          completionTokens: 0, // Images don't use tokens
-          costsInCent: costsInCent,
-          provider: result.provider,
-          modelName: result.modelName,
-          anonymous: false,
-          conversation,
-        }),
-      );
-    }
-
-    return {
-      data: result.data,
-    };
-  } catch (error) {
-    logError('Image generation failed', { error });
-    throw error instanceof Error
-      ? error
-      : new Error('Internal server error during image generation');
-  }
+  return {
+    data: result.data,
+  };
 }
