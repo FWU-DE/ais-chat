@@ -15,6 +15,7 @@ import {
   formatConversationExport,
 } from '@/utils/document-generation/conversation-export/conversation-export';
 import { downloadFileFromBlob } from '@/utils/files/blob-download';
+import { createGeneratedImageReferences } from '@/utils/files/generated-image-references';
 
 type DownloadConversationButtonProps = {
   conversationMessages: Message[];
@@ -48,6 +49,11 @@ export async function fetchSharedConversationDownload({
     fileMapping,
     imageUrl,
   });
+  const imageReferences = await createGeneratedImageReferences({
+    messages: conversationMessages,
+    fileMapping,
+    imageUrl,
+  });
   const currentDate = formatDateToDayMonthYear(new Date());
   const fileName =
     characterName !== undefined
@@ -64,6 +70,7 @@ export async function fetchSharedConversationDownload({
         modelName: 'AIS.chat',
         conversationTitle: sharedConversationName ?? characterName,
       }),
+      { imageReferences },
     ),
     fileName,
   };

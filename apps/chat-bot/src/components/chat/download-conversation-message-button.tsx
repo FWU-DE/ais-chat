@@ -10,9 +10,11 @@ import Spinner from '@/components/icons/spinner';
 import type { ChatMessage } from '@/types/chat';
 import {
   createConversationExportMessages,
+  defaultConversationImageUrl,
   formatConversationExport,
 } from '@/utils/document-generation/conversation-export/conversation-export';
 import { downloadFileFromBlob } from '@/utils/files/blob-download';
+import { createGeneratedImageReferences } from '@/utils/files/generated-image-references';
 
 import type { ConversationDownloadFile } from './conversation-download-context';
 import { useConversationDownload } from './conversation-download-context';
@@ -42,9 +44,12 @@ export async function fetchConversationMessageDownload({
     throw new Error('Cannot export a message without a creation timestamp');
   }
   const createdAt = message.createdAt.toISOString();
-  const exportMessages = createConversationExportMessages({
+  const fileMapping = new Map([[message.id, files]]);
+  const exportMessages = createConversationExportMessages({ messages: [message], fileMapping });
+  const imageReferences = await createGeneratedImageReferences({
     messages: [message],
-    fileMapping: new Map([[message.id, files]]),
+    fileMapping,
+    imageUrl: defaultConversationImageUrl,
   });
   const gptName = characterName ?? 'AIS.chat';
   const conversationName = conversationTitle ?? 'Konversation';
@@ -56,6 +61,7 @@ export async function fetchConversationMessageDownload({
         createdAt,
         modelName: modelName ?? 'AIS.chat',
       }),
+      { imageReferences },
     ),
     fileName: `${createdAt.slice(0, 10)} ${gptName} Antwort aus ${conversationName}.docx`,
   };

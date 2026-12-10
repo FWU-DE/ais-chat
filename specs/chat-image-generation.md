@@ -252,7 +252,7 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
     - Unit tests for the HTML (image kept, marker baked in) and for the plain text of both cases.
     - Manually paste into Word and into a plain-text editor, in Chrome and Firefox.
 
-- [ ] T7 — Message download and conversation download.
+- [x] T7 — Message download and conversation download.
   - Depends on: T4.
   - Touches:
     - `apps/chat-bot/src/utils/files/conversation-export.ts`: images linked to assistant messages are not added again at the end of the answer. They are already in the content.
@@ -368,4 +368,14 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
 - `apps/chat-bot`: `pnpm lint`: Passed (exit 0; one import-order fix in `chat-box.tsx` by `eslint --fix`)
 - Prettier `--list-different` on all changed and new files in `apps/chat-bot`: Passed (exit 0)
 - Manual paste into Word and a plain-text editor, Chrome and Firefox: Not run locally
+- E2E: Not run locally; GitHub CI
+
+### T7 (TD-1834)
+
+- `apps/chat-bot`: `npx vitest run` on `conversation-export.test.ts`, `generated-image-references.test.ts`, `markdown-docx.test.ts`, `document-images.test.ts`: Passed (exit 0; 4 files, 29 tests)
+- `apps/chat-bot`: `npx vitest run` (full unit suite): Passed (exit 0; 82 files, 782 tests, 1 skipped)
+- `apps/chat-bot`: `pnpm check-types`: Passed (exit 0)
+- `apps/chat-bot`: `pnpm lint`: Passed (exit 0; Prettier issues fixed with `prettier --write`, no import-order fixes)
+- Prettier `--list-different` on all changed and new files: Passed (exit 0)
+- Manually open both Word files: Not run locally
 - E2E: Not run locally; GitHub CI
