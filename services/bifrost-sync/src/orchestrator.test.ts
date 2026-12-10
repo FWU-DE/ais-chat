@@ -166,8 +166,9 @@ describe('hash and preconditions', () => {
     h.cluster.restartFailures = [new KubeError(403, 'PATCH', '/deployments/bifrost')];
     await h.post(rotatedProviderRequest());
     await h.runToEnd();
+    const restartedAfterRunId = (await h.status()).lastRun!.id;
     h.cluster.replaceAllPods();
-    expect((await h.post(syncRequest())).statusCode).toBe(202);
+    expect((await h.post(syncRequest({ restartedAfterRunId }))).statusCode).toBe(202);
     await h.runToEnd();
   });
 
@@ -202,13 +203,25 @@ describe('hash and preconditions', () => {
     expect((await h.status()).phase).toBe('idle');
   });
 
-  test('a rejected patch reports the manual restart required before retrying', async () => {
+  test('a rejected patch blocks writes through ready pods until the current failure is confirmed', async () => {
     h.cluster.restartFailures = [new KubeError(403, 'PATCH', '/deployments/bifrost')];
     await h.post(syncRequest());
     await h.runToEnd();
-    expect((await h.status()).lastRun?.note).toContain('restart Bifrost before retrying');
+    const { lastRun } = await h.status();
+    expect(lastRun?.note).toContain('restart Bifrost before retrying');
+    const runId = lastRun!.id;
+    for (const request of [
+      syncRequest(),
+      syncRequest({ restartedAfterRunId: crypto.randomUUID() }),
+    ]) {
+      const response = await h.post(request);
+      expect(response.statusCode).toBe(409);
+      expect(response.json()).toMatchObject({ rolloutFailureRunId: runId });
+    }
+    expect(h.sync).toHaveBeenCalledTimes(1);
+
     h.cluster.replaceAllPods();
-    expect((await h.post(syncRequest())).statusCode).toBe(202);
+    expect((await h.post(syncRequest({ restartedAfterRunId: runId }))).statusCode).toBe(202);
     await h.runToEnd();
   });
 });

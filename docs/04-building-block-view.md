@@ -103,13 +103,14 @@ Most functional modules have a folder in `packages/shared/src/`; chat-specific l
 
 Besides the apps, the following services are operated together with AIS.chat. They are started locally with `devops/docker/docker-compose.local.yml`.
 
-| Service               | Purpose                                                                             |
-| --------------------- | ----------------------------------------------------------------------------------- |
-| PostgreSQL (pgvector) | App DB and API DB, including embeddings                                             |
-| Valkey                | Session block list, model circuit breaker                                           |
-| S3-compatible storage | Uploaded files and generated images                                                 |
-| Bifrost               | AI gateway to the LLM providers (see [ADR-008](adrs/adr-008-ai-gateway.md))         |
-| Crawl4AI              | Web page scraping (see [web-scraping.md](concepts/web-scraping.md))                 |
-| Xberg                 | Text extraction from documents (see [ADR-007](adrs/adr-007-document-extraction.md)) |
-| Gotenberg             | PDF rendering for document generation                                               |
-| Calculator            | Math tool                                                                           |
+| Service               | Purpose                                                                                                                                              |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL (pgvector) | App DB and API DB, including embeddings                                                                                                              |
+| Valkey                | Session block list, model circuit breaker                                                                                                            |
+| S3-compatible storage | Uploaded files and generated images                                                                                                                  |
+| Bifrost               | AI gateway to the LLM providers (see [ADR-008](adrs/adr-008-ai-gateway.md))                                                                          |
+| Bifrost sync          | Applies the admin app's provider configuration to Bifrost and rolls its pods when needed (see [service README](../services/bifrost-sync/README.md)). |
+| Crawl4AI              | Web page scraping (see [web-scraping.md](concepts/web-scraping.md))                                                                                  |
+| Xberg                 | Text extraction from documents (see [ADR-007](adrs/adr-007-document-extraction.md))                                                                  |
+| Gotenberg             | PDF rendering for document generation                                                                                                                |
+| Calculator            | Math tool                                                                                                                                            |

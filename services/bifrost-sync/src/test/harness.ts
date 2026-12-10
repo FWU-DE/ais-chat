@@ -1,8 +1,11 @@
+import type {
+  SyncRequest,
+  SyncStatus,
+} from '@ais-chat/api-database/bifrost-provider-sync/contract';
 import { vi } from 'vitest';
 
 import type { syncAll } from '../bifrost-sync-core';
 import { Orchestrator, type OrchestratorOptions } from '../orchestrator';
-import type { SyncRequest } from '../schemas';
 import { createServer } from '../server';
 import { FakeCluster } from './fake-cluster';
 
@@ -69,16 +72,7 @@ export async function createHarness(
   const post = (payload: unknown) =>
     app.inject({ method: 'POST', url: '/v1/syncs', headers: auth, payload: payload as object });
   const status = async () =>
-    (await app.inject({ method: 'GET', url: '/v1/status', headers: auth })).json<{
-      phase: string;
-      lastRun?: {
-        result: string;
-        errors: { provider: string; step: string; message: string }[];
-        note?: string;
-      };
-      lastSyncedHash?: string;
-      writerUnavailable?: boolean;
-    }>();
+    (await app.inject({ method: 'GET', url: '/v1/status', headers: auth })).json<SyncStatus>();
 
   return {
     cluster,
