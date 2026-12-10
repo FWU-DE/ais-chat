@@ -86,7 +86,7 @@ jobs:
             test-history-${{ github.event_name == 'pull_request' && github.base_ref || github.ref_name }}-
 
       - name: Start e2e container dependencies
-        run: docker compose -f devops/docker/docker-compose.local.yml up -d --build &
+        run: docker compose -f devops/docker/docker-compose.local.yml up -d --build
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -137,7 +137,15 @@ jobs:
           PORT: 3002
 
       - name: Wait for Bifrost, Bifrost sync, mock-llm and rustfs
-        run: docker compose -f devops/docker/docker-compose.local.yml up -d --wait bifrost-sync mock-llm rustfs-init
+        run: |
+          docker compose -f devops/docker/docker-compose.local.yml up -d --wait bifrost-sync mock-llm rustfs
+          # The init container may have exited before this step. Check its exit code explicitly.
+          init_container=$(docker compose -f devops/docker/docker-compose.local.yml ps -aq rustfs-init)
+          init_exit_code=$(docker wait "$init_container")
+          if [ "$init_exit_code" != 0 ]; then
+            docker logs "$init_container"
+            exit "$init_exit_code"
+          fi
 
       - name: Seed ais-chat-api database
         # db:seed will print the generated API KEY on the console
@@ -259,13 +267,14 @@ jobs:
           DE_TEST_API_KEY: ${{ env.DE_TEST_API_KEY }}
 
       - name: Merge app/admin/api blob reports into one aggregated smart report
-        if: ${{ !cancelled() }}
+        id: merge-smart-report
+        if: ${{ !cancelled() && steps.app-e2e.conclusion != 'skipped' }}
         run: pnpm --filter ais-chat-app smart-report:merge
 
       - name: Upload aggregated smart report
         id: upload-smart-report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.merge-smart-report.conclusion == 'success' }}
         with:
           name: smart-report-${{ env.E2E_SUITE }}
           path: |
@@ -284,7 +293,7 @@ jobs:
           key: test-history-${{ github.ref_name }}-${{ github.run_id }}
 
       - name: Post smart-reporter pull request comment
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && steps.merge-smart-report.conclusion == 'success' && github.event_name == 'pull_request' }}
         uses: qa-gary-parker/playwright-smart-reporter@66c029723e29b02ae4275819e60a9296bef83f63 # v4.0.1
         with:
           data: apps/chat-bot/smart-report/smart-report-data.json
