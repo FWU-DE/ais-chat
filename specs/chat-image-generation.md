@@ -166,3 +166,163 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - Copy uses the existing rich-text copy, including the generated image with the AI marker baked in. Read aloud says "Generiertes Bild" at the image position.
 - The message download, the conversation download and generated documents embed the generated image with the AI marker baked in.
 - Failures are explained by the LLM in the answer, not shown as a general chat error.
+
+## Plan
+
+Four PRs as a stack, merged in order. Each one works on its own behind the feature toggle, and each brings the e2e tests for its own behavior:
+
+- **PR 0 — TD-1832, Gemeinsamer Bildgenerierungsservice (T1):** refactor only. The shared image generation steps move into a service that the image generation page and the chat both use. No behavior change.
+- **PR 1 — TD-1833, Bildgenerierungstool im Chat (T2–T5, T10):** the tool, display in the answer, AI activity, Regenerate, and the e2e tests for generation. After this PR, images can be generated and shown, but copy, read aloud and downloads still treat them like before.
+- **PR 2 — TD-1834, Bilder kopieren, vorlesen und herunterladen (T6, T7, T11):** copy, read aloud, message download and conversation download, with their e2e tests. Copy stays separate from TD-1811, which covers general rich text.
+- **PR 3 — TD-1835, Bilder in generierten Dokumenten (T8, T9, T12):** generated documents and documentation, with the e2e test for generated documents.
+
+PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split further, because without display (T4) a generated image would be charged but never visible.
+
+- [ ] T1 — Make the image generation building blocks reusable (PR 0, TD-1832).
+  - Depends on: None.
+  - Touches:
+    - `packages/shared/src/image-generation/image-generation-service.ts`: one function that returns the federal state's default image model, or `undefined`, reusing `getAvailableImageModelsForFederalState` and `getDefaultImageModel`. The image generation page calls it too.
+    - `apps/chat-bot/src/app/(authed)/(chat-bot)/image-generation/image-generation-service.ts` and `image-generation-input-files.ts`: move the steps "generate with billing, store in S3 and the file table, record usage" and "load and check input images" into a service both callers share. The image generation page keeps its behavior. The safety model is passed in only by the image generation page.
+    - `ImageAspectRatioPreset` and `model.imageGenerationConfig.aspectRatio` are reused for the size.
+  - Covers: AC-5, AC-11, AC-12, AC-16, AC-17, AC-20 (shared logic only).
+  - Verify:
+    - `pnpm --filter @ais-chat/shared test` and `pnpm --filter ais-chat-app test`. The existing image generation service tests pass unchanged.
+    - Manually generate and edit an image on the image generation page.
+
+- [ ] T2 — Add the image generation tool and its gate (PR 1, TD-1833).
+  - Depends on: T1.
+  - Touches:
+    - `apps/chat-bot/src/types/tool-names.ts`, `apps/chat-bot/src/types/ai-activity.ts`
+    - new `apps/chat-bot/src/app/api/chat/tools/generate-image-tool.ts`
+    - `apps/chat-bot/src/app/api/chat/build-tools.ts`, `apps/chat-bot/src/app/api/chat/chat-service.ts`
+  - Details:
+    - Arguments: `prompt`, optional `aspectRatio` (`quadratic`, `landscape`, `portrait`), optional `referenceFileIds` (at most 4).
+    - Success result: `{ fileId }`.
+    - The handler checks each reference file ID against the image files of this conversation from `relatedFileEntities`. If the default image model has no `supportedImageFormats`, a call with references fails.
+    - The handler keeps a "called" flag per agent loop, so a second call fails without generating (AC-13).
+    - Usage is reported with the existing `reportUsage`, so it lands in the conversation usage like other model usages. `billImageGenerationUsageToApiKey` writes it to the API DB. Failures return a `ToolErrorResult` and are not charged.
+    - The generated file is linked to the answer in `persistAssistantMessage`, using the existing `assistantMessageId`.
+    - Gate: `buildTools` receives the default image model only for a normal chat (no `characterId`, `learningScenarioId` or `assistantId`) with `isImageGenerationEnabled`. It builds the tool only when that model exists. The chat service resolves the model once.
+  - Covers: AC-1 to AC-5, AC-11 to AC-17, AC-20 to AC-22.
+  - Verify: unit tests for
+    - `build-tools.test.ts`: flag, chat type, no image model.
+    - The tool: one-call limit after a success and after a failure; more than 4 references, a foreign file ID, a model without input images; no billing on a provider error or timeout; aspect ratio mapping and the square default.
+
+- [ ] T3 — Show the step in AI activity.
+  - Depends on: T2.
+  - Touches:
+    - `generateImageActivity` in the tool file
+    - `toolActivityRegistry` in `build-tools.ts`
+    - `apps/chat-bot/src/components/chat/activity/ai-activity.tsx` (icon)
+    - `apps/chat-bot/messages/de.json` (`ai-activity` label "Bild generiert")
+  - Details: the step shows the prompt below the title (`detailPlacement: 'below'`). `parsePersistedResult` tolerates unknown shapes. It is checked that the existing collector publishes the step only once the result is known, as for the other tools.
+  - Covers: AC-18, AC-19.
+  - Verify:
+    - Unit tests for `createStep`, `applyResult` and `parsePersistedResult`, including a failed call.
+    - `ai-activity-stream.test.ts`: no publish before the result.
+
+- [ ] T4 — Show the generated image in the answer.
+  - Depends on: T2.
+  - Touches:
+    - `apps/chat-bot/src/app/api/utils/system-prompt.ts`: tool guidelines that tell the LLM to always show the generated image once, using `![](attachment://<fileId>)` at the intended position.
+    - `annotateMessageAttachmentNames` in `apps/chat-bot/src/app/api/chat/utils.ts`: also list images linked to assistant messages, so the LLM knows the file IDs of generated images (AC-15).
+    - `apps/chat-bot/src/components/chat/markdown-display.tsx`: an `img` renderer that resolves `attachment://<fileId>` to `/api/files/<fileId>/scaled-image`. It uses the fixed label "Generiertes Bild" and the AI marker overlay from the image generation page (`@/assets/ai-badge.png`). Other image targets are not rendered, so the LLM can't load external images.
+    - `chat-box.tsx`: generated images linked to the answer are not shown again as attachments.
+    - `apps/chat-bot/messages/de.json`: the "Generiertes Bild" label.
+  - Details: the image appears only once the final text has streamed in, because the reference is in the text. Nothing is shown while generating (AC-8). After a reload, the same Markdown renders the same position (AC-9). The ownership check of the scaled-image route already covers access.
+  - Covers: AC-6 to AC-10, AC-15.
+  - Verify:
+    - Unit tests for the `img` renderer (resolved, foreign or unknown target, label) and for the attachment annotation of assistant messages.
+    - Manually, in the Sandbox: an image with text before and after it, a page reload, a reference to an uploaded image and to a generated image.
+
+- [ ] T5 — Regenerate.
+  - Depends on: T4.
+  - Touches: nothing new is expected. Regeneration soft-deletes the old answer, so its image is no longer shown.
+  - Details: it's checked that the old answer's file link doesn't make the old image a reference image. If it does, detach the files of the deleted answer the way the image generation page does with `dbDetachFilesFromConversationMessages`.
+  - Covers: AC-25.
+  - Verify: manually regenerate an answer with an image and confirm the new image is charged again and the old one disappears. Add a unit test only if a code change is needed.
+
+- [ ] T6 — Copy and read aloud.
+  - Depends on: T4.
+  - Touches:
+    - `apps/chat-bot/src/utils/files/chat-clipboard.ts`: keep generated images in the copied HTML (today all `img` are removed). Embed them as data URLs with the marker baked in by `bakeAiBadge`, so the paste target doesn't need a session.
+    - `chat-box.tsx` and `clipboard-button.tsx`: `getHtml` may become async for this.
+    - Plain text for copy and read aloud: like `replacePlotBlocks`, replace generated image references with "Generiertes Bild" for read aloud. For the plain-text part of the copy, leave them out.
+  - Covers: AC-23, AC-26.
+  - Verify:
+    - Unit tests for the HTML (image kept, marker baked in) and for the plain text of both cases.
+    - Manually paste into Word and into a plain-text editor, in Chrome and Firefox.
+
+- [ ] T7 — Message download and conversation download.
+  - Depends on: T4.
+  - Touches:
+    - `apps/chat-bot/src/utils/files/conversation-export.ts`: images linked to assistant messages are not added again at the end of the answer. They are already in the content.
+    - `apps/chat-bot/src/utils/files/markdown-docx.ts` and `document-images.ts`: resolve `attachment://<fileId>` of generated images and bake in the marker before embedding.
+    - `download-conversation-message-button.tsx`, `download-conversation-button.tsx`: pass the image references.
+  - Covers: AC-24, AC-27.
+  - Verify:
+    - Unit tests for the export Markdown (image at its position, not duplicated) and for the reference resolution with the marker.
+    - Manually open both Word files.
+
+- [ ] T8 — Generated documents.
+  - Depends on: T7.
+  - Touches:
+    - `apps/chat-bot/src/app/api/chat/tools/generate-document-description.ts`: the image hint names generated images too.
+    - `generated-document-attachment.tsx`: `createImageReferences` already includes all conversation images. It's checked that generated images get the marker baked in for DOCX, PDF, PPTX and HTML.
+    - The PDF route receives the images from the client, so baking in the client covers it.
+  - Covers: AC-28.
+  - Verify:
+    - Unit tests for the reference map with the marker.
+    - Manually create a DOCX, PDF, PPTX and HTML document with a generated image.
+
+- [ ] T9 — Documentation.
+  - Depends on: T2–T8.
+  - Touches:
+    - new `docs/concepts/chat-image-generation.md` (flow, file-ID rule, one-call limit, marker only on display and export), linked in `docs/concepts/README.md`
+    - `docs/06-runtime-view.md` (chat message tools)
+    - `docs/concepts/file-generation.md` (generated images in documents)
+    - `docs/09-glossary.md`, if the team wants the new terms there
+  - Covers: documentation impact.
+  - Verify: `pnpm format`. Review the docs against the code.
+
+- [ ] T10 — E2E tests for generation, display and AI activity (PR 1, TD-1833).
+  - Depends on: T5.
+  - Touches:
+    - `services/mock-llm/server.mjs`: after a `generate_image` tool output with a `fileId`, the mock LLM answers with `![](attachment://<fileId>)`. Today it repeats the raw tool output as text. The mock image model (`mock-image`) is already seeded as the `default-image` model and returns a solid-color PNG.
+    - new `apps/chat-bot/e2e/tests/generic-chat/generate-image.test.ts`, using `MOCK_LLM_COMMANDS.CALL_TOOL('generate_image', …)` and the teacher login.
+  - Details, one test per case:
+    - Generation in a normal chat: the image appears in the answer with the AI marker and the label "Generiertes Bild", and the "Bild generiert" step is in AI activity. After a page reload, both are still there.
+    - Reference image: a second message refers to the file ID of the first generated image. A new image appears.
+    - Failure: a call with a foreign file ID shows the step as failed and no image.
+    - Gate: the tool is not offered in an assistant chat. The system prompt, read with `RETURN_SYSTEM_PROMPT`, doesn't mention `generate_image`.
+  - Covers: AC-1, AC-3, AC-5, AC-6, AC-9, AC-10, AC-14, AC-15, AC-16, AC-18, AC-19 (one case each, not every combination).
+  - Verify: `cd apps/chat-bot && pnpm e2e generic-chat/generate-image.test.ts` against the Sandbox stack with the mock LLM.
+
+- [ ] T11 — E2E tests for the message actions (PR 2, TD-1834).
+  - Depends on: T7, T10.
+  - Touches: `apps/chat-bot/e2e/tests/generic-chat/generate-image.test.ts`.
+  - Details:
+    - Message download and conversation download: the Word file is a valid DOCX (`PK` signature) and contains an embedded image (`word/media/` entry).
+    - Copy: the clipboard HTML contains an `img` with a `data:` URL. Clipboard access is granted in the test context.
+    - Read aloud is not tested end to end. The text sent to speech is covered by the T6 unit tests.
+  - Covers: AC-23, AC-24, AC-27.
+  - Verify: as in T10.
+
+- [ ] T12 — E2E test for generated documents (PR 3, TD-1835).
+  - Depends on: T8, T10.
+  - Touches: `apps/chat-bot/e2e/tests/generic-chat/generate-image.test.ts`.
+  - Details: after a generated image, `generate_document` is called with `![](attachment://<fileId>)` in the content. The downloaded DOCX contains an embedded image. One format is enough, because all formats share the same image references.
+  - Covers: AC-28.
+  - Verify: as in T10.
+
+### Risks
+
+- **Request duration:** image generation can take a minute or more, and it runs inside the chat stream. Check whether the chat route or a proxy times out first. If it does, the call fails and is not charged (AC-21), but the user gets no image.
+- **Speed of the rich copy:** baking the marker into the copied image takes time. Some browsers drop the clipboard permission if the write happens too late after the click. This can be avoided by passing a promise to `ClipboardItem`.
+- **Older conversations:** stored tool calls and results stay parseable (see `docs/concepts/ai-activity.md`). The new tool only adds shapes, so nothing needs migrating.
+- **Data model:** no new tables or columns are expected. Files of the answer use `conversation_message_file_mapping` like uploaded files, and conversation deletion and cleanup already handle them. If T5 shows that a column is needed, the plan is updated and `db-migration` is used.
+
+### Decisions
+
+- **Images in the answer's attachment list:** T4 hides generated images from the attachment list, because they're already shown in the text. The LLM is only told to show the generated image; nothing enforces it. As AC-7 says, an image the LLM doesn't refer to then isn't visible anywhere. Agreed.
+- **E2E tests:** simple, broad coverage with the mock LLM and the mock image model, one case per behavior. Each PR adds the tests for its own behavior (T10–T12) instead of a separate test PR. E2E tests run only in GitHub CI; the Verification sections record them as "Not run locally; GitHub CI".
