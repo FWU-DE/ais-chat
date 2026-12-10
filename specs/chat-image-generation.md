@@ -264,7 +264,7 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
     - Unit tests for the export Markdown (image at its position, not duplicated) and for the reference resolution with the marker.
     - Manually open both Word files.
 
-- [ ] T8 — Generated documents.
+- [x] T8 — Generated documents.
   - Depends on: T7.
   - Touches:
     - `apps/chat-bot/src/app/api/chat/tools/generate-document-description.ts`: the image hint names generated images too.
@@ -388,6 +388,16 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
 - `apps/chat-bot`: `pnpm lint`: Passed (exit 0)
 - `services/mock-llm/server.mjs`: `node --check`: Passed; the image answer helper was checked against success, error and plain-text outputs.
 - E2E run of the three tests: Not run locally; GitHub CI only.
+
+### T8 (TD-1835)
+
+- `apps/chat-bot`: `npx vitest run` (full unit suite): Passed (exit 0)
+- `apps/chat-bot`: `npx vitest run` on `generated-document-attachment.test.ts`, `generated-image-references.test.ts`, `system-prompt.test.ts`: Passed (exit 0; 3 files, 22 tests)
+- `apps/chat-bot`: `pnpm check-types`: Passed (exit 0)
+- `apps/chat-bot`: `pnpm lint`: Passed (exit 0)
+- Prettier `--list-different` on all changed and new files: Passed (exit 0)
+- Manual check (DOCX, PDF, PPTX, HTML with a generated image): Not run locally
+- E2E: Not run locally; GitHub CI
 
 ### Generated flag (TD-1834)
 

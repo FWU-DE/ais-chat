@@ -23,7 +23,7 @@ const CONFIRMATION_AND_DESIGN = `- For **DOCX, PDF and PPTX**: Before calling th
 
 const HTML = `- For **HTML**: Use a complete HTML document that starts with \`<!doctype html>\` and contains an \`<html>\` element. Use inline JavaScript if interactivity is needed.`;
 
-const IMAGES = `- For uploaded images, use exactly the reference from the respective \`<attachment ref="...">\` attribute: for DOCX, PDF and PPTX as Markdown image target, e.g. \`![Description](attachment://...)\`, and for HTML as \`src\` of an \`<img>\` element, e.g. \`<img src="attachment://..." alt="Description">\`; do not use the file name as image target. Other file formats (Excel, images etc.) cannot be created.`;
+const IMAGES = `- For uploaded images, use exactly the reference from the respective \`<attachment ref="...">\` attribute: for DOCX, PDF and PPTX as Markdown image target, e.g. \`![Description](attachment://...)\`, and for HTML as \`src\` of an \`<img>\` element, e.g. \`<img src="attachment://..." alt="Description">\`; do not use the file name as image target. Generated images can be referenced the same way, by \`attachment://<fileId>\` with the fileId from the image result, only when the user asks for them in the document. Other file formats (Excel, images etc.) cannot be created.`;
 
 export function buildGenerateDocumentGuidelines({ includePlots }: { includePlots: boolean }) {
   return [
