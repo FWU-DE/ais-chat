@@ -166,6 +166,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - Copy uses the existing rich-text copy, including the generated image with the AI marker baked in. Read aloud says "Generiertes Bild" at the image position.
 - The message download, the conversation download and generated documents embed the generated image with the AI marker baked in.
 - Failures are explained by the LLM in the answer, not shown as a general chat error.
+- Generated images are marked with a flag in their file metadata; the flag decides the AI marker in exports (replaces the message-text rule).
 
 ## Plan
 
@@ -387,3 +388,13 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
 - `apps/chat-bot`: `pnpm lint`: Passed (exit 0)
 - `services/mock-llm/server.mjs`: `node --check`: Passed; the image answer helper was checked against success, error and plain-text outputs.
 - E2E run of the three tests: Not run locally; GitHub CI only.
+
+### Generated flag (TD-1834)
+
+- `apps/chat-bot`: `npx vitest run` (full unit suite): Passed (exit 0)
+- `apps/chat-bot`: `npx vitest run` on `generated-image-references.test.ts`, `generated-image-service.test.ts`, `generate-image-tool.test.ts`: Passed (exit 0; 3 files, 15 tests)
+- `apps/chat-bot`: `pnpm check-types`: Passed (exit 0)
+- `apps/chat-bot`: `pnpm lint`: Passed (exit 0; one import-order fix in `generated-image-service.ts` by `eslint --fix`)
+- Prettier `--list-different` on all changed and new files: Passed (exit 0)
+- Manual check (open a DOCX with a generated image): Not run locally
+- E2E: Not run locally; GitHub CI

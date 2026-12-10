@@ -6,6 +6,7 @@ import type {
 import type { LlmModel } from '@ais-chat/api-database';
 import { dbInsertFile } from '@shared/db/functions/files';
 import { dbInsertConversationUsage } from '@shared/db/functions/token-usage';
+import type { FileMetadata } from '@shared/db/schema';
 import { logError } from '@shared/logging';
 import { constructNewMessageEvent, sendRabbitmqEvent } from '@shared/rabbitmq';
 import { deleteFileFromS3, uploadFileToS3 } from '@shared/s3';
@@ -115,10 +116,12 @@ export async function persistGeneratedImage({
   fileId,
   imageBuffer,
   userId,
+  metadata,
 }: {
   fileId: string;
   imageBuffer: Buffer;
   userId: string;
+  metadata?: FileMetadata;
 }) {
   const key = `message_attachments/${fileId}`;
   await uploadFileToS3({ key, body: imageBuffer, contentType: 'image/png' });
@@ -129,6 +132,7 @@ export async function persistGeneratedImage({
       size: imageBuffer.length,
       type: 'image/png',
       userId,
+      metadata,
     });
   } catch (error) {
     await deleteFileFromS3({ key }).catch((cleanupError) =>

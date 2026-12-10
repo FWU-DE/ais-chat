@@ -15,7 +15,6 @@ import { MAX_SCALED_IMAGE_DIMENSION } from '@/const';
 import { bakeAiBadge } from '@/utils/images/bake-ai-badge';
 
 import { isImageFile } from './generic';
-import { isImageInContent } from '@/utils/document-generation/conversation-export/conversation-export';
 import {
   arrayBufferToBase64,
   type DocumentImageReferences,
@@ -28,19 +27,23 @@ function blobToDataUrl(blob: Blob) {
     .then((buffer) => `data:${blob.type};base64,${arrayBufferToBase64(buffer)}`);
 }
 
+export function isGeneratedImageFile(file: ConversationDownloadFile) {
+  return file.metadata?.generatedImage === true;
+}
+
 // Maps each generated image of the messages to its baked data URL, so the Word export embeds it with the AI marker.
 export async function createGeneratedImageReferences({
   messages,
   fileMapping,
   imageUrl,
 }: {
-  messages: Array<{ id: string; content: string }>;
+  messages: Array<{ id: string }>;
   fileMapping: ReadonlyMap<string, ConversationDownloadFile[]>;
   imageUrl: (file: ConversationDownloadFile) => string;
 }): Promise<DocumentImageReferences> {
-  const generatedFiles = messages.flatMap(({ id, content }) =>
+  const generatedFiles = messages.flatMap(({ id }) =>
     (fileMapping.get(id) ?? []).filter(
-      (file) => isImageFile(file.name) && isImageInContent(file, content),
+      (file) => isImageFile(file.name) && isGeneratedImageFile(file),
     ),
   );
 
