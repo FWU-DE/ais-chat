@@ -7,6 +7,7 @@ import type { ChatMessage } from '@/types/chat';
 export type ConversationDownloadFile = {
   id: string;
   name: string;
+  metadata?: Record<string, unknown> | null;
 };
 
 export type ConversationDownloadData = {

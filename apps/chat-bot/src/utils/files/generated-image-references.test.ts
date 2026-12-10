@@ -18,8 +18,13 @@ describe('createGeneratedImageReferences', () => {
 
   it('maps a generated image to its baked data URL at max size', async () => {
     const references = await createGeneratedImageReferences({
-      messages: [{ id: 'message-1', content: '![](attachment://file_abc)' }],
-      fileMapping: new Map([['message-1', [{ id: 'file_abc', name: 'generated.png' }]]]),
+      messages: [{ id: 'message-1' }],
+      fileMapping: new Map([
+        [
+          'message-1',
+          [{ id: 'file_abc', name: 'generated.png', metadata: { generatedImage: true } }],
+        ],
+      ]),
       imageUrl: defaultConversationImageUrl,
     });
 
@@ -33,14 +38,55 @@ describe('createGeneratedImageReferences', () => {
     expect(references.get('attachment://file_abc')).toMatch(/^data:image\/png;base64,/);
   });
 
-  it('skips uploaded images that are not referenced in the content', async () => {
+  it('skips uploaded images', async () => {
     const references = await createGeneratedImageReferences({
-      messages: [{ id: 'message-1', content: 'Hallo' }],
-      fileMapping: new Map([['message-1', [{ id: 'file_upload', name: 'Foto.png' }]]]),
+      messages: [{ id: 'message-1' }],
+      fileMapping: new Map([
+        ['message-1', [{ id: 'file_upload', name: 'Foto.png', metadata: null }]],
+      ]),
       imageUrl: defaultConversationImageUrl,
     });
 
     expect(mocks.bakeAiBadge).not.toHaveBeenCalled();
     expect(references.size).toBe(0);
+  });
+
+  it('skips generated-looking images without the generated flag', async () => {
+    const references = await createGeneratedImageReferences({
+      messages: [{ id: 'message-1' }],
+      fileMapping: new Map([
+        [
+          'message-1',
+          [
+            {
+              id: 'file_unflagged',
+              name: 'generated_image_1.png',
+              metadata: { generatedImage: false },
+            },
+            { id: 'file_no_metadata', name: 'generated_image_2.png' },
+          ],
+        ],
+      ]),
+      imageUrl: defaultConversationImageUrl,
+    });
+
+    expect(mocks.bakeAiBadge).not.toHaveBeenCalled();
+    expect(references.size).toBe(0);
+  });
+
+  it('bakes a flagged image even when the content does not reference it', async () => {
+    const references = await createGeneratedImageReferences({
+      messages: [{ id: 'message-1' }],
+      fileMapping: new Map([
+        [
+          'message-1',
+          [{ id: 'file_abc', name: 'generated.png', metadata: { generatedImage: true } }],
+        ],
+      ]),
+      imageUrl: defaultConversationImageUrl,
+    });
+
+    expect(mocks.bakeAiBadge).toHaveBeenCalledTimes(1);
+    expect(references.has('attachment://file_abc')).toBe(true);
   });
 });

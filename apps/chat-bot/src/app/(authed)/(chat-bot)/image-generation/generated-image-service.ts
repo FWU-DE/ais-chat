@@ -6,6 +6,7 @@ import type {
 import type { LlmModel } from '@ais-chat/api-database';
 import { dbInsertFile } from '@shared/db/functions/files';
 import { dbInsertConversationUsage } from '@shared/db/functions/token-usage';
+import type { FileMetadata } from '@shared/db/schema';
 import { logError } from '@shared/logging';
 import { constructNewMessageEvent, sendRabbitmqEvent } from '@shared/rabbitmq';
 import { uploadFileToS3 } from '@shared/s3';
@@ -125,10 +126,12 @@ export async function insertGeneratedImageFile({
   fileId,
   imageBuffer,
   userId,
+  metadata,
 }: {
   fileId: string;
   imageBuffer: Buffer;
   userId: string;
+  metadata?: FileMetadata;
 }) {
   await dbInsertFile({
     id: fileId,
@@ -136,5 +139,6 @@ export async function insertGeneratedImageFile({
     size: imageBuffer.length,
     type: 'image/png',
     userId,
+    metadata,
   });
 }

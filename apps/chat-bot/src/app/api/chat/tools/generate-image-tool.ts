@@ -130,7 +130,12 @@ export function buildGenerateImageTool({
       const fileId = `file_${cnanoid()}`;
       const imageBuffer = Buffer.from(image, 'base64');
       await uploadGeneratedImage({ fileId, imageBuffer });
-      await insertGeneratedImageFile({ fileId, imageBuffer, userId });
+      await insertGeneratedImageFile({
+        fileId,
+        imageBuffer,
+        userId,
+        metadata: { generatedImage: true },
+      });
 
       options?.reportUsage?.({
         modelId: model.id,
