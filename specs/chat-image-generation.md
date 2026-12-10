@@ -189,7 +189,7 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
     - `pnpm --filter @ais-chat/shared test` and `pnpm --filter ais-chat-app test`. The existing image generation service tests pass unchanged.
     - Manually generate and edit an image on the image generation page.
 
-- [ ] T2 — Add the image generation tool, its gate and its AI activity step (PR 1, TD-1833).
+- [x] T2 — Add the image generation tool, its gate and its AI activity step (PR 1, TD-1833).
   - Depends on: T1.
   - Touches:
     - `apps/chat-bot/src/types/tool-names.ts`, `apps/chat-bot/src/types/ai-activity.ts`
@@ -338,4 +338,14 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
 - `apps/chat-bot`: `pnpm lint`: Passed (exit 0)
 - Prettier check on changed files: Passed (exit 0)
 - Manual check (generate and edit an image on the image generation page): Not run; no running stack was started for this subagent task.
+- E2E: Not run locally; GitHub CI.
+
+### T2 (TD-1833)
+
+- `apps/chat-bot`: `npx vitest run` (full unit suite): Passed (exit 0; 77 files, 745 tests, 1 skipped)
+- `apps/chat-bot`: `pnpm check-types`: Passed (exit 0)
+- `apps/chat-bot`: `pnpm lint`: Passed (exit 0)
+- Prettier on all changed and new files in `apps/chat-bot`: Passed (exit 0)
+- New unit tests `generate-image-tool.test.ts` (10 tests) cover one call per answer, a failed call counting as the one call, no charge on provider failure, usage only after storing, aspect ratio and square default, the reference limit, foreign and non-image references, models without input images, and the activity step. A mutation that reported usage before the upload failed the order test, and the restored file passes.
+- Manual check (generate an image in a normal chat): Not run locally.
 - E2E: Not run locally; GitHub CI.

@@ -36,6 +36,7 @@ import type {
 } from '@shared/db/schema';
 import type { ConversationMessageModel } from '@shared/db/types';
 import { ForbiddenError, NotFoundError } from '@shared/error';
+import { getDefaultImageModelForFederalState } from '@shared/image-generation/image-generation-service';
 import {
   getLearningScenarioForChatSession,
   getLearningScenarioForExistingConversation,
@@ -417,6 +418,12 @@ export async function sendChatMessage({
 
   const { stream, signal: generationSignal, update, done, error: streamError } = createTextStream();
 
+  const isNormalChat = !characterId && !learningScenarioId && !assistantId;
+  const imageModel =
+    isNormalChat && user.federalState.featureToggles.isImageGenerationEnabled
+      ? await getDefaultImageModelForFederalState({ federalStateId: user.federalState.id })
+      : undefined;
+
   const tools = buildTools({
     user,
     characterId,
@@ -430,6 +437,7 @@ export async function sendChatMessage({
     allowWebTools,
     modelSelection,
     apiKeyId,
+    imageModel,
   });
   const aiActivity = createAiActivityStream(update);
 
@@ -528,6 +536,14 @@ export async function sendChatMessage({
     }));
 
     await dbInsertChatContentBatch(messagesToInsert);
+
+    if (tools.generatedFileIds.length > 0) {
+      await linkFilesToConversation({
+        fileIds: tools.generatedFileIds,
+        conversationMessageId: assistantMessageId,
+        conversationId: activeConversation.id,
+      });
+    }
 
     if (messages.length <= 2 || activeConversation.name === null) {
       const chatTitle = await getChatTitle({

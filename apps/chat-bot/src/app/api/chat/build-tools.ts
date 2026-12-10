@@ -1,4 +1,5 @@
 import type { ModelSelection } from '@ais-chat/ai-core/chat/types';
+import type { LlmModel } from '@ais-chat/api-database';
 import type { FileModel, WebSearchModel } from '@shared/db/schema';
 
 import type { UserAndContext } from '@/auth/types';
@@ -10,6 +11,7 @@ import {
   buildGenerateDocumentTool,
   generateDocumentActivity,
 } from './tools/generate-document-tool';
+import { buildGenerateImageTool, generateImageActivity } from './tools/generate-image-tool';
 import { buildJsxgraphTool, createPlotActivity } from './tools/jsxgraph-tool';
 import { buildListModelsTool, listModelsActivity } from './tools/list-models-tool';
 import { buildMathCalculateTool, mathCalculateActivity } from './tools/math-calculate-tool';
@@ -41,6 +43,7 @@ export const toolActivityRegistry = {
   [TOOL_NAMES.retrieveTextChunks]: retrieveTextChunksActivity,
   [TOOL_NAMES.generateDocument]: generateDocumentActivity,
   [TOOL_NAMES.listModels]: listModelsActivity,
+  [TOOL_NAMES.generateImage]: generateImageActivity,
 } satisfies Record<AiActivityToolName, ToolActivity>;
 
 type BuildToolsParams = {
@@ -56,6 +59,8 @@ type BuildToolsParams = {
   allowWebTools: boolean;
   modelSelection: ModelSelection;
   apiKeyId: string;
+  /** Default image model of the federal state. Only passed for a normal chat with image generation enabled. */
+  imageModel?: LlmModel;
 };
 
 export function buildTools({
@@ -71,6 +76,7 @@ export function buildTools({
   allowWebTools,
   modelSelection,
   apiKeyId,
+  imageModel,
 }: BuildToolsParams) {
   const mathCalculateTool = user.federalState.featureToggles.isCalculatorEnabled
     ? buildMathCalculateTool()
@@ -97,6 +103,17 @@ export function buildTools({
     ? undefined
     : buildListModelsTool({ federalStateId: user.federalState.id });
 
+  const generatedFileIds: string[] = [];
+  const generateImageTool = imageModel
+    ? buildGenerateImageTool({
+        model: imageModel,
+        apiKeyId,
+        userId: user.id,
+        relatedFileEntities,
+        generatedFileIds,
+      })
+    : undefined;
+
   const textFileEntities = relatedFileEntities.filter((file) => !isImageFile(file.name));
 
   const retrieveEntireFileTool = buildRetrieveEntireFileTool({
@@ -122,7 +139,8 @@ export function buildTools({
     ...(retrieveTextChunksTool && { [TOOL_NAMES.retrieveTextChunks]: retrieveTextChunksTool }),
     ...(generateDocumentTool && { [TOOL_NAMES.generateDocument]: generateDocumentTool }),
     ...(listModelsTool && { [TOOL_NAMES.listModels]: listModelsTool }),
+    ...(generateImageTool && { [TOOL_NAMES.generateImage]: generateImageTool }),
   };
 
-  return { toolRegistry };
+  return { toolRegistry, generatedFileIds };
 }
