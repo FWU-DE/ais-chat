@@ -8,6 +8,7 @@ export const TOOL_NAMES = {
   createPlot: 'create_plot',
   generateDocument: 'generate_document',
   listModels: 'list_models',
+  generateImage: 'generate_image',
 } as const;
 
 export type ToolName = (typeof TOOL_NAMES)[keyof typeof TOOL_NAMES];
