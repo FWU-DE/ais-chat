@@ -29,6 +29,11 @@ export const DOCUMENT_RESULT_RULE =
   TOOL_NAMES.generateDocument +
   '`: Der Download-Button wird in der Oberfläche automatisch direkt unter deiner Antwort angezeigt. Erzeuge daher KEINEN Download-Link und keinen Platzhalter-Link in deiner Antwort; verweise höchstens kurz auf die bereitgestellte Datei unter Nennung des Dateinamens aus dem Tool-Ergebnis. Weise bei HTML-Dateien immer kurz darauf hin, dass HTML-Dateien mit JavaScript schädlichen Code enthalten können und nur mit Vorsicht geöffnet werden sollten. Schlägt der Aufruf fehl, korrigiere die Eingabe oder erkläre kurz, was nicht geklappt hat. Erwähne die Technik dahinter niemals.';
 
+export const IMAGE_RESULT_RULE =
+  '- Nach einem erfolgreichen Aufruf von `' +
+  TOOL_NAMES.generateImage +
+  '`: Zeige das erzeugte Bild genau einmal in deiner Antwort an der passenden Stelle mit `![](attachment://<fileId>)`, wobei `<fileId>` die fileId aus dem Tool-Ergebnis ist. Zeige das Bild immer an. Schlägt der Aufruf fehl, sage, dass kein Bild erstellt werden konnte. Erwähne die Technik dahinter niemals.';
+
 export function constructToolGuidelines(activeTools: ToolDefinition[]) {
   const sections = ['\n## Fähigkeiten und Einschränkungen'];
 
@@ -92,6 +97,10 @@ export function constructToolGuidelines(activeTools: ToolDefinition[]) {
 
   if (hasTool(activeTools, TOOL_NAMES.generateDocument)) {
     sections.push(DOCUMENT_FORMAT_RULE, DOCUMENT_RESULT_RULE);
+  }
+
+  if (hasTool(activeTools, TOOL_NAMES.generateImage)) {
+    sections.push(IMAGE_RESULT_RULE);
   }
 
   if (activeTools.length > 0) {

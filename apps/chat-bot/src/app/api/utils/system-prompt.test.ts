@@ -9,6 +9,7 @@ import {
   constructToolGuidelines,
   DOCUMENT_FORMAT_RULE,
   DOCUMENT_RESULT_RULE,
+  IMAGE_RESULT_RULE,
 } from './system-prompt';
 
 function tool(name: string): ToolDefinition {
@@ -29,6 +30,14 @@ describe('constructToolGuidelines', () => {
 
     expect(guidelines).toContain(DOCUMENT_FORMAT_RULE);
     expect(guidelines).toContain(DOCUMENT_RESULT_RULE);
+  });
+
+  it('tells the LLM to show a generated image only when the image tool is active', () => {
+    expect(constructToolGuidelines([tool(TOOL_NAMES.generateImage)])).toContain(IMAGE_RESULT_RULE);
+    expect(constructToolGuidelines([tool(TOOL_NAMES.generateDocument)])).not.toContain(
+      IMAGE_RESULT_RULE,
+    );
+    expect(baseGuidelines).not.toContain(IMAGE_RESULT_RULE);
   });
 
   it('describes formulas and attachment references in the tool guidelines', () => {

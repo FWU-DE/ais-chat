@@ -2,13 +2,14 @@ import 'katex/dist/katex.min.css';
 
 import katex from 'katex';
 import type { Ref } from 'react';
-import Markdown, { type Components } from 'react-markdown';
+import Markdown, { type Components, defaultUrlTransform } from 'react-markdown';
 import RehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import RemarkMathPlugin from 'remark-math-extended';
 
 import { cn } from '@/utils/tailwind';
 
+import { GeneratedImage } from './generated-image';
 import { MarkdownCode } from './markdown-code';
 import { JsxGraphPlotElement } from './plot/plot-block';
 import { JSXGRAPH_PLOT_HNAME, rehypeJsxGraphPlot } from './plot/rehype-jsxgraph-plot';
@@ -24,6 +25,10 @@ type MarkdownDisplayProps = {
 const KATEX_RENDER_OPTIONS = {
   strict: false,
 };
+
+// react-markdown's default transform drops the `attachment:` scheme of generated images.
+const transformUrl = (url: string) =>
+  url.startsWith('attachment://') ? url : defaultUrlTransform(url);
 
 export default function MarkdownDisplay({
   children,
@@ -46,7 +51,12 @@ export default function MarkdownDisplay({
       <Markdown
         remarkPlugins={[RemarkMathPlugin, remarkGfm]}
         rehypePlugins={[[RehypeKatex, KATEX_RENDER_OPTIONS], rehypeJsxGraphPlot]}
+        urlTransform={transformUrl}
         components={{
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars
+          img({ src, node }) {
+            return <GeneratedImage src={typeof src === 'string' ? src : undefined} />;
+          },
           // eslint-disable-next-line @typescript-eslint/no-unused-vars
           h1({ children, className, node, ...props }) {
             return (

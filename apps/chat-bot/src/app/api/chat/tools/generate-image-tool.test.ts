@@ -229,4 +229,16 @@ describe('generate image tool', () => {
     } as never);
     expect(invalid).toMatchObject({ detail: undefined });
   });
+
+  it('parsePersistedResult keeps a stored success and a stored failure, and never throws on unknown shapes', () => {
+    expect(generateImageActivity.parsePersistedResult({ fileId: 'file_1' })).toEqual({
+      fileId: 'file_1',
+    });
+    expect(
+      generateImageActivity.parsePersistedResult({ error: 'The image could not be generated.' }),
+    ).toEqual({ error: 'The image could not be generated.' });
+    expect(generateImageActivity.parsePersistedResult('boom')).toEqual({ error: 'boom' });
+    expect(generateImageActivity.parsePersistedResult(null)).toBeUndefined();
+    expect(generateImageActivity.parsePersistedResult(42)).toBeUndefined();
+  });
 });
