@@ -20,6 +20,8 @@ vi.mock('@/utils/files/document-images', async (importOriginal) => ({
   loadDocumentImage: vi.fn(),
 }));
 
+import { loadDocumentImage } from '@/utils/files/document-images';
+
 const { markdownToDocxBlob } = await import('./markdown-docx');
 
 async function convert(markdown: string[]) {
@@ -105,5 +107,32 @@ describe('markdownToDocxBlob', () => {
     await convert(['```jsxgraph-json\n{not json\n```']);
 
     expect(activateLivePlotsMock).not.toHaveBeenCalled();
+  });
+
+  it('embeds a generated image through its baked data URL reference', async () => {
+    const dataUrl =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+    const imageReferences = new Map([['attachment://file_abc', dataUrl]]);
+
+    const pngBytes = Uint8Array.from(
+      atob(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+      ),
+      (char) => char.charCodeAt(0),
+    );
+    vi.mocked(loadDocumentImage).mockResolvedValue({
+      data: pngBytes.buffer,
+      mimeType: 'image/png',
+      width: 1,
+      height: 1,
+    });
+
+    const blob = await markdownToDocxBlob(
+      { markdownBlocks: [{ markdown: '![](attachment://file_abc)' }] },
+      { imageReferences },
+    );
+
+    expect(blob.size).toBeGreaterThan(0);
+    expect(loadDocumentImage).toHaveBeenCalledWith(dataUrl);
   });
 });

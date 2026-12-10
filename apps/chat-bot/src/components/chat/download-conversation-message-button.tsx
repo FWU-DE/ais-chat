@@ -11,8 +11,10 @@ import type { ChatMessage } from '@/types/chat';
 import { downloadFileFromBlob } from '@/utils/files/blob-download';
 import {
   createConversationExportMessages,
+  defaultConversationImageUrl,
   formatConversationExport,
 } from '@/utils/files/conversation-export';
+import { createGeneratedImageReferences } from '@/utils/files/generated-image-references';
 
 import type { ConversationDownloadFile } from './conversation-download-context';
 import { useConversationDownload } from './conversation-download-context';
@@ -42,12 +44,15 @@ export async function fetchConversationMessageDownload({
     throw new Error('Cannot export a message without a creation timestamp');
   }
   const createdAt = message.createdAt.toISOString();
-  const exportMessages = createConversationExportMessages({
-    messages: [message],
-    fileMapping: new Map([[message.id, files]]),
-  });
+  const fileMapping = new Map([[message.id, files]]);
+  const exportMessages = createConversationExportMessages({ messages: [message], fileMapping });
   const gptName = characterName ?? 'AIS.chat';
   const conversationName = conversationTitle ?? 'Konversation';
+  const imageReferences = await createGeneratedImageReferences({
+    messages: [message],
+    fileMapping,
+    imageUrl: defaultConversationImageUrl,
+  });
   const { markdownToDocxBlob } = await import('@/utils/files/markdown-docx');
   return {
     blob: await markdownToDocxBlob(
@@ -56,6 +61,7 @@ export async function fetchConversationMessageDownload({
         createdAt,
         modelName: modelName ?? 'AIS.chat',
       }),
+      { imageReferences },
     ),
     fileName: `${createdAt.slice(0, 10)} ${gptName} Antwort aus ${conversationName}.docx`,
   };

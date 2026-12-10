@@ -1,4 +1,5 @@
 import type { ConversationDownloadFile } from '@/components/chat/conversation-download-context';
+import { getDocumentAttachmentReference } from '@/utils/files/document-images';
 import { isImageFile } from '@/utils/files/generic';
 
 export const PARAGRAPH_SPACER = '\u200B';
@@ -19,10 +20,19 @@ export type ConversationExport = {
   markdownBlocks: Array<{ markdown: string }>;
 };
 
+export function defaultConversationImageUrl(file: ConversationDownloadFile) {
+  return `/api/files/${file.id}/scaled-image?width=200&height=320`;
+}
+
+// Generated images are already placed in the answer's content and must not be appended again.
+export function isImageInContent(file: ConversationDownloadFile, content: string) {
+  return content.includes(getDocumentAttachmentReference(file.id));
+}
+
 export function createConversationExportMessages({
   messages,
   fileMapping,
-  imageUrl = (file) => `/api/files/${file.id}/scaled-image?width=200&height=320`,
+  imageUrl = defaultConversationImageUrl,
 }: {
   messages: Array<
     Pick<ConversationExportMessage, 'id' | 'role' | 'content'> & { createdAt?: Date }
@@ -35,7 +45,7 @@ export function createConversationExportMessages({
     role,
     content,
     images: (fileMapping.get(id) ?? [])
-      .filter((file) => isImageFile(file.name))
+      .filter((file) => isImageFile(file.name) && !isImageInContent(file, content))
       .map((file) => ({
         alt: file.name,
         url: imageUrl(file),

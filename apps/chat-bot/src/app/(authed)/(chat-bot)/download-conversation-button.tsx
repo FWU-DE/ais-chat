@@ -14,8 +14,10 @@ import Spinner from '@/components/icons/spinner';
 import { downloadFileFromBlob } from '@/utils/files/blob-download';
 import {
   createConversationExportMessages,
+  defaultConversationImageUrl,
   formatConversationExport,
 } from '@/utils/files/conversation-export';
+import { createGeneratedImageReferences } from '@/utils/files/generated-image-references';
 import { cn } from '@/utils/tailwind';
 
 type DownloadConversationButtonProps = {
@@ -46,6 +48,11 @@ export async function fetchConversationDownload({
   const createdAtISOString = createdAt.toISOString();
   const gptName = characterName ?? 'AIS.chat';
   const conversationName = conversationTitle ?? 'Konversation';
+  const imageReferences = await createGeneratedImageReferences({
+    messages,
+    fileMapping,
+    imageUrl: defaultConversationImageUrl,
+  });
   const { markdownToDocxBlob } = await import('@/utils/files/markdown-docx');
   return {
     blob: await markdownToDocxBlob(
@@ -55,6 +62,7 @@ export async function fetchConversationDownload({
         modelName: modelName ?? 'AIS.chat',
         conversationTitle,
       }),
+      { imageReferences },
     ),
     fileName: `${createdAtISOString.slice(0, 10)} ${gptName} Gespräch über ${conversationName}.docx`,
   };
