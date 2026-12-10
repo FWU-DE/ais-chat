@@ -1,18 +1,17 @@
 import { randomUUID } from 'node:crypto';
 
+import type {
+  RunInfo,
+  RunOutcome,
+  SyncRequest,
+  SyncStatus,
+} from '@ais-chat/api-database/bifrost-provider-sync/contract';
+
 import { syncAll } from './bifrost-sync-core';
 import { hashProviderConfigs } from './hash-provider-configs';
 import { KubeError } from './kube-client';
 import { type Restarter, sleep } from './restarter';
-import type { SyncRequest } from './schemas';
-import {
-  ConflictError,
-  type Instance,
-  type RunInfo,
-  type RunOutcome,
-  type State,
-  type StatusDto,
-} from './types';
+import { ConflictError, type Instance, type State } from './types';
 
 export type Logger = {
   info: (obj: Record<string, unknown>, msg: string) => void;
@@ -50,7 +49,7 @@ export class Orchestrator {
     return { phase, lastSuccessAt };
   }
 
-  status(): StatusDto {
+  status(): SyncStatus {
     const { phase, run, lastRun, lastSyncedHash } = this.state;
     return { phase, run, lastRun, lastSyncedHash };
   }
@@ -58,6 +57,12 @@ export class Orchestrator {
   async start(request: SyncRequest): Promise<{ runId: string } | { unchanged: true }> {
     if (this.starting || this.current) {
       throw new ConflictError('sync already in progress', { runId: this.state.run?.id });
+    }
+    const { lastRun } = this.state;
+    if (lastRun?.note?.startsWith('rollout:') && request.restartedAfterRunId !== lastRun.id) {
+      throw new ConflictError('restart Bifrost before retrying', {
+        rolloutFailureRunId: lastRun.id,
+      });
     }
     const contentHash = hashProviderConfigs(request.providers);
     if (this.state.phase === 'idle' && this.state.lastSyncedHash === contentHash) {

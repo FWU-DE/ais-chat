@@ -40,6 +40,7 @@ This guide helps you run AIS.chat using pre-built Docker images with minimal con
    - Login with admin credentials (username: `admin`, password: `password`)
    - In `ais-chat-api` section:
      - Create your LLM models
+     - Assign provider keys to the models, click **Mit Bifrost synchronisieren** on the **Provider-Keys** page and wait for the sync to succeed.
      - Create Projects (i.e., federal states) and assign the models to them.
        The federal states `DE-TEST` must exist. Others can be created optionally.
      - Create API Key(s) for the project(s) you created and copy the key.

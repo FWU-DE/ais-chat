@@ -407,9 +407,9 @@ services:
       API_URL: http://localhost:3002
       # Note: DB_CACHE_TTL_SECONDS should NOT be set in admin app
 
-      # Bifrost LLM proxy
-      BIFROST_ADMIN_URL: http://bifrost:8080
-      <<: *bifrost-admin-environment
+      # Bifrost configuration sync
+      BIFROST_SYNC_URL: http://bifrost-sync:8080
+      BIFROST_SYNC_TOKEN: ${BIFROST_SYNC_TOKEN:-local-bifrost-sync-token}
 
       # S3 Object Storage for file uploads
       OTC_SECRET_ACCESS_KEY: RustFS-Admin-123456

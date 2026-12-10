@@ -1,17 +1,18 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
+import {
+  parseSyncRequest,
+  syncPhaseSchema,
+} from '@ais-chat/api-database/bifrost-provider-sync/contract';
 import fastify, { type FastifyInstance } from 'fastify';
 
 import type { Orchestrator } from './orchestrator';
-import { parseSyncRequest } from './schemas';
-import { ConflictError, type Phase } from './types';
+import { ConflictError } from './types';
 
 export type ServerOptions = { token: string };
 
 // Providers with keys and models stay far below this. The cap bounds memory per request.
 const BODY_LIMIT_BYTES = 10 * 1024 * 1024;
-
-const PHASES: Phase[] = ['idle', 'syncing', 'restarting', 'failed'];
 
 const digest = (value: string) => createHash('sha256').update(value).digest();
 
@@ -64,7 +65,9 @@ export function createServer(orchestrator: Orchestrator, options: ServerOptions)
     const state = orchestrator.metrics();
     const lines = [
       '# TYPE bifrost_sync_phase gauge',
-      ...PHASES.map((p) => `bifrost_sync_phase{phase="${p}"} ${state.phase === p ? 1 : 0}`),
+      ...syncPhaseSchema.options.map(
+        (p) => `bifrost_sync_phase{phase="${p}"} ${state.phase === p ? 1 : 0}`,
+      ),
     ];
     if (state.lastSuccessAt) {
       lines.push(
