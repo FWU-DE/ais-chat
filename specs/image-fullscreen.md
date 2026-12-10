@@ -18,7 +18,7 @@ Current behavior: no image has a fullscreen view. The image generation page has 
   - One AI-label switch for the whole chat.
   - A notice about the duty to label AI-generated content when the label is switched off.
   - Images that are still in the chat input and haven't been sent yet.
-  - Images outside the chat history and the image generation page, such as the avatars and pictures of custom chats. The story only covers images in conversations.
+  - Avatars of custom chats. The story only covers images in conversations.
   - Zoom, pan, rotate, or browsing between images inside the fullscreen view.
 
 ## Acceptance criteria
@@ -95,7 +95,6 @@ Current behavior: no image has a fullscreen view. The image generation page has 
 
 ## Decisions
 
-- This spec builds on [Image generation in the chat](chat-image-generation.md). Its implementation must be in place before this one.
 - The AI-label switch applies to one image at a time and can be switched back on. This matches the image generation page, and the label stays on images the user hasn't looked at.
 - A removed AI label applies everywhere for that image during the session:
   - chat history
@@ -112,7 +111,4 @@ Current behavior: no image has a fullscreen view. The image generation page has 
 
 ## Open questions
 
-None that block planning. To confirm with design during planning:
-
-- Does the fullscreen button on uploaded images appear only on hover and focus, or always?
-- Where does the action bar sit on small screens?
+None.
