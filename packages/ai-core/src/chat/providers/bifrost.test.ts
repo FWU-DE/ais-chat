@@ -137,6 +137,53 @@ describe('Bifrost chat provider', () => {
     });
   });
 
+  it('maps prompt-cache tokens into the usage of non-streaming and streamed responses', async () => {
+    const usage = {
+      input_tokens: 100,
+      output_tokens: 5,
+      total_tokens: 105,
+      input_tokens_details: { cached_read_tokens: 60, cached_write_tokens: 30 },
+    };
+    const expected = {
+      promptTokens: 100,
+      completionTokens: 5,
+      totalTokens: 105,
+      cachedPromptTokens: 60,
+      cacheWriteTokens: 30,
+    };
+    const model = createBifrostModel('azure');
+
+    responsesCreateMock.mockReturnValueOnce(
+      mockResponseWithHeaders({
+        output: [{ type: 'message', content: [{ type: 'output_text', text: 'Hi' }] }],
+        usage,
+      }),
+    );
+    const result = await constructBifrostTextGenerationFn(model)({
+      messages: [{ role: 'user', content: 'Hi' }],
+      model: model.name,
+    });
+    expect(result.usage).toEqual(expected);
+
+    responsesCreateMock.mockReturnValueOnce(
+      mockResponseWithHeaders({
+        [Symbol.asyncIterator]: async function* () {
+          yield { type: 'response.completed', response: { usage } };
+        },
+      }),
+    );
+    const onComplete = vi.fn();
+    const chunks: string[] = [];
+    for await (const chunk of constructBifrostTextStreamFn(model)(
+      { messages: [{ role: 'user', content: 'Hi' }], model: model.name },
+      onComplete,
+    )) {
+      chunks.push(chunk);
+    }
+    expect(chunks).toEqual([]);
+    expect(onComplete).toHaveBeenCalledWith(expected);
+  });
+
   it('uses the same logical name regardless of provider settings', async () => {
     responsesCreateMock.mockReturnValue(
       mockResponseWithHeaders({

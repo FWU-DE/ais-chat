@@ -3,6 +3,7 @@ import type OpenAI from 'openai';
 import { AiGenerationError } from '../../errors';
 import type { Message, StreamEvent, TokenUsage, ToolCall, ToolDefinition } from '../types';
 import { estimateTokenUsage, isAbortError, toOpenAIResponsesInput, toOpenAITools } from '../utils';
+import { parseCacheUsage } from './bifrost-usage';
 
 type OpenAICompatibleAgenticStreamArgs = {
   client: OpenAI;
@@ -135,6 +136,7 @@ export async function* streamOpenAICompatibleAgenticResponse({
           completionTokens: chunk.response.usage.output_tokens,
           promptTokens: chunk.response.usage.input_tokens,
           totalTokens: chunk.response.usage.total_tokens,
+          ...parseCacheUsage(chunk.response.usage),
         };
       }
     }
