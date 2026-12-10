@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
 import { KubeError } from './kube-client';
-import { createHarness, type Harness, SECRET, syncRequest } from './test/harness';
+import { createHarness, type Harness, SECRET, syncRequest, targetProviders } from './test/harness';
+
+function rotatedProviderRequest() {
+  const providers = targetProviders();
+  providers[0]!.keys[0]!.value = SECRET.a1;
+  return syncRequest({ providers });
+}
 
 let h: Harness;
 
@@ -15,7 +21,7 @@ describe('sync', () => {
     expect((await h.post(syncRequest())).statusCode).toBe(202);
     await h.runToEnd();
     expect((await h.status()).lastRun?.result).toBe('ok');
-    expect((await h.status()).lastSyncedHash).toBe('hash-target');
+    expect((await h.status()).lastSyncedHash).toMatch(/^[0-9a-f]{64}$/);
     expect(h.sync).toHaveBeenCalledExactlyOnceWith(
       { baseUrl: 'http://bifrost-a:8080', username: 'admin', password: 'admin-test-password' },
       syncRequest().providers,
@@ -82,9 +88,9 @@ describe('single-pod and local sync', () => {
     await singlePod();
     await h.post(syncRequest());
     await h.runToEnd();
-    expect((await h.status()).lastSyncedHash).toBe('hash-target');
+    expect((await h.status()).lastSyncedHash).toMatch(/^[0-9a-f]{64}$/);
     expect(h.cluster.patches).toHaveLength(0);
-    expect((await h.post(syncRequest({ contentHash: 'next' }))).statusCode).toBe(202);
+    expect((await h.post(rotatedProviderRequest())).statusCode).toBe(202);
     await h.runToEnd();
     expect(h.sync).toHaveBeenCalledTimes(2);
     expect(h.cluster.patches).toHaveLength(0);
@@ -130,14 +136,14 @@ describe('single-pod and local sync', () => {
 });
 
 describe('hash and preconditions', () => {
-  test('a matching hash skips writes, state changes and restarts', async () => {
+  test('the same config in a different order skips writes, state changes and restarts', async () => {
     await h.post(syncRequest());
     await h.runToEnd();
     const before = await h.status();
     h.sync.mockClear();
     h.cluster.setReady('bifrost-d', false);
     h.cluster.rolloutBlocked = true;
-    const response = await h.post(syncRequest());
+    const response = await h.post(syncRequest({ providers: targetProviders().reverse() }));
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ unchanged: true });
     expect(h.sync).not.toHaveBeenCalled();
@@ -145,19 +151,20 @@ describe('hash and preconditions', () => {
     expect(await h.status()).toEqual(before);
   });
 
-  test('a different hash starts another sync', async () => {
+  test('a credential change starts another sync', async () => {
     await h.post(syncRequest());
     await h.runToEnd();
-    expect((await h.post(syncRequest({ contentHash: 'hash-other' }))).statusCode).toBe(202);
+    const before = (await h.status()).lastSyncedHash;
+    expect((await h.post(rotatedProviderRequest())).statusCode).toBe(202);
     await h.runToEnd();
-    expect((await h.status()).lastSyncedHash).toBe('hash-other');
+    expect((await h.status()).lastSyncedHash).not.toBe(before);
   });
 
   test('failed never skips even when the hash matches an earlier success', async () => {
     await h.post(syncRequest());
     await h.runToEnd();
     h.cluster.restartFailures = [new KubeError(403, 'PATCH', '/deployments/bifrost')];
-    await h.post(syncRequest({ contentHash: 'hash-new' }));
+    await h.post(rotatedProviderRequest());
     await h.runToEnd();
     h.cluster.replaceAllPods();
     expect((await h.post(syncRequest())).statusCode).toBe(202);
@@ -218,7 +225,7 @@ describe('restart retries', () => {
     expect(h.cluster.patches).toHaveLength(1);
     expect((await h.status()).lastRun?.result).toBe('ok');
     h.cluster.restartFailures = [new KubeError(403, 'PATCH', '/deployments/bifrost')];
-    await h.post(syncRequest({ contentHash: 'other' }));
+    await h.post(rotatedProviderRequest());
     await h.runToEnd();
     expect(h.cluster.restartCalls).toBe(4);
     expect((await h.status()).lastRun?.note).toContain('403');

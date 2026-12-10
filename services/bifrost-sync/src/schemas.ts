@@ -104,12 +104,10 @@ const providersSchema = z.array(providerSchema).superRefine((providers, ctx) => 
 });
 
 export const syncRequestSchema = z.object({
-  contentHash: z.string().min(1),
   providers: providersSchema,
 });
 
 export type SyncRequest = {
-  contentHash: string;
   providers: BifrostProviderConfig[];
 };
 

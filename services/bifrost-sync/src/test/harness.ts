@@ -36,7 +36,6 @@ export const targetProviders = (): Providers => [
 export const syncRequest = (
   overrides: Partial<SyncRequest> = {},
 ): SyncRequest & Record<string, unknown> => ({
-  contentHash: 'hash-target',
   providers: targetProviders(),
   ...overrides,
 });

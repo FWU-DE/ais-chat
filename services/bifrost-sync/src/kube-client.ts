@@ -16,9 +16,6 @@ export type KubeRequest = (
 ) => Promise<KubeResponse>;
 
 export function inClusterConfig(namespace?: string): ClusterConfig {
-  if (!process.env.KUBERNETES_SERVICE_HOST || !process.env.KUBERNETES_SERVICE_PORT) {
-    throw new Error('not running in a cluster (KUBERNETES_SERVICE_HOST unset)');
-  }
   const config = new KubeConfig();
   config.loadFromCluster();
   const clusterNamespace = config.getContextObject(config.getCurrentContext())?.namespace;

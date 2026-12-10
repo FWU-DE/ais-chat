@@ -11,7 +11,6 @@ const key = (extra: object = {}) => ({
 });
 
 const request = (provider: object) => ({
-  contentHash: 'h',
   providers: [provider],
 });
 
@@ -193,7 +192,6 @@ describe('parseSyncRequest', () => {
 
     test('rejects a provider id that appears twice in the desired state', () => {
       const parsed = parseSyncRequest({
-        contentHash: 'h',
         providers: [provider('p'), provider('p')],
       });
 
@@ -205,7 +203,6 @@ describe('parseSyncRequest', () => {
 
     test('rejects key names that differ only in case within a provider', () => {
       const parsed = parseSyncRequest({
-        contentHash: 'h',
         providers: [
           provider('p', [key({ name: 'Foo' }), key({ name: 'foo', value: 'sk-test-2' })]),
         ],
@@ -217,7 +214,6 @@ describe('parseSyncRequest', () => {
 
     test('accepts the same key name in different providers and different names in one provider', () => {
       const parsed = parseSyncRequest({
-        contentHash: 'h',
         providers: [
           provider('p', [key({ name: 'a' }), key({ name: 'b' })]),
           provider('q', [key({ name: 'a' })]),
@@ -229,7 +225,6 @@ describe('parseSyncRequest', () => {
 
     test('the messages name the position, not the key name or value', () => {
       const parsed = parseSyncRequest({
-        contentHash: 'h',
         providers: [
           provider('p', [
             key({ name: 'secret-name' }),

@@ -3,9 +3,15 @@
 # like apps/api, not with `pnpm deploy --legacy`.
 ARG CI=true
 
-FROM node:24.23.0-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143 AS base
+FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS base
 ENV TURBO_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
+
+ENV PNPM_HOME=/usr/local/pnpm
+ENV PATH=$PNPM_HOME/bin:$PATH
+ENV PNPM_NO_MODIFY_PATH=1
+RUN --mount=type=bind,source=package.json,target=/tmp/pnpm-setup/package.json \
+    cd /tmp/pnpm-setup && npx get-pnpm@0.1.1
 
 FROM base AS builder-base
 ENV PNPM_STORE_DIR=/pnpm/store
@@ -13,7 +19,6 @@ ENV PNPM_STORE_DIR=/pnpm/store
 FROM builder-base AS pruner
 WORKDIR /app
 COPY . .
-RUN corepack enable && corepack prepare
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --filter . --frozen-lockfile --dev --prefer-offline
 ARG CI
@@ -24,7 +29,6 @@ WORKDIR /app
 COPY --from=pruner /app/out/pnpm-lock.yaml .
 COPY --from=pruner /app/out/pnpm-workspace.yaml .
 COPY --from=pruner /app/out/json/ .
-RUN corepack enable && corepack prepare
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --prefer-offline
 COPY --from=pruner /app/out/full/ .
@@ -38,7 +42,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --prod --prefer-offline --filter @ais-chat/bifrost-sync-service...
 
 # Distroless runtime image: no shell, package manager or busybox
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:8beef58914f2d015cc01f24e8b004761363b7613163049cb7b751eb475cfe5a7 AS runner
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:856db4bb580bcae43603aeba041fb63ed778add6d65a48a09dcdf6005a271b2c AS runner
 
 # distroless has no node on PATH; keeps `node` resolvable for exec hooks
 ENV PATH=/nodejs/bin:$PATH

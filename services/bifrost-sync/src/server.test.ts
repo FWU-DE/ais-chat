@@ -79,8 +79,7 @@ describe('POST /v1/syncs validation', () => {
   });
 
   test.each([
-    ['missing contentHash', { providers: syncRequest().providers }],
-    ['missing providers', { contentHash: 'h' }],
+    ['missing providers', {}],
     ['provider without keys', { ...syncRequest(), providers: [{ provider: 'pa' }] }],
     [
       'key without name',
@@ -130,7 +129,7 @@ describe('GET /v1/status and /metrics', () => {
     const status = await h.status();
     expect(status.phase).toBe('idle');
     expect(status.lastRun?.result).toBe('ok');
-    expect(status.lastSyncedHash).toBe('hash-target');
+    expect(status.lastSyncedHash).toMatch(/^[0-9a-f]{64}$/);
   });
 
   test('exposes only the phase and the last success', async () => {

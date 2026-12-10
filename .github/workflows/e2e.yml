@@ -136,8 +136,8 @@ jobs:
         env:
           PORT: 3002
 
-      - name: Wait for bifrost, mock-llm and rustfs
-        run: docker compose -f devops/docker/docker-compose.local.yml up -d --wait bifrost mock-llm rustfs-init
+      - name: Wait for Bifrost, Bifrost sync, mock-llm and rustfs
+        run: docker compose -f devops/docker/docker-compose.local.yml up -d --wait bifrost-sync mock-llm rustfs-init
 
       - name: Seed ais-chat-api database
         # db:seed will print the generated API KEY on the console

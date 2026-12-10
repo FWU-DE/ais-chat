@@ -1,14 +1,16 @@
 import { createEnv } from '@t3-oss/env-core';
 import { z } from 'zod';
 
-// Variable names avoid the patterns Kubernetes service links inject for the services `bifrost` and
-// `bifrost-sync` (`BIFROST_PORT=tcp://…`, `BIFROST_SYNC_PORT=…`). Set `enableServiceLinks: false`.
+const inCluster = Boolean(
+  process.env.KUBERNETES_SERVICE_HOST && process.env.KUBERNETES_SERVICE_PORT,
+);
+
 export const env = createEnv({
   clientPrefix: '',
   client: {},
   emptyStringAsUndefined: true,
   server: {
-    mode: z.enum(['kubernetes', 'local']).default('kubernetes'),
+    mode: z.enum(['kubernetes', 'local']).default(inCluster ? 'kubernetes' : 'local'),
     bifrostAdminUrl: z.url().optional(),
     bifrostSyncToken: z.string().min(16),
     bifrostAdminUsername: z.string(),
@@ -40,3 +42,7 @@ export const env = createEnv({
     port: process.env.PORT,
   },
 });
+
+if (env.mode === 'kubernetes' && !inCluster) {
+  throw new Error('kubernetes mode requires KUBERNETES_SERVICE_HOST and KUBERNETES_SERVICE_PORT');
+}

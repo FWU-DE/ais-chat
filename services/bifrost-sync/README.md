@@ -1,10 +1,10 @@
 # bifrost-sync
 
-Receives the desired provider config from telli-admin and writes it through one Bifrost pod. Multi-pod deployments then restart via a rolling update; a successful sync needs no restart if the sole ready pod is still the writer and the Deployment wants one replica. Bifrost pods keep config in memory; writing through a stale pod can delete keys.
+The Bifrost sync service is the intended path for applying provider configuration from the admin app in both local development and deployments. It writes through one Bifrost instance. Multi-pod deployments then restart via a rolling update; a successful sync needs no restart if the sole ready pod is still the writer and the Deployment wants one replica. Bifrost pods keep config in memory; writing through a stale pod can delete keys.
 
 ## Flow
 
-1. Check the in-memory phase and hash. A pending or active run returns `409`; an unchanged hash in `idle` returns `200 { unchanged: true }` without writes or restarts.
+1. Check the in-memory phase and compute a hash of the submitted config. A pending or active run returns `409`; an unchanged hash in `idle` returns `200 { unchanged: true }` without writes or restarts.
 2. Require a complete Deployment rollout and the desired number of Ready pods before entering `syncing`.
 3. Write providers, keys, stale-provider deletions and virtual-key access through one pod's IP.
 4. If writes succeeded and the same Ready writer is still the sole pod in a complete single-replica Deployment, skip the restart. Otherwise enter `restarting`, patch `kubectl.kubernetes.io/restartedAt` and wait for the rolling update. Local mode skips the restart.
@@ -20,16 +20,18 @@ On SIGTERM or SIGINT, the service closes the HTTP server and waits for the activ
 
 Calls except `/healthz` require `Authorization: Bearer <BIFROST_SYNC_TOKEN>`. Bodies contain clear-text provider keys and are not logged.
 
-- `POST /v1/syncs`: `{ contentHash, providers }`. Returns `202 { runId }`, `200 { unchanged: true }`, `409` for unmet preconditions or `422` for invalid data. An empty provider list removes all managed providers; the Admin UI should request confirmation.
-- `GET /v1/status`: `phase`, `run`, `lastRun`, `lastSyncedHash`.
+- `POST /v1/syncs`: `{ providers }`. Returns `202 { runId }`, `200 { unchanged: true }`, `409` for unmet preconditions or `422` for invalid data. An empty provider list removes all managed providers; the admin UI should request confirmation.
+- `GET /v1/status`: `phase`, `run`, `lastRun`, `lastSyncedHash`. Poll after a `202` to follow the run and get its result or errors; the admin app will use this in the sync UI.
 - `GET /healthz`: process health, no token.
-- `GET /metrics`: in-memory phase and last-success timestamp.
+- `GET /metrics`: in-memory phase and last-success timestamp for operational checks. No Prometheus scraper is configured. Revisit access before enabling scraping: use a dedicated metrics port restricted by NetworkPolicy so the scraper does not need the sync API token.
 
-The caller supplies a stable hash of the complete desired config, including credentials. Hash comparison uses the last successful sync, not a live database read; manual Bifrost changes are not detected.
+The service hashes the complete desired config, including credentials, so key rotation triggers a sync. It compares against the last successful sync in this process; manual Bifrost changes are not detected.
+
+The admin integration will define a shared API contract or use a generated client so the admin app can consume these types without duplicating them.
 
 ## Kubernetes
 
-Run one service replica with `strategy: Recreate`: the in-memory lock does not coordinate multiple processes. Set `enableServiceLinks: false`. The Kubernetes client loads in-cluster credentials and applies the cluster CA only to Kubernetes requests; `NODE_EXTRA_CA_CERTS` is not required.
+Run one service replica with `strategy: Recreate`: the in-memory lock does not coordinate multiple processes. The Kubernetes client loads in-cluster credentials and applies the cluster CA only to Kubernetes requests; `NODE_EXTRA_CA_CERTS` is not required.
 
 The service account needs these permissions in the Bifrost namespace:
 
@@ -48,37 +50,37 @@ Bifrost readiness must reflect its ability to load the config. The service trust
 
 ## Configuration
 
-| Variable                                                  | Default                     | Meaning                                                          |
-| --------------------------------------------------------- | --------------------------- | ---------------------------------------------------------------- |
-| `BIFROST_SYNC_TOKEN`                                      | required, min. 16 chars     | Bearer token                                                     |
-| `BIFROST_ADMIN_USERNAME`, `BIFROST_ADMIN_PASSWORD`        | required                    | Bifrost admin credentials                                        |
-| `DEPLOYMENT_NAME`                                         | required in Kubernetes mode | Bifrost Deployment; pod selection comes from its `spec.selector` |
-| `POD_PORT`                                                | `8080`                      | Bifrost port on pod IPs                                          |
-| `NAMESPACE`                                               | service-account namespace   | Bifrost Deployment namespace                                     |
-| `ROLLOUT_TIMEOUT_MS`, `POLL_MS`, `RESTART_RETRY_DELAY_MS` | `600000`, `2000`, `2000`    | Rollout deadline and retry intervals                             |
-| `PORT`, `HOST`, `LOG_LEVEL`                               | `8080`, `0.0.0.0`, `info`   | HTTP and logging settings                                        |
-| `SYNC_MODE`                                               | `kubernetes`                | `kubernetes` or `local`                                          |
-| `BIFROST_ADMIN_URL`                                       | required in local mode      | Direct URL of the single Bifrost instance                        |
+| Variable                                                  | Default                     | Meaning                                                                                                     |
+| --------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `BIFROST_SYNC_TOKEN`                                      | required, min. 16 chars     | Bearer token                                                                                                |
+| `BIFROST_ADMIN_USERNAME`, `BIFROST_ADMIN_PASSWORD`        | required                    | Bifrost admin credentials                                                                                   |
+| `DEPLOYMENT_NAME`                                         | required in Kubernetes mode | Bifrost Deployment; pod selection comes from its `spec.selector`                                            |
+| `POD_PORT`                                                | `8080`                      | Bifrost port on pod IPs                                                                                     |
+| `NAMESPACE`                                               | service-account namespace   | Bifrost Deployment namespace                                                                                |
+| `ROLLOUT_TIMEOUT_MS`, `POLL_MS`, `RESTART_RETRY_DELAY_MS` | `600000`, `2000`, `2000`    | Rollout deadline and retry intervals                                                                        |
+| `PORT`, `HOST`, `LOG_LEVEL`                               | `8080`, `0.0.0.0`, `info`   | HTTP and logging settings                                                                                   |
+| `SYNC_MODE`                                               | auto-detected               | `kubernetes` or `local`; Kubernetes is detected via `KUBERNETES_SERVICE_HOST` and `KUBERNETES_SERVICE_PORT` |
+| `BIFROST_ADMIN_URL`                                       | required in local mode      | Direct URL of the single Bifrost instance                                                                   |
 
-Restart patches retry up to three times on network errors, `429` and `5xx`, reusing the same annotation value. Replica count comes from the Deployment. Use `POD_PORT`, not `BIFROST_PORT`, which Kubernetes service links may populate with a `tcp://…` URL.
+Restart patches retry up to three times on network errors, `429` and `5xx`, reusing the same annotation value. Replica count comes from the Deployment.
 
 ## Local Docker setup
 
-Start the optional service alongside the single Bifrost container:
+Use Docker Compose for local development. The default stack builds and starts the service alongside Bifrost:
 
 ```sh
-docker compose -f devops/docker/docker-compose.local.yml --profile bifrost-sync up -d --build bifrost-sync
+docker compose -f devops/docker/docker-compose.local.yml up -d --build
 ```
 
 The service uses `SYNC_MODE=local`, checks Bifrost's `/health` and writes through `BIFROST_ADMIN_URL`. It never restarts containers and needs no Docker socket or state volume.
 
-The host port defaults to `8090` (`BIFROST_SYNC_HOST_PORT` overrides it); the local bearer token defaults to `local-bifrost-sync-token` (`BIFROST_SYNC_TOKEN` overrides it). Submit `{ contentHash, providers }` to `POST /v1/syncs` and poll `GET /v1/status`. Use only dummy credentials when trying the API; an empty provider list deletes managed providers.
+The service is available at `http://127.0.0.1:8090` (`BIFROST_SYNC_HOST_PORT` overrides the port). The local bearer token defaults to `local-bifrost-sync-token` (`BIFROST_SYNC_TOKEN` overrides it). Submit `{ providers }` to `POST /v1/syncs` and poll `GET /v1/status`. Use only dummy credentials when trying the API; an empty provider list deletes managed providers.
 
-For a host process, set `SYNC_MODE=local`, `BIFROST_ADMIN_URL`, `BIFROST_ADMIN_USERNAME`, `BIFROST_ADMIN_PASSWORD`, `BIFROST_SYNC_TOKEN` and `PORT`, then run `pnpm --filter @ais-chat/bifrost-sync-service start`. Kubernetes variables are not required in local mode; `SYNC_MODE` defaults to `kubernetes`.
+The self-hosted stack (`devops/docker/docker-compose.yml`) pulls the published image and uses the same single-instance mode. Its API is available to containers at `http://bifrost-sync:8080`.
 
 After interrupted writes, retry the desired config once Bifrost is healthy. Local mode addresses one Bifrost instance only; multiple instances outside Kubernetes are not supported.
 
-The Admin app still uses the direct-write path. This PR supplies the service API, not the Admin caller or a `BIFROST_SYNC_URL` switch.
+Until the admin app is wired to this API in the follow-up, existing admin actions still write directly to Bifrost.
 
 ## Tests
 

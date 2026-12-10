@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { syncAll } from './bifrost-sync-core';
+import { hashProviderConfigs } from './hash-provider-configs';
 import { KubeError } from './kube-client';
 import { type Restarter, sleep } from './restarter';
 import type { SyncRequest } from './schemas';
@@ -58,7 +59,8 @@ export class Orchestrator {
     if (this.starting || this.current) {
       throw new ConflictError('sync already in progress', { runId: this.state.run?.id });
     }
-    if (this.state.phase === 'idle' && this.state.lastSyncedHash === request.contentHash) {
+    const contentHash = hashProviderConfigs(request.providers);
+    if (this.state.phase === 'idle' && this.state.lastSyncedHash === contentHash) {
       this.log.info({}, 'sync skipped, nothing changed');
       return { unchanged: true };
     }
@@ -68,7 +70,7 @@ export class Orchestrator {
       const run = { id: randomUUID(), startedAt: new Date().toISOString(), step: 'sync' };
       this.state = { ...this.state, phase: 'syncing', run };
       this.log.info({ runId: run.id, writer: writer.name }, 'sync started');
-      this.current = this.execute(run, request, writer).finally(() => {
+      this.current = this.execute(run, request, writer, contentHash).finally(() => {
         this.current = undefined;
       });
       return { runId: run.id };
@@ -96,7 +98,12 @@ export class Orchestrator {
     return writer;
   }
 
-  private async execute(run: RunInfo, request: SyncRequest, writer: Instance): Promise<void> {
+  private async execute(
+    run: RunInfo,
+    request: SyncRequest,
+    writer: Instance,
+    contentHash: string,
+  ): Promise<void> {
     let outcome: RunOutcome;
     try {
       const errors = await this.sync(
@@ -129,7 +136,7 @@ export class Orchestrator {
         note: `rollout: ${errorText(error)}; restart Bifrost before retrying`,
       };
     }
-    this.finish(run, outcome, request.contentHash);
+    this.finish(run, outcome, contentHash);
   }
 
   private async isSingleWriter(writer: Instance): Promise<boolean> {
