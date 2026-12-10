@@ -166,7 +166,3 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - Copy uses the existing rich-text copy, including the generated image with the AI marker baked in. Read aloud says "Generiertes Bild" at the image position.
 - The message download, the conversation download and generated documents embed the generated image with the AI marker baked in.
 - Failures are explained by the LLM in the answer, not shown as a general chat error.
-
-## Open questions
-
-None.
