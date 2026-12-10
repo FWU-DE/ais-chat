@@ -19,6 +19,7 @@ export default function LoginForm() {
   return (
     <main className="w-full flex flex-col justify-center items-center max-w-72 mx-auto py-4 h-full">
       <div className="my-auto flex flex-col items-center w-full">
+        <h1 className="sr-only">{tCommon('page-titles.login')}</h1>
         <LogoWithName
           className="text-primary my-8 sm:my-16 h-13"
           aria-label={tCommon('ais-chat-logo')}
@@ -29,6 +30,7 @@ export default function LoginForm() {
           <span className="text-sm text-gray-200">oder</span>
           <hr className="grow border-t border-gray-200" />
         </div>
+        <h2 className="sr-only">{tCommon('login-other-options')}</h2>
         <Button
           variant="outline"
           size="xl"

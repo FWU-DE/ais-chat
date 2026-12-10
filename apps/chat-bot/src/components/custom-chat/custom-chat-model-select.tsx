@@ -2,6 +2,7 @@
 
 import type { LlmModel } from '@ais-chat/api-database';
 import { getTextModels } from '@shared/llm-models/llm-model-utils';
+import { Label } from '@ui/components/label';
 import {
   Select,
   SelectContent,
@@ -10,6 +11,7 @@ import {
   SelectValue,
 } from '@ui/components/select';
 import { useTranslations } from 'next-intl';
+import { useId } from 'react';
 
 type CustomChatModelSelectProps = {
   models: LlmModel[];
@@ -25,6 +27,7 @@ export function CustomChatModelSelect({
   disabled,
 }: CustomChatModelSelectProps) {
   const t = useTranslations('custom-chat.model');
+  const selectId = useId();
 
   if (!selectedModelId) {
     return <p>{t('no-models')}</p>;
@@ -32,10 +35,12 @@ export function CustomChatModelSelect({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="text-sm font-medium">{t('label')}</div>
+      <Label htmlFor={selectId} className="text-sm font-medium">
+        {t('label')}
+      </Label>
       <div>
         <Select defaultValue={selectedModelId} onValueChange={onValueChange} disabled={disabled}>
-          <SelectTrigger aria-label={t('label')} data-testid="model-select">
+          <SelectTrigger id={selectId} data-testid="model-select">
             <SelectValue />
           </SelectTrigger>
           <SelectContent align="start">

@@ -2,6 +2,7 @@
 
 import { BoxArrowDownIcon } from '@phosphor-icons/react';
 import { Button } from '@ui/components/button';
+import { LabelTooltip } from '@ui/components/tooltip';
 import { useTranslations } from 'next-intl';
 import React from 'react';
 
@@ -102,23 +103,24 @@ export default function DownloadConversationButton({
     }
   }
 
-  const t = useTranslations('common');
-
-  return (
+  const label = tCommon('conversation-download');
+  const button = (
     <Button
       variant="ghost"
       size="icon-round"
       className={cn('text-primary', className)}
-      title={t('conversation-download')}
+      aria-label={showText ? undefined : label}
       onClick={handleDownload}
       disabled={isDisabled}
     >
       {isLoading ? (
         <Spinner className="p-2 size-8" />
       ) : (
-        <BoxArrowDownIcon className="size-6 text-primary" />
+        <BoxArrowDownIcon className="size-6 text-primary" aria-hidden="true" />
       )}
-      {showText && tCommon('conversation-download')}
+      {showText && label}
     </Button>
   );
+
+  return showText ? button : <LabelTooltip label={label}>{button}</LabelTooltip>;
 }

@@ -92,7 +92,7 @@ export function ImageGenerationInputBox({
             autoFocus
             placeholder={placeholderText}
             data-testid="image-prompt-input"
-            className="w-full text-base focus:outline-hidden bg-transparent max-h-40 sm:max-h-60 overflow-y-auto placeholder:text-muted-foreground py-3 px-4"
+            className="w-full text-base focus:outline-hidden bg-transparent max-h-40 sm:max-h-60 overflow-y-auto placeholder:text-placeholder py-3 px-4"
             onChange={handleInputChange}
             value={input}
             onPaste={canUploadImages ? handlePaste : undefined}
