@@ -12,18 +12,13 @@ import {
   deleteLearningScenarioFromDetailPage,
 } from '../../utils/learning-scenario';
 import { verifyLicenseInformation } from '../../utils/license-information';
-import { waitForAutosave, waitForToast, waitForToastDisappear } from '../../utils/utils';
+import { stopShare, waitForAutosave, waitForToast, waitForToastDisappear } from '../../utils/utils';
 
 test.use({ storageState: AUTH_FILES.teacher });
 
 async function stopSharingIfActive(page: Page) {
-  const stopSharingButton = page.getByTestId('stop-share-button');
-  if (await stopSharingButton.isVisible()) {
-    await stopSharingButton.click();
-    const stopShareDialog = page.getByTestId('stop-share-dialog');
-    await expect(stopShareDialog).toBeVisible();
-    await page.getByTestId('stop-share-confirm-button').click();
-    await expect(stopShareDialog).not.toBeVisible();
+  if (await page.getByTestId('stop-share-button').isVisible()) {
+    await stopShare(page);
   }
 }
 
