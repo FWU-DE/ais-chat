@@ -76,8 +76,9 @@ test('copies a short description instead of the plot JSON to the clipboard', asy
   await expect(assistantMessage).toBeVisible();
 
   await page.getByTestId('copy-to-clipboard').click();
-  const clipboardContent = await page.evaluate(() => navigator.clipboard.readText());
-  expect(clipboardContent).toBe('Grafik: Sine wave');
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe('Grafik: Sine wave');
 
   await deleteChat(page, path.basename(page.url()));
 });

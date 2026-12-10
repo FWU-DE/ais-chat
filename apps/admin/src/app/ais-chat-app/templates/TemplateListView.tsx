@@ -1,6 +1,6 @@
 'use client';
 
-import { TemplateModel } from '@shared/templates/template';
+import { TemplateListItemModel } from '@shared/templates/template';
 import { type ColumnFiltersState } from '@tanstack/react-table';
 import { Button } from '@ui/components/button';
 import {
@@ -16,8 +16,10 @@ import { DataTable } from '@ui/components/data-table';
 import { FieldLabel } from '@ui/components/field';
 import { Input } from '@ui/components/input';
 import { Skeleton } from '@ui/components/skeleton';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
+import { toast } from 'sonner';
 
 import { ROUTES } from '@/consts/routes';
 
@@ -25,28 +27,35 @@ import { getTemplatesAction } from './actions';
 import { columns } from './columns';
 import { CreateTemplateModal } from './CreateTemplateModal';
 
-export default function TemplateListView() {
+export default function TemplateListView({ userId }: { userId?: string }) {
   const router = useRouter();
-  const [templates, setTemplates] = useState<TemplateModel[]>([]);
+  const [templates, setTemplates] = useState<TemplateListItemModel[]>();
   const [isPending, startTransition] = useTransition();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [showDeletedTemplates, setShowDeletedTemplates] = useState(false);
 
+  const isLoading = isPending || templates === undefined;
   const visibleTemplates = showDeletedTemplates
-    ? templates
-    : templates.filter((template) => !template.isDeleted);
+    ? (templates ?? [])
+    : (templates ?? []).filter((template) => !template.isDeleted);
 
   const loadTemplates = async () => {
     startTransition(async () => {
-      const templates = await getTemplatesAction();
-      setTemplates(templates);
+      const result = await getTemplatesAction(userId);
+      if (result.success) {
+        setTemplates(result.value);
+      } else {
+        toast.error(result.error.message);
+        setTemplates([]);
+      }
     });
   };
 
   useEffect(() => {
     void loadTemplates();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
 
   const handleModalSuccess = () => {
     void loadTemplates();
@@ -56,9 +65,9 @@ export default function TemplateListView() {
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Vorlagen</CardTitle>
+          <CardTitle>Offizielle Vorlagen</CardTitle>
           <CardDescription>
-            Liste aller globalen Vorlagen, sowohl Dialogpartner als auch Assistenten.
+            Liste aller offiziellen Vorlagen, Dialogpartner, Assistenten und Lernszenarien.
           </CardDescription>
           <CardAction>
             <Button onClick={() => setIsModalOpen(true)}>Neue Vorlage</Button>
@@ -68,7 +77,17 @@ export default function TemplateListView() {
           </CardAction>
         </CardHeader>
         <CardContent>
-          {isPending ? (
+          {userId && (
+            <div className="mb-4 flex items-center gap-4">
+              <p className="text-sm">
+                Offizielle Vorlagen von <span className="font-mono">{userId}</span>
+              </p>
+              <Button variant="outline" size="sm" asChild>
+                <Link href={ROUTES.app.templates}>Filter entfernen</Link>
+              </Button>
+            </div>
+          )}
+          {isLoading ? (
             <div className="flex flex-col gap-4">
               <Skeleton className="h-4 w-full rounded" />
               <Skeleton className="h-4 w-full rounded" />
@@ -102,6 +121,7 @@ export default function TemplateListView() {
                 }
                 columnFilters={columnFilters}
                 onColumnFiltersChange={setColumnFilters}
+                testId="template-list-table"
               />
             </div>
           )}

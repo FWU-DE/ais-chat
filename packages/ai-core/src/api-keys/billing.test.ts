@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { AiModel as TextAiModel } from '../chat/types';
 import type { AiModel } from '../images/types';
 import type { AiModel as SpeechAiModel } from '../speech/types';
 import {
   billImageGenerationUsageToApiKey,
   billSpeechUsageToApiKey,
+  billTextGenerationUsageToApiKey,
   calculatePriceInCentBySpeechModelAndUsage,
   isApiKeyOverQuota,
 } from './billing';
@@ -139,11 +141,51 @@ describe('speech billing', () => {
     expect(mockDbCreateCompletionUsage).toHaveBeenCalledWith({
       apiKeyId: 'api-key',
       modelId: 'speech-model',
-      completionTokens: 0,
-      promptTokens: 0,
-      totalTokens: 0,
+      usage: { completionTokens: 0, promptTokens: 0, totalTokens: 0 },
       costsInCent: 500,
     });
+  });
+});
+
+describe('billTextGenerationUsageToApiKey', () => {
+  const usage = {
+    promptTokens: 1_000_000,
+    completionTokens: 100_000,
+    totalTokens: 1_100_000,
+    cachedPromptTokens: 300_000,
+  };
+  const textModel = (cachePrice?: number) =>
+    ({
+      id: 'text-model',
+      priceMetadata: {
+        type: 'text',
+        promptTokenPrice: 100,
+        completionTokenPrice: 500,
+        ...(cachePrice === undefined
+          ? {}
+          : { cachedPromptTokenPriceInCentPer1MillionTokens: cachePrice }),
+      },
+    }) as TextAiModel;
+
+  it('bills cached tokens at the cache price and passes the whole usage on', async () => {
+    mockDbCreateCompletionUsage.mockResolvedValue(undefined as never);
+
+    const price = await billTextGenerationUsageToApiKey('api-key', textModel(1), usage);
+
+    expect(price).toBeCloseTo(12.3);
+    expect(mockDbCreateCompletionUsage).toHaveBeenCalledWith({
+      apiKeyId: 'api-key',
+      modelId: 'text-model',
+      usage,
+    });
+  });
+
+  it('bills cached tokens at the full price for a model without cache prices', async () => {
+    mockDbCreateCompletionUsage.mockResolvedValue(undefined as never);
+
+    const price = await billTextGenerationUsageToApiKey('api-key', textModel(), usage);
+
+    expect(price).toBeCloseTo(15);
   });
 });
 

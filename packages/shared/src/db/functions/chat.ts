@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 
 import { logError } from '../../logging/logging';
 import { isNotNull } from '../../utils/guard';
@@ -266,4 +266,33 @@ export async function dbGetConversationAndMessages({
     conversation: firstRow.conversation,
     messages: nonNullMessages,
   };
+}
+
+export async function dbGetConversationToolCalls({
+  conversationId,
+  userId,
+  toolCallId,
+}: {
+  conversationId: string;
+  userId: string;
+  toolCallId: string;
+}) {
+  const [row] = await db
+    .select({ toolCalls: conversationMessageTable.toolCalls })
+    .from(conversationMessageTable)
+    .innerJoin(conversationTable, eq(conversationTable.id, conversationMessageTable.conversationId))
+    .where(
+      and(
+        eq(conversationMessageTable.conversationId, conversationId),
+        eq(conversationTable.userId, userId),
+        isNull(conversationTable.deletedAt),
+        isNull(conversationMessageTable.deletedAt),
+        eq(conversationMessageTable.role, 'assistant'),
+        // tool_calls is json, not jsonb, so it has to be cast for containment
+        sql`${conversationMessageTable.toolCalls}::jsonb @> ${JSON.stringify([{ id: toolCallId }])}::jsonb`,
+      ),
+    )
+    .limit(1);
+
+  return row?.toolCalls ?? undefined;
 }

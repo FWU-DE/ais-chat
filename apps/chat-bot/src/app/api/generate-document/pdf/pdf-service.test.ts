@@ -2,16 +2,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/env', () => ({ env: { gotenbergUrl: 'http://gotenberg:8002/' } }));
 
-import { generatePdfFromMarkdown, pdfRequestSchema } from './pdf-service';
+import { generatePdfFromMarkdown, pdfAssetsSchema } from './pdf-service';
 
 const PNG_BASE64 = 'iVBORw0KGgo=';
 const PNG_DATA_URL = `data:image/png;base64,${PNG_BASE64}`;
 
-function buildRequest(overrides: Record<string, unknown> = {}) {
-  return pdfRequestSchema.parse({ markdown: '# Hallo', title: 'Titel', images: [], ...overrides });
+function buildRequest(
+  overrides: Partial<Parameters<typeof generatePdfFromMarkdown>[0]> = {},
+): Parameters<typeof generatePdfFromMarkdown>[0] {
+  return { markdown: '# Hallo', title: 'Titel', images: [], plots: [], ...overrides };
 }
 
-async function renderHtml(overrides: Record<string, unknown> = {}) {
+async function renderHtml(overrides: Parameters<typeof buildRequest>[0] = {}) {
   const fetchSpy = vi
     .spyOn(globalThis, 'fetch')
     .mockResolvedValue(new Response('%PDF-test', { status: 200 }));
@@ -28,22 +30,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('pdfRequestSchema', () => {
+describe('pdfAssetsSchema', () => {
   it('defaults plots to an empty list', () => {
-    expect(buildRequest().plots).toEqual([]);
+    expect(pdfAssetsSchema.parse({ images: [] }).plots).toEqual([]);
   });
 
   it.each([
-    { markdown: '' },
-    { title: '   ' },
     { images: [{ source: 'a', mimeType: 'image/gif', data: PNG_BASE64 }] },
     { images: [{ source: 'a', mimeType: 'image/png', data: 'not base64!' }] },
     { plots: [{ code: '', data: PNG_BASE64 }] },
   ])('rejects invalid input %#', (overrides) => {
-    expect(
-      pdfRequestSchema.safeParse({ markdown: '# Hallo', title: 'Titel', images: [], ...overrides })
-        .success,
-    ).toBe(false);
+    expect(pdfAssetsSchema.safeParse({ images: [], ...overrides }).success).toBe(false);
   });
 });
 

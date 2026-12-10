@@ -11,9 +11,6 @@ import {
 import { getDefaultModel, getSafetyModel } from '@shared/llm-models/llm-model-service';
 import { logError } from '@shared/logging';
 import { errorifyAsyncFn } from '@shared/utils/error';
-import { isValidPositiveNumber } from '@shared/utils/number';
-
-import { PRICE_AND_CENT_MULTIPLIER } from '@/db/const';
 
 export function getSearchParamsFromUrl(url: string) {
   const [, ...rest] = url.split('?');
@@ -60,85 +57,6 @@ async function getModelAndApiKey({
     model,
     apiKeyId: federalStateObject.apiKeyId,
   };
-}
-
-export function calculateCostsInCent(
-  model: LlmModel,
-  usage: { promptTokens: number; completionTokens: number },
-) {
-  if (model.priceMetadata.type === 'text') {
-    return calculateCostsInCentForTextModel(model, usage);
-  } else if (model.priceMetadata.type === 'embedding') {
-    return calculateCostsInCentForEmbeddingModel(model, usage);
-  } else {
-    logError(
-      'Invalid model type, gracefully returning 0: ' + model.priceMetadata.type,
-      new TypeError('Invalid model type'),
-    );
-  }
-
-  return 0;
-}
-
-function calculateCostsInCentForTextModel(
-  model: LlmModel,
-  usage: { promptTokens: number; completionTokens: number },
-) {
-  if (model.priceMetadata.type !== 'text') {
-    logError(
-      'Invalid model type, gracefully returning 0: ' + model.name,
-      new TypeError('Invalid model type'),
-    );
-
-    return 0;
-  }
-
-  const completionTokenPrice = usage.completionTokens * model.priceMetadata.completionTokenPrice;
-  const promptTokenPrice = usage.promptTokens * model.priceMetadata.promptTokenPrice;
-
-  return (completionTokenPrice + promptTokenPrice) / PRICE_AND_CENT_MULTIPLIER;
-}
-
-function calculateCostsInCentForEmbeddingModel(
-  model: LlmModel,
-  usage: { promptTokens: number; completionTokens: number },
-) {
-  if (model.priceMetadata.type !== 'embedding') {
-    logError(
-      'Invalid model type, gracefully returning 0: ' + model.name,
-      new TypeError('Invalid model type'),
-    );
-
-    return 0;
-  }
-
-  const promptTokenPrice = usage.promptTokens * model.priceMetadata.promptTokenPrice;
-
-  return promptTokenPrice / PRICE_AND_CENT_MULTIPLIER;
-}
-
-/**
- * Get token usage safely, ensuring valid numbers
- * @param usage The usage object containing promptTokens and completionTokens
- * @returns An object with valid promptTokens and completionTokens
- */
-export function getTokenUsage(usage: { promptTokens: number; completionTokens: number }): {
-  promptTokens: number;
-  completionTokens: number;
-} {
-  if (
-    !isValidPositiveNumber(usage.promptTokens) ||
-    !isValidPositiveNumber(usage.completionTokens)
-  ) {
-    logError(
-      'Invalid token usage: promptTokens and completionTokens must be valid numbers, gracefully returning 0',
-      new TypeError('Invalid token usage'),
-    );
-
-    return { promptTokens: 0, completionTokens: 0 };
-  }
-
-  return { promptTokens: usage.promptTokens, completionTokens: usage.completionTokens };
 }
 
 export { getAuxiliaryModel, getSafetyModel, getStrongAuxiliaryModel };

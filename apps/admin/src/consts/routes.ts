@@ -28,6 +28,7 @@ export const ROUTES = {
     toolCallCosts: '/ais-chat-app/tool-call-costs',
     staticModels: '/ais-chat-app/static-models',
     templates: '/ais-chat-app/templates',
+    templatesOfUser: (userId: string) => `/ais-chat-app/templates?userId=${userId}`,
     template: (templateType: TemplateTypes, templateId: string) =>
       `/ais-chat-app/templates/${templateType}/${templateId}`,
     communityTemplates: '/ais-chat-app/community-templates',

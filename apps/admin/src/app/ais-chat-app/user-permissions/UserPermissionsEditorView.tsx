@@ -80,6 +80,7 @@ export default function UserPermissionsEditorView({ entry }: UserPermissionsEdit
     result: UserLookupResult;
   } | null>(null);
   const { dialogProps, confirm } = useConfirmAlertDialog();
+  const { dialogProps: revokeDialogProps, confirm: confirmRevoke } = useConfirmAlertDialog();
 
   const {
     control,
@@ -219,6 +220,24 @@ export default function UserPermissionsEditorView({ entry }: UserPermissionsEdit
             <FederalStateInfo lookup={lookup} />
           </Field>
 
+          <FormField
+            name="note"
+            label="Notiz"
+            description="Optional: Interne Notiz zu diesem Nutzer."
+            control={control}
+            type="textArea"
+            maxLength={NOTE_MAX_LENGTH}
+          />
+
+          {isEdit && entry.permissions.createOfficialTemplates && (
+            <Field>
+              <FieldLabel>Offizielle Vorlagen</FieldLabel>
+              <Link className="text-sm underline" href={ROUTES.app.templatesOfUser(entry.userId)}>
+                Vorlagen anzeigen
+              </Link>
+            </Field>
+          )}
+
           <FieldSet>
             <FieldLegend variant="label">Berechtigungen</FieldLegend>
             {USER_PERMISSION_KEYS.map((key) => (
@@ -228,18 +247,20 @@ export default function UserPermissionsEditorView({ entry }: UserPermissionsEdit
                 name={`permissions.${key}`}
                 label={USER_PERMISSIONS[key]}
                 variant="compact"
+                onCheckedChange={
+                  key === 'createOfficialTemplates'
+                    ? (checked, applyChange) => {
+                        if (checked) {
+                          applyChange(true);
+                        } else {
+                          confirmRevoke(() => applyChange(false));
+                        }
+                      }
+                    : undefined
+                }
               />
             ))}
           </FieldSet>
-
-          <FormField
-            name="note"
-            label="Notiz"
-            description="Optional: Interne Notiz zu diesem Nutzer."
-            control={control}
-            type="textArea"
-            maxLength={NOTE_MAX_LENGTH}
-          />
 
           <CardAction className="flex w-full flex-col gap-3 sm:flex-row sm:justify-between">
             <div>
@@ -255,6 +276,14 @@ export default function UserPermissionsEditorView({ entry }: UserPermissionsEdit
           </CardAction>
         </form>
       </CardContent>
+      <ConfirmAlertDialog
+        {...revokeDialogProps}
+        title="Berechtigung entfernen?"
+        description="Alle bestehenden offiziellen Vorlagen dieses Nutzers sind danach für keinen Nutzer mehr sichtbar."
+        confirmLabel="OK"
+        cancelLabel="Abbrechen"
+        confirmVariant="default"
+      />
       <ConfirmAlertDialog
         {...dialogProps}
         title="Eintrag löschen?"

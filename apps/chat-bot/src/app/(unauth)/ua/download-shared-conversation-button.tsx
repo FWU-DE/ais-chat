@@ -14,8 +14,7 @@ import { downloadFileFromBlob } from '@/utils/files/blob-download';
 import {
   createConversationExportMessages,
   formatConversationExport,
-  markdownToDocxBlob,
-} from '@/utils/files/markdown-docx';
+} from '@/utils/files/conversation-export';
 
 type DownloadConversationButtonProps = {
   conversationMessages: Message[];
@@ -56,6 +55,7 @@ export async function fetchSharedConversationDownload({
       : sharedConversationName !== undefined
         ? `${currentDate}-Dialog über ${sharedConversationName}.docx`
         : 'AIS-chat-Konversation.docx';
+  const { markdownToDocxBlob } = await import('@/utils/files/markdown-docx');
   return {
     blob: await markdownToDocxBlob(
       formatConversationExport({
