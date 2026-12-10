@@ -137,17 +137,22 @@ const highlightedBlockPlugin: RemarkDocxPlugin = async () => ({
       });
     }
 
+    const cellChildren = context
+      .render(node.children, context)
+      .filter(
+        (child): child is Paragraph | Table => child instanceof Paragraph || child instanceof Table,
+      );
+    // Word requires every table cell to end with a paragraph, e.g. when the block ends with a code block.
+    if (!(cellChildren.at(-1) instanceof Paragraph)) {
+      cellChildren.push(new Paragraph({}));
+    }
+
     return new Table({
       rows: [
         new TableRow({
           children: [
             new TableCell({
-              children: context
-                .render(node.children, context)
-                .filter(
-                  (child): child is Paragraph | Table =>
-                    child instanceof Paragraph || child instanceof Table,
-                ),
+              children: cellChildren,
               margins: {
                 top: HIGHLIGHTED_BLOCK_PADDING,
                 bottom: HIGHLIGHTED_BLOCK_PADDING,
