@@ -69,6 +69,19 @@ function extractLastFunctionOutput(input) {
   return input.findLast((item) => item.type === 'function_call_output')?.output ?? '';
 }
 
+// A successful generate_image result is answered with the image reference, as the LLM is asked to do.
+function answerForToolOutput(output) {
+  try {
+    const parsed = JSON.parse(output);
+    if (typeof parsed?.fileId === 'string') {
+      return `![Generiertes Bild](attachment://${encodeURIComponent(parsed.fileId)})`;
+    }
+  } catch {
+    // Not JSON: echo the output unchanged.
+  }
+  return output;
+}
+
 function extractLastFunctionCall(input) {
   return input.findLast((item) => item.type === 'function_call');
 }
@@ -219,8 +232,9 @@ async function handleResponses(req, res) {
   const toolCall = resolveMockToolCall({ lastUserMessage });
 
   if (lastToolOutput) {
+    const responseText = answerForToolOutput(lastToolOutput);
     if (!isStream) {
-      writeResponsesJson({ res, id, model, input, responseText: lastToolOutput });
+      writeResponsesJson({ res, id, model, input, responseText });
       return;
     }
 
@@ -230,7 +244,7 @@ async function handleResponses(req, res) {
       id,
       model,
       input,
-      responseText: lastToolOutput,
+      responseText,
     });
     return;
   }
