@@ -1,6 +1,6 @@
 import {
   getAvailableImageModelsForFederalState,
-  getDefaultImageModel,
+  getDefaultImageModelForFederalState,
 } from '@shared/image-generation/image-generation-service';
 import { generateUUID } from '@shared/utils/uuid';
 import type { Metadata } from 'next';
@@ -33,8 +33,7 @@ export default async function ImageGenerationPage() {
   const imageModels = await getAvailableImageModelsForFederalState({
     federalStateId: federalState.id,
   });
-  const selectedModel = await getDefaultImageModel({
-    imageModels,
+  const selectedModel = await getDefaultImageModelForFederalState({
     federalStateId: federalState.id,
   });
 

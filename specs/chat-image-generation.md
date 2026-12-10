@@ -182,7 +182,7 @@ Four PRs as a stack, merged in order. Each one works on its own behind the featu
 
 PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split further, because without display (T4) a generated image would be charged but never visible.
 
-- [ ] T1 — Make the image generation building blocks reusable (PR 0, TD-1832).
+- [x] T1 — Make the image generation building blocks reusable (PR 0, TD-1832).
   - Depends on: None.
   - Touches:
     - `packages/shared/src/image-generation/image-generation-service.ts`: one function that returns the federal state's default image model, or `undefined`, reusing `getAvailableImageModelsForFederalState` and `getDefaultImageModel`. The image generation page calls it too.
@@ -330,3 +330,17 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
 
 - **Images in the answer's attachment list:** T4 hides generated images from the attachment list, because they're already shown in the text. The LLM is only told to show the generated image; nothing enforces it. As AC-7 says, an image the LLM doesn't refer to then isn't visible anywhere. Agreed.
 - **E2E tests:** simple, broad coverage with the mock LLM and the mock image model, one case per behavior. Each PR adds the tests for its own behavior (T10–T12) instead of a separate test PR. E2E tests run only in GitHub CI; the Verification sections record them as "Not run locally; GitHub CI".
+
+## Verification
+
+### T1 (TD-1832)
+
+- `pnpm --filter @ais-chat/shared test`: Passed (exit 0)
+- `pnpm --filter @ais-chat/shared check-types`: Passed (exit 0)
+- `pnpm --filter @ais-chat/shared lint`: Passed (exit 0)
+- `apps/chat-bot`: `pnpm test`: Passed (exit 0)
+- `apps/chat-bot`: `pnpm check-types`: Passed (exit 0)
+- `apps/chat-bot`: `pnpm lint`: Passed (exit 0)
+- Prettier check on changed files: Passed (exit 0)
+- Manual check (generate and edit an image on the image generation page): Not run; no running stack was started for this subagent task.
+- E2E: Not run locally; GitHub CI.
