@@ -1,5 +1,9 @@
 name: ais-chat-local
 
+x-bifrost-admin-environment: &bifrost-admin-environment
+  BIFROST_ADMIN_USERNAME: admin
+  BIFROST_ADMIN_PASSWORD: admin
+
 services:
   # Keycloak for authentication (PRIMARY NETWORK HOST)
   # Containers share this network namespace via network_mode: "service:keycloak"
@@ -148,14 +152,44 @@ services:
     image: ghcr.io/maximhq/bifrost:v2.8.0
     restart: unless-stopped
     environment:
-      BIFROST_ADMIN_USERNAME: admin
-      BIFROST_ADMIN_PASSWORD: admin
+      <<: *bifrost-admin-environment
       BIFROST_API_KEY: sk-bf-example-key
     volumes:
       - ./bifrost/config.json:/app/data/config.json:ro
       - bifrost_data:/app/data
     ports:
       - '8089:8080'
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/health']
+      interval: 2s
+      timeout: 2s
+      retries: 30
+      start_period: 2s
+
+  bifrost-sync:
+    image: ghcr.io/fwu-de/ais-chat-bifrost-sync:latest
+    restart: unless-stopped
+    environment:
+      <<: *bifrost-admin-environment
+      SYNC_MODE: local
+      BIFROST_ADMIN_URL: http://bifrost:8080
+      BIFROST_SYNC_TOKEN: ${BIFROST_SYNC_TOKEN:-local-bifrost-sync-token}
+      PORT: '8080'
+    depends_on:
+      bifrost:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:8080/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
 
   # Sandboxed arithmetic service backed by libqalculate.
   calculator:
@@ -375,8 +409,7 @@ services:
 
       # Bifrost LLM proxy
       BIFROST_ADMIN_URL: http://bifrost:8080
-      BIFROST_ADMIN_USERNAME: admin
-      BIFROST_ADMIN_PASSWORD: admin
+      <<: *bifrost-admin-environment
 
       # S3 Object Storage for file uploads
       OTC_SECRET_ACCESS_KEY: RustFS-Admin-123456
