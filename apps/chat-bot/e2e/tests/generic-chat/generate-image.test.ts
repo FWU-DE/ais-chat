@@ -43,18 +43,21 @@ test(
 test(
   'copies the generated image as rich content with the image embedded',
   { tag: '@smoke' },
-  async ({ page, context }) => {
+  async ({ page, context, browserName }) => {
+    test.skip(browserName === 'firefox', 'Playwright cannot grant clipboard-read in Firefox');
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const answer = await generateImageInChat(page);
 
     await answer.getByTestId('copy-to-clipboard').click();
-    const html = await page.evaluate(async () => {
-      const items = await navigator.clipboard.read();
-      const item = items.find((entry) => entry.types.includes('text/html'));
-      return item ? await (await item.getType('text/html')).text() : '';
-    });
-
-    expect(html).toMatch(/<img[^>]+src="data:image\/png;base64,/);
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const items = await navigator.clipboard.read();
+          const item = items.find((entry) => entry.types.includes('text/html'));
+          return item ? await (await item.getType('text/html')).text() : '';
+        }),
+      )
+      .toMatch(/<img[^>]+src="data:image\/png;base64,/);
 
     await deleteChat(page, path.basename(page.url()));
   },
