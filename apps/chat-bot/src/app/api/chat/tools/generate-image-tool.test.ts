@@ -5,8 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   generateImageWithBillingMock: vi.fn(),
   loadInputImagesMock: vi.fn(),
-  uploadGeneratedImageMock: vi.fn(),
-  insertGeneratedImageFileMock: vi.fn(),
+  persistGeneratedImageMock: vi.fn(),
   logErrorMock: vi.fn(),
 }));
 
@@ -19,8 +18,7 @@ vi.mock('@/app/(authed)/(chat-bot)/image-generation/generated-image-service', ()
     ({ quadratic: '1024x1024', landscape: '1536x1024', portrait: '1024x1536' })[aspectRatio] ??
     'auto',
   loadInputImages: mocks.loadInputImagesMock,
-  uploadGeneratedImage: mocks.uploadGeneratedImageMock,
-  insertGeneratedImageFile: mocks.insertGeneratedImageFileMock,
+  persistGeneratedImage: mocks.persistGeneratedImageMock,
 }));
 
 vi.mock('@shared/logging', () => ({
@@ -79,8 +77,7 @@ describe('generate image tool', () => {
     vi.clearAllMocks();
     mocks.generateImageWithBillingMock.mockResolvedValue(successResult);
     mocks.loadInputImagesMock.mockResolvedValue([]);
-    mocks.uploadGeneratedImageMock.mockResolvedValue(undefined);
-    mocks.insertGeneratedImageFileMock.mockResolvedValue(undefined);
+    mocks.persistGeneratedImageMock.mockResolvedValue('message_attachments/file');
   });
 
   it('generates one image, stores it and returns its file ID', async () => {
@@ -112,7 +109,7 @@ describe('generate image tool', () => {
       provider: 'test-provider',
       modelName: 'test-image',
     });
-    expect(mocks.insertGeneratedImageFileMock.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(mocks.persistGeneratedImageMock.mock.invocationCallOrder[0]).toBeLessThan(
       reportUsage.mock.invocationCallOrder[0] ?? Infinity,
     );
   });
@@ -125,7 +122,7 @@ describe('generate image tool', () => {
 
     expect(reportUsage).toHaveBeenCalledTimes(1);
     expect(mocks.generateImageWithBillingMock).toHaveBeenCalledTimes(1);
-    expect(mocks.insertGeneratedImageFileMock).toHaveBeenCalledTimes(1);
+    expect(mocks.persistGeneratedImageMock).toHaveBeenCalledTimes(1);
   });
 
   it('allows only one generation call per answer, even after a success', async () => {
@@ -160,7 +157,7 @@ describe('generate image tool', () => {
 
     expect(result).toEqual({ error: 'The image could not be generated.' });
     expect(reportUsage).not.toHaveBeenCalled();
-    expect(mocks.uploadGeneratedImageMock).not.toHaveBeenCalled();
+    expect(mocks.persistGeneratedImageMock).not.toHaveBeenCalled();
     expect(generatedFileIds).toEqual([]);
   });
 

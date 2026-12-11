@@ -10,9 +10,8 @@ import { z } from 'zod';
 
 import {
   getImageSize,
-  insertGeneratedImageFile,
   loadInputImages,
-  uploadGeneratedImage,
+  persistGeneratedImage,
 } from '@/app/(authed)/(chat-bot)/image-generation/generated-image-service';
 import { TOOL_NAMES } from '@/types/tool-names';
 import { parseJsonRecord } from '@/utils/chat/tool-result-parsing';
@@ -129,8 +128,7 @@ export function buildGenerateImageTool({
 
       const fileId = `file_${cnanoid()}`;
       const imageBuffer = Buffer.from(image, 'base64');
-      await uploadGeneratedImage({ fileId, imageBuffer });
-      await insertGeneratedImageFile({ fileId, imageBuffer, userId });
+      await persistGeneratedImage({ fileId, imageBuffer, userId });
 
       options?.reportUsage?.({
         modelId: model.id,
