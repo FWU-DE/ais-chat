@@ -19,7 +19,7 @@ Teachers and students chat with assistants, characters and learning scenarios th
 
 ## Acceptance criteria
 
-The **AI badge** is a small badge with the text "AI" at the bottom-right of the avatar image (see `image-3.png`). The **AI text label** is the text "KI-SIMULIERT", in small uppercase, beneath the name (see `image-2.png`). An **AI-labeled custom chat** is an assistant, character or learning scenario whose saved categories include `historical-figures`. The edit view is the exception: it uses the categories currently selected in the form (AC-8, AC-22, AC-23).
+The **AI badge** is a small badge with the text "AI" at the bottom-right of the avatar image (see [AI badge screenshot](images/ai-label-historical-figures-image-3.png)). The **AI text label** is the text "KI-SIMULIERT", in small uppercase, beneath the name (see [AI text label screenshot](images/ai-label-historical-figures-image-2.png)). An **AI-labeled custom chat** is an assistant, character or learning scenario whose saved categories include `historical-figures`. The edit view is the exception: it uses the categories currently selected in the form (AC-8, AC-22, AC-23).
 
 Avatar badge:
 
@@ -56,7 +56,7 @@ Shared chat languages:
 
 Dropdown description:
 
-- AC-17: Given a dropdown option that has a description, when the dropdown is open, the description is shown in smaller, muted text beneath the option text and is aligned with it (see `image.png`).
+- AC-17: Given a dropdown option that has a description, when the dropdown is open, the description is shown in smaller, muted text beneath the option text and is aligned with it (see [dropdown description screenshot](images/ai-label-historical-figures-image-1.png)).
 - AC-18: Given a dropdown option that has no description, when the dropdown is open, the option looks as it does today.
 - AC-19: Given the category dropdown in the edit view or in the overview filter, when it is open, the option "Historische Persönlichkeiten & Zeitzeugen" shows the description "(KI-Kennzeichnung in Chat und Übersicht)".
 - AC-20: Given an option with a description, when a screen-reader user focuses the option, the description is announced along with the option text.
@@ -89,8 +89,3 @@ Dropdown description:
 - Exception: the avatar image in the chat header never gets the badge, because the "KI-SIMULIERT" text label next to it already marks the chat as AI-simulated (AC-7).
 - All views except the edit view use the saved categories. The edit view uses the current, possibly unsaved category selection, so authors see the effect right away (AC-22).
 - Applies to assistants, characters and learning scenarios alike.
-
-## Open questions
-
-- Confirm the dropdown description wording "(KI-Kennzeichnung in Chat und Übersicht)" (non-blocking; can be changed in translations).
-- Confirm the translations of "KI-SIMULIERT" for `fr`, `it`, `ru`, `ar` (non-blocking).
