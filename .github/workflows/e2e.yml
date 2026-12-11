@@ -100,6 +100,22 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Cache turbo build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo
+          key: turbo-e2e-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            turbo-e2e-${{ runner.os }}-
+
+      # Build in the background while the services start; each start step waits for its build.
+      - name: Build app and admin in background
+        run: |
+          for app in ais-chat-app ais-chat-admin; do
+            # set +e: the exit code must be written even if the build fails
+            (set +e; pnpm --filter "$app" build:envless; echo $? > "/tmp/build-$app.exit") > "/tmp/build-$app.log" 2>&1 &
+          done
+
       - name: Cache Playwright browsers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: playwright-cache
@@ -174,18 +190,12 @@ jobs:
       - name: Run migrations and seed database (if applicable)
         run: pnpm --filter @ais-chat/shared db:migrate && pnpm --filter @ais-chat/shared db:seed
 
-      - name: Cache turbo build cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .turbo
-          key: turbo-e2e-${{ runner.os }}-${{ github.sha }}
-          restore-keys: |
-            turbo-e2e-${{ runner.os }}-
-
-      # Build and start the app the same way as in the prod container (Next.js standalone)
+      # Start the app the same way as in the prod container (Next.js standalone)
       - name: Start application
         run: |
-          pnpm --filter ais-chat-app build:envless
+          until [ -s /tmp/build-ais-chat-app.exit ]; do sleep 1; done
+          cat /tmp/build-ais-chat-app.log
+          [ "$(cat /tmp/build-ais-chat-app.exit)" = 0 ]
           cd apps/chat-bot
           mkdir -p .next/standalone/apps/chat-bot/.next
           cp -a .next/static .next/standalone/apps/chat-bot/.next/
@@ -202,7 +212,9 @@ jobs:
 
       - name: Start admin application
         run: |
-          pnpm --filter ais-chat-admin build:envless
+          until [ -s /tmp/build-ais-chat-admin.exit ]; do sleep 1; done
+          cat /tmp/build-ais-chat-admin.log
+          [ "$(cat /tmp/build-ais-chat-admin.exit)" = 0 ]
           cd apps/admin
           mkdir -p .next/standalone/apps/admin/.next
           cp -a .next/static .next/standalone/apps/admin/.next/
