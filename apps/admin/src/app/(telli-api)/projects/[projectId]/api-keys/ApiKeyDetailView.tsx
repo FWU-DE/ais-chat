@@ -124,7 +124,7 @@ export function ApiKeyDetailView({ projectId, apiKey, mode }: ApiKeyDetailViewPr
           name: data.name.trim(),
           state: data.state,
           limitInCent: data.limitInCent,
-          expiresAt: data.expiresAt ?? undefined,
+          expiresAt: data.expiresAt ?? null,
         });
         toast.success('API-Schlüssel erfolgreich aktualisiert');
       }
