@@ -14,7 +14,7 @@ import { CaretDownIcon, InfoIcon, MagnifyingGlassIcon, XCircleIcon } from '@phos
 import type { ServerActionResult } from '@shared/actions/server-action-result';
 import type { EntityType } from '@shared/entities/entity-types';
 import { OverviewFilter, overviewFilterSchema } from '@shared/overview-filter';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Chip } from '@ui/components/chip';
 import { useTranslations } from 'next-intl';
 import React from 'react';
@@ -98,17 +98,10 @@ export default function EntityOverview<T extends OverviewEntity>({
     enabled: isActiveFilterResolved,
     placeholderData: keepPreviousData,
   });
-  const queryClient = useQueryClient();
-  const setEntities = React.useCallback(
-    (update: (previous: T[]) => T[]) =>
-      queryClient.setQueryData<T[]>(queryKey, (previous) => previous && update(previous)),
-    [queryClient, queryKey],
-  );
-  const handleToggleFavorite = useOverviewFavoriteToggle({
+  const handleToggleFavorite = useOverviewFavoriteToggle<T>({
     entityType,
     activeFilter,
-    entities,
-    setEntities,
+    queryKey,
   });
   const [sortBy, setSortBy] = useSessionStorageState(
     `overview-sort-${entityType}`,

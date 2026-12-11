@@ -45,13 +45,24 @@ const entities: FavoriteTestEntity[] = [
   },
 ];
 
-// Wait for the tab's list to load, otherwise a late response can overwrite optimistic changes.
+function waitForServerAction(page: Page) {
+  return page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      response.request().headers()['next-action'] !== undefined,
+  );
+}
+
+// Until the tab's list is loaded, the overview still shows the previous tab's list.
 async function openOverviewTab(page: Page, overviewPath: string, tab: 'mine' | 'favorites') {
   await page.goto(overviewPath);
   await page.waitForURL(overviewPath);
   await page.waitForLoadState('networkidle');
-  await page.getByTestId(`filter-tab-${tab}`).click();
-  await page.waitForLoadState('networkidle');
+  const tabButton = page.getByTestId(`filter-tab-${tab}`);
+  if ((await tabButton.getAttribute('aria-pressed')) !== 'true') {
+    await Promise.all([waitForServerAction(page), tabButton.click()]);
+  }
+  await expect(tabButton).toHaveAttribute('aria-pressed', 'true');
 }
 
 function cardByName(page: Page, name: string) {
@@ -60,14 +71,7 @@ function cardByName(page: Page, name: string) {
 
 // The UI updates optimistically, so wait for the server action before navigating or reloading.
 async function clickAndWaitForSave(page: Page, button: Locator) {
-  await Promise.all([
-    page.waitForResponse(
-      (response) =>
-        response.request().method() === 'POST' &&
-        response.request().headers()['next-action'] !== undefined,
-    ),
-    button.click(),
-  ]);
+  await Promise.all([waitForServerAction(page), button.click()]);
 }
 
 for (const entity of entities) {
