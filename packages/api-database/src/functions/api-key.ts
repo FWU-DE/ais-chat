@@ -3,8 +3,12 @@ import { and, eq, getTableColumns, inArray } from 'drizzle-orm';
 
 import { db } from '../db';
 import {
-  ApiKeyInsertModel,
+  type ApiKey,
+  type ApiKeyCreateInput,
   apiKeyTable,
+  type ApiKeyUpdateInput,
+  type ApiKeyWithPlainKey,
+  type ApiKeyWithSecrets,
   llmModelApiKeyMappingTable,
   llmModelTable,
   projectTable,
@@ -13,12 +17,26 @@ import { cnanoid } from '../utils';
 import { type ApiKeyValidationResult, checkApiKeyUsable } from './api-key-validation';
 import { dbGetProjectById } from './projects';
 
-export async function dbCreateJustTheApiKey(
-  apiKey: Omit<ApiKeyInsertModel, 'secretHash' | 'keyId'>,
-) {
+function stripSecrets(apiKeyWithSecrets: ApiKeyWithSecrets): ApiKey {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { keyId, secretHash, ...apiKey } = apiKeyWithSecrets;
+  return apiKey;
+}
+
+export async function dbCreateJustTheApiKey({
+  name,
+  projectId,
+  state,
+  limitInCent,
+  expiresAt,
+}: ApiKeyCreateInput): Promise<ApiKeyWithPlainKey> {
   const apiKeyRecord = await createApiKeyRecord();
   const apiKeyToInsert = {
-    ...apiKey,
+    name,
+    projectId,
+    state,
+    limitInCent,
+    expiresAt,
     secretHash: apiKeyRecord.secretHash,
     keyId: apiKeyRecord.keyId,
   };
@@ -27,7 +45,7 @@ export async function dbCreateJustTheApiKey(
   if (insertedApiKey === undefined) {
     throw new Error('Could not create api key');
   }
-  return { ...insertedApiKey, plainKey: apiKeyRecord.fullKey };
+  return { ...stripSecrets(insertedApiKey), plainKey: apiKeyRecord.fullKey };
 }
 
 export async function dbCreateApiKey({
@@ -93,8 +111,9 @@ export async function dbCreateApiKey({
   });
 }
 
-export async function dbGetAllApiKeysByProjectId(projectId: string) {
-  return await db.select().from(apiKeyTable).where(eq(apiKeyTable.projectId, projectId));
+export async function dbGetAllApiKeysByProjectId(projectId: string): Promise<ApiKey[]> {
+  const apiKeys = await db.select().from(apiKeyTable).where(eq(apiKeyTable.projectId, projectId));
+  return apiKeys.map(stripSecrets);
 }
 
 export async function dbGetApiKeysByProjectId(projectId: string) {
@@ -187,13 +206,17 @@ export async function dbGetApiKeyById({ apiKeyId }: { apiKeyId: string }) {
   return (await db.select().from(apiKeyTable).where(eq(apiKeyTable.id, apiKeyId)))[0];
 }
 
-export async function dbGetApiKey(projectId: string, apiKeyId: string) {
-  return (
+export async function dbGetApiKey(
+  projectId: string,
+  apiKeyId: string,
+): Promise<ApiKey | undefined> {
+  const apiKey = (
     await db
       .select()
       .from(apiKeyTable)
       .where(and(eq(apiKeyTable.id, apiKeyId), eq(apiKeyTable.projectId, projectId)))
   )[0];
+  return apiKey && stripSecrets(apiKey);
 }
 
 export async function dbDeleteApiKey(apiKeyId: string) {
@@ -319,13 +342,8 @@ export async function dbSetApiKeysForModel(modelId: string, apiKeyIds: string[])
 export async function dbUpdateApiKey(
   projectId: string,
   apiKeyId: string,
-  updates: {
-    name?: string;
-    state?: 'active' | 'inactive' | 'deleted';
-    limitInCent?: number;
-    expiresAt?: Date | null;
-  },
-) {
+  { name, state, limitInCent, expiresAt }: ApiKeyUpdateInput,
+): Promise<ApiKey> {
   return await db.transaction(async (tx) => {
     // First verify the API key exists and belongs to the project
     const existingApiKey = await tx
@@ -341,7 +359,7 @@ export async function dbUpdateApiKey(
     // Update the API key with provided values
     const [updatedApiKey] = await tx
       .update(apiKeyTable)
-      .set(updates)
+      .set({ name, state, limitInCent, expiresAt })
       .where(eq(apiKeyTable.id, apiKeyId))
       .returning();
 
@@ -349,9 +367,6 @@ export async function dbUpdateApiKey(
       throw new Error('Failed to update API key');
     }
 
-    // Return the updated API key without sensitive fields
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { keyId, secretHash, ...apiKey } = updatedApiKey;
-    return apiKey;
+    return stripSecrets(updatedApiKey);
   });
 }

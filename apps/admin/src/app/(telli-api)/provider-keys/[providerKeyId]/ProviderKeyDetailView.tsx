@@ -1,5 +1,6 @@
 'use client';
 
+import type { LlmProviderKeyWithModels } from '@ais-chat/api-database';
 import { llmModelSettingsSchema } from '@ais-chat/api-database/llm-model';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { TrashSimpleIcon } from '@phosphor-icons/react';
@@ -17,7 +18,6 @@ import { z } from 'zod';
 import { FormErrorDisplay } from '@/components/FormErrorDisplay';
 import { createJsonStringSchema } from '@/components/utils/json-schema';
 import { ROUTES } from '@/consts/routes';
-import type { ProviderKey } from '@/types/provider-key';
 
 import {
   createProviderKeyAction,
@@ -64,7 +64,7 @@ export function ProviderKeyDetailView({
   providerKey,
   mode,
 }: {
-  providerKey?: ProviderKey;
+  providerKey?: LlmProviderKeyWithModels;
   mode: 'create' | 'edit';
 }) {
   const router = useRouter();
