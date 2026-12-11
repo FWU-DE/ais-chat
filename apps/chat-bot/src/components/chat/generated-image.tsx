@@ -11,8 +11,8 @@ import { isImageFile } from '@/utils/files/generic';
 import { bakeAiBadge } from '@/utils/images/bake-ai-badge';
 
 const ATTACHMENT_PREFIX = 'attachment://';
-const IMAGE_WIDTH = 200;
-const IMAGE_HEIGHT = 200;
+const IMAGE_WIDTH = 270;
+const IMAGE_HEIGHT = 270;
 const MAX_ALT_LENGTH = 200;
 
 function getFileIdFromAttachmentSrc(src: string): string | undefined {
@@ -110,11 +110,12 @@ export function GeneratedImage({ src, alt }: { src: string | undefined; alt?: st
       <Image
         src={displaySrc}
         alt={getGeneratedImageAlt(alt, t('generated-image-alt'))}
+        data-generated-image=""
         data-generated-image-source={sourceSrc}
         width={IMAGE_WIDTH}
         height={IMAGE_HEIGHT}
         loading="eager"
-        className="h-auto w-[200px] max-w-full rounded-enterprise-md object-contain"
+        className="h-auto w-[270px] max-w-full rounded-enterprise-md object-contain"
         unoptimized
       />
     </span>

@@ -66,13 +66,13 @@ function mockBakedImage() {
 describe('getGeneratedImageSrc', () => {
   it('maps an attachment reference to the scaled-image route of that file', () => {
     expect(getGeneratedImageSrc('attachment://file_abc')).toBe(
-      '/api/files/file_abc/scaled-image?width=200&height=200',
+      '/api/files/file_abc/scaled-image?width=270&height=270',
     );
   });
 
   it('keeps an encoded file ID encoded once', () => {
     expect(getGeneratedImageSrc('attachment://file%2Fa%20b')).toBe(
-      '/api/files/file%2Fa%20b/scaled-image?width=200&height=200',
+      '/api/files/file%2Fa%20b/scaled-image?width=270&height=270',
     );
   });
 
@@ -163,7 +163,7 @@ describe('GeneratedImage', () => {
     await flushEffects();
 
     const image = container.querySelector('img[alt="Generiertes Bild"]');
-    expect(image?.getAttribute('src')).toContain('/api/files/file_abc/scaled-image?width=200');
+    expect(image?.getAttribute('src')).toContain('/api/files/file_abc/scaled-image?width=270');
     expect(logError).toHaveBeenCalledWith('Failed to bake AI badge into generated image', error);
   });
 
