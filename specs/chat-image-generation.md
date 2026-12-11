@@ -158,7 +158,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - Any image of the conversation can be a reference image, with at most 4 per call (not just the last 4).
 - The LLM is instructed to always show the generated image. There is no fallback if it doesn't.
 - The AI activity step appears only once the tool has finished, like all other tools. The answer shows no text or placeholder while the image is being generated.
-- The AI marker works as on the image generation page, and that implementation is reused where possible.
+- The AI marker works as on the image generation page, and that implementation is reused where possible. It is baked into the image on display too, so the copied image matches what is shown.
 - The stored generated image has no AI marker. This keeps the marker from being copied into new images that use it as a reference image. It also leaves room to make the marker optional later.
 - The LLM can call the image generation tool once per answer, whether the call succeeds or fails. This is simpler than counting only successful calls, and rules out repeated charges. The cost is that a fixable error, such as a wrong file ID, ends the attempt for that answer.
 - The safety model is out of scope. The image generation tool doesn't run a safety check.

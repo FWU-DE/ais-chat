@@ -39,7 +39,7 @@ never carry the flag and keep their plain URLs.
 
 ## AI marker
 
-- On display the marker is an overlay (`GeneratedImage` in `components/chat/generated-image.tsx`).
+- On display the marker is baked into the image like on the image generation page: `GeneratedImage` in `components/chat/generated-image.tsx` shows the `bakeAiBadge` result of the full-size scaled image.
 - In exports it is baked into the image: copy, the Word downloads and generated documents use
   `bakeGeneratedImageDataUrl` (`utils/files/generated-image-references.ts`), which draws the badge
   with `bakeAiBadge`.
