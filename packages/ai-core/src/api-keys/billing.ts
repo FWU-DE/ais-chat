@@ -7,7 +7,7 @@ import {
 } from '@ais-chat/api-database';
 import {
   calculatePriceInCentByTextModelAndUsage,
-  TOKEN_AMOUNT_PER_PRICE,
+  calculatePriceInCentByUnitsAndPrices,
 } from '@ais-chat/api-database/llm-model';
 
 import type { AiModel as TextAiModel, TokenUsage } from '../chat/types';
@@ -30,19 +30,24 @@ function calculatePriceInCentByImageModelAndUsage({
 }) {
   // These prices are in cent per 1 million tokens
   // Newer models include "image tokens" in their price metadata, which we calculate by multiplying the number of input/output image tokens with the input/outputImageTokenPriceInCentPer1MillionTokens.
-  const inputTextTokenPrice =
-    usage.input_text_tokens * priceMetadata.inputTextTokenPriceInCentPer1MillionTokens;
-  const inputImageTokenPrice =
-    usage.input_image_tokens * priceMetadata.inputImageTokenPriceInCentPer1MillionTokens;
-  const outputTextTokenPrice =
-    (usage.output_text_tokens ?? 0) * priceMetadata.outputTextTokenPriceInCentPer1MillionTokens;
-  const outputImageTokenPrice =
-    usage.output_image_tokens * priceMetadata.outputImageTokenPriceInCentPer1MillionTokens;
-
-  return (
-    (inputTextTokenPrice + inputImageTokenPrice + outputTextTokenPrice + outputImageTokenPrice) /
-    TOKEN_AMOUNT_PER_PRICE
-  );
+  return calculatePriceInCentByUnitsAndPrices([
+    {
+      units: usage.input_text_tokens,
+      priceInCentPer1MillionUnits: priceMetadata.inputTextTokenPriceInCentPer1MillionTokens,
+    },
+    {
+      units: usage.input_image_tokens,
+      priceInCentPer1MillionUnits: priceMetadata.inputImageTokenPriceInCentPer1MillionTokens,
+    },
+    {
+      units: usage.output_text_tokens ?? 0,
+      priceInCentPer1MillionUnits: priceMetadata.outputTextTokenPriceInCentPer1MillionTokens,
+    },
+    {
+      units: usage.output_image_tokens,
+      priceInCentPer1MillionUnits: priceMetadata.outputImageTokenPriceInCentPer1MillionTokens,
+    },
+  ]);
 }
 
 /** Calculates speech generation cost from the provider-reported character usage. */
@@ -53,9 +58,12 @@ export function calculatePriceInCentBySpeechModelAndUsage({
   priceMetadata: { priceInCentPer1MillionCharacters: number };
   usage: SpeechUsage;
 }): number {
-  return (
-    (usage.characters * priceMetadata.priceInCentPer1MillionCharacters) / TOKEN_AMOUNT_PER_PRICE
-  );
+  return calculatePriceInCentByUnitsAndPrices([
+    {
+      units: usage.characters,
+      priceInCentPer1MillionUnits: priceMetadata.priceInCentPer1MillionCharacters,
+    },
+  ]);
 }
 
 // TODO: Re-enable when embedding billing is implemented
