@@ -148,6 +148,13 @@
       "when": 1795691146501,
       "tag": "0020_jsonb_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796760231048,
+      "tag": "0021_rename_token_price_metadata_fields",
+      "breakpoints": true
     }
   ]
 }

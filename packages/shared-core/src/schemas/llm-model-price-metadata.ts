@@ -20,7 +20,7 @@ const cachePriceShape = {
   cacheWriteTokenPriceInCentPer1MillionTokens: price.optional(),
 };
 
-export const currentLlmModelPriceMetadataVariants = [
+export const llmModelPriceMetadataVariants = [
   z
     .object({
       type: z.literal('text'),
@@ -64,69 +64,20 @@ export const currentLlmModelPriceMetadataVariants = [
     .strict(),
 ] as const;
 
-// Legacy text prices are stored in tenths of a cent per 1M tokens.
-// Rounding keeps `211.2 / 10` from yielding `21.119999999999997`.
-const fromTenthsOfCent = (value: number) => Number((value / 10).toPrecision(12));
-
-const legacyLlmModelPriceMetadataVariants = [
-  z
-    .object({
-      type: z.literal('text'),
-      completionTokenPrice: z.number(),
-      promptTokenPrice: z.number(),
-      ...cachePriceShape,
-    })
-    .strict()
-    .transform(({ completionTokenPrice, promptTokenPrice, ...rest }) => ({
-      ...rest,
-      completionTokenPriceInCentPer1MillionTokens: fromTenthsOfCent(completionTokenPrice),
-      promptTokenPriceInCentPer1MillionTokens: fromTenthsOfCent(promptTokenPrice),
-    })),
-  z
-    .object({ type: z.literal('embedding'), promptTokenPrice: z.number() })
-    .strict()
-    .transform(({ type, promptTokenPrice }) => ({
-      type,
-      promptTokenPriceInCentPer1MillionTokens: fromTenthsOfCent(promptTokenPrice),
-    })),
-  z
-    .object({ type: z.literal('safety'), promptTokenPrice: z.number() })
-    .strict()
-    .transform(({ type, promptTokenPrice }) => ({
-      type,
-      promptTokenPriceInCentPer1MillionTokens: fromTenthsOfCent(promptTokenPrice),
-    })),
-  z
-    .object({
-      type: z.literal('image'),
-      inputTextTokenPrice: z.number(),
-      inputImageTokenPrice: z.number(),
-      outputTextTokenPrice: z.number(),
-      outputImageTokenPrice: z.number(),
-    })
-    .strict()
-    .transform((metadata) => ({
-      type: metadata.type,
-      inputTextTokenPriceInCentPer1MillionTokens: metadata.inputTextTokenPrice,
-      inputImageTokenPriceInCentPer1MillionTokens: metadata.inputImageTokenPrice,
-      outputTextTokenPriceInCentPer1MillionTokens: metadata.outputTextTokenPrice,
-      outputImageTokenPriceInCentPer1MillionTokens: metadata.outputImageTokenPrice,
-    })),
-  // Gemini flash TTS models were once priced per token (`inputTextTokenPrice`,
-  // `outputAudioTokenPrice`). Mapping them to price 0 keeps these models loadable from the database.
-  z
-    .object({
-      type: z.literal('speech'),
-      inputTextTokenPrice: z.number(),
-      outputAudioTokenPrice: z.number(),
-    })
-    .strict()
-    .transform(({ type }) => ({ type, priceInCentPer1MillionCharacters: 0 })),
-] as const;
+// Gemini flash TTS models were once priced per token (`inputTextTokenPrice`,
+// `outputAudioTokenPrice`). Mapping them to price 0 keeps these models loadable from the database.
+const legacySpeechVariant = z
+  .object({
+    type: z.literal('speech'),
+    inputTextTokenPrice: z.number(),
+    outputAudioTokenPrice: z.number(),
+  })
+  .strict()
+  .transform(({ type }) => ({ type, priceInCentPer1MillionCharacters: 0 }));
 
 export const llmModelPriceMetadataSchema = z.union([
-  ...currentLlmModelPriceMetadataVariants,
-  ...legacyLlmModelPriceMetadataVariants,
+  ...llmModelPriceMetadataVariants,
+  legacySpeechVariant,
 ]);
 
 export type LlmModelPriceMetadata = z.infer<typeof llmModelPriceMetadataSchema>;
