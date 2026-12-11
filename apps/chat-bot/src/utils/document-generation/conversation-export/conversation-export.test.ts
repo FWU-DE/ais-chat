@@ -181,6 +181,21 @@ describe('createConversationExportMessages with generated images', () => {
     expect(messages[0]?.images).toEqual([]);
   });
 
+  it('does not append a generated image the answer does not refer to', () => {
+    const messages = createConversationExportMessages({
+      messages: [{ id: 'message-1', role: 'assistant', content: 'Nur Text' }],
+      fileMapping: new Map([
+        [
+          'message-1',
+          [{ id: 'image-1', name: 'generated.png', metadata: { generatedImage: true } }],
+        ],
+      ]),
+      imageUrl: (file) => `/preview/${file.id}`,
+    });
+
+    expect(messages[0]?.images).toEqual([]);
+  });
+
   it('still appends uploaded images that are not referenced in the content', () => {
     const messages = createConversationExportMessages({
       messages: [{ id: 'message-1', role: 'assistant', content: 'Antwort' }],
