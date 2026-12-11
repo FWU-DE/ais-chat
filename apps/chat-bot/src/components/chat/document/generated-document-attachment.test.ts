@@ -13,6 +13,7 @@ const bakeGeneratedImage = vi.fn(async (url: string, size: number) => `baked:${s
 describe('createImageReferences', () => {
   it('bakes the AI marker into generated images at the requested size', async () => {
     const references = await createImageReferences({
+      content: '![](attachment://file_gen)',
       size: 240,
       fileMapping: new Map([
         [
@@ -33,6 +34,7 @@ describe('createImageReferences', () => {
     bakeGeneratedImage.mockClear();
 
     const references = await createImageReferences({
+      content: '![](attachment://file_upload)',
       size: 1000,
       messageFileMapping: new Map([
         [
@@ -59,6 +61,7 @@ describe('createImageReferences', () => {
     bakeGeneratedImage.mockClear();
 
     const references = await createImageReferences({
+      content: '![](attachment://file_unflagged)',
       size: 240,
       fileMapping: new Map([
         ['message-1', [{ id: 'file_unflagged', name: 'generated_image_1.png', metadata: null }]],
@@ -72,8 +75,28 @@ describe('createImageReferences', () => {
     );
   });
 
+  it('does not bake a generated image the document does not refer to', async () => {
+    bakeGeneratedImage.mockClear();
+
+    const references = await createImageReferences({
+      content: 'Nur Text ohne Bild',
+      size: 240,
+      fileMapping: new Map([
+        [
+          'message-1',
+          [{ id: 'file_other', name: 'generated.png', metadata: { generatedImage: true } }],
+        ],
+      ]),
+      bakeGeneratedImage,
+    });
+
+    expect(bakeGeneratedImage).not.toHaveBeenCalled();
+    expect(references.size).toBe(0);
+  });
+
   it('skips non-image files', async () => {
     const references = await createImageReferences({
+      content: 'Nur Text',
       size: 240,
       fileMapping: new Map([['message-1', [{ id: 'file_doc', name: 'Notes.pdf' }]]]),
       bakeGeneratedImage,

@@ -43,19 +43,24 @@ function withImageSize(url: string, size: number) {
 }
 
 export async function createImageReferences({
+  content,
   size,
   fileMapping,
   messageFileMapping,
   bakeGeneratedImage,
 }: {
+  content: string;
   size: number;
   fileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>;
   messageFileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>;
   bakeGeneratedImage: (url: string, size: number) => Promise<string>;
 }): Promise<DocumentImageReferences> {
+  // Only images the document refers to are fetched, so unrelated images cannot fail the download.
   const imageFiles = [...(fileMapping?.values() ?? []), ...(messageFileMapping?.values() ?? [])]
     .flat()
-    .filter((file) => isImageFile(file.name));
+    .filter(
+      (file) => isImageFile(file.name) && content.includes(getDocumentAttachmentReference(file.id)),
+    );
 
   const entries = await Promise.all(
     imageFiles.map(async (file) => {
@@ -98,6 +103,7 @@ export function GeneratedDocumentAttachment({
           document.content,
           document.format,
           await createImageReferences({
+            content: document.content,
             size: document.format === 'pptx' ? PPTX_IMAGE_SIZE : DEFAULT_IMAGE_SIZE,
             fileMapping,
             messageFileMapping,
