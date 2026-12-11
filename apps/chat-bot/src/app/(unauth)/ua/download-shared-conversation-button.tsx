@@ -10,11 +10,11 @@ import type { ConversationDownloadFile } from '@/components/chat/conversation-do
 import { useToast } from '@/components/common/toast';
 import Spinner from '@/components/icons/spinner';
 import { type ChatMessage as Message } from '@/types/chat';
-import { downloadFileFromBlob } from '@/utils/files/blob-download';
 import {
   createConversationExportMessages,
   formatConversationExport,
-} from '@/utils/files/conversation-export';
+} from '@/utils/document-generation/conversation-export/conversation-export';
+import { downloadFileFromBlob } from '@/utils/files/blob-download';
 
 type DownloadConversationButtonProps = {
   conversationMessages: Message[];
@@ -55,7 +55,7 @@ export async function fetchSharedConversationDownload({
       : sharedConversationName !== undefined
         ? `${currentDate}-Dialog über ${sharedConversationName}.docx`
         : 'AIS-chat-Konversation.docx';
-  const { markdownToDocxBlob } = await import('@/utils/files/markdown-docx');
+  const { markdownToDocxBlob } = await import('@/utils/document-generation/docx/docx-builder');
   return {
     blob: await markdownToDocxBlob(
       formatConversationExport({

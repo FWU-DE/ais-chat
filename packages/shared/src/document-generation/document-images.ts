@@ -1,6 +1,21 @@
+import type { Root } from 'mdast';
+import { visit } from 'unist-util-visit';
+
 const MAX_DOCUMENT_IMAGE_SIZE = 240;
 
 export type DocumentImageReferences = ReadonlyMap<string, string>;
+
+// Get all image targets used in the Markdown, so only those uploads are loaded.
+export function getReferencedImageSources(root: Root) {
+  const sources = new Set<string>();
+  visit(root, 'image', (node) => {
+    sources.add(node.url);
+  });
+  visit(root, 'definition', (node) => {
+    sources.add(node.url);
+  });
+  return sources;
+}
 
 export function getDocumentAttachmentReference(fileId: string) {
   return `attachment://${encodeURIComponent(fileId)}`;

@@ -1,7 +1,6 @@
+import { getCodeTitle, PLOT_LANGUAGE } from '@shared/plot/code-block-meta';
 import type { Element, Root } from 'hast';
 import { visit } from 'unist-util-visit';
-
-import { getCodeTitle, PLOT_LANGUAGE } from '@/utils/code-blocks';
 
 export const JSXGRAPH_PLOT_HNAME = 'jsxgraph-plot';
 

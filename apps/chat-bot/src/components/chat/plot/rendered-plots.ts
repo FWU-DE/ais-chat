@@ -1,4 +1,4 @@
-import type { PlotSpec } from '@/utils/plot/plot-spec';
+import type { PlotSpec } from '@shared/plot/plot-spec';
 
 const renderedPlots = new Map<string, Set<SVGSVGElement>>();
 

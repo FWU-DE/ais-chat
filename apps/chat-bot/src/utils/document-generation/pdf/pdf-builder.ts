@@ -1,14 +1,15 @@
+import {
+  arrayBufferToBase64,
+  type DocumentImageReferences,
+  getReferencedImageSources,
+  loadDocumentImage,
+} from '@shared/document-generation/document-images';
 import type { Root } from 'mdast';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 
-import {
-  arrayBufferToBase64,
-  type DocumentImageReferences,
-  loadDocumentImage,
-} from './document-images';
-import { getReferencedImageSources, MAX_PLOTS, renderDocumentPlots } from './document-markdown';
-import type { PdfDocumentReference } from './generated-document';
+import type { PdfDocumentReference } from '..';
+import { MAX_PLOTS, renderDocumentPlots } from '../document-plots/render-document-plots';
 
 // This is an endpoint instead of a server action, because the default limit of server actions
 // is 1 MB, which is not enough for larger documents with images/plots.

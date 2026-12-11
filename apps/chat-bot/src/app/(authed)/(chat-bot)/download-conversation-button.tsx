@@ -11,11 +11,11 @@ import {
 } from '@/components/chat/conversation-download-context';
 import { useToast } from '@/components/common/toast';
 import Spinner from '@/components/icons/spinner';
-import { downloadFileFromBlob } from '@/utils/files/blob-download';
 import {
   createConversationExportMessages,
   formatConversationExport,
-} from '@/utils/files/conversation-export';
+} from '@/utils/document-generation/conversation-export/conversation-export';
+import { downloadFileFromBlob } from '@/utils/files/blob-download';
 import { cn } from '@/utils/tailwind';
 
 type DownloadConversationButtonProps = {
@@ -46,7 +46,7 @@ export async function fetchConversationDownload({
   const createdAtISOString = createdAt.toISOString();
   const gptName = characterName ?? 'AIS.chat';
   const conversationName = conversationTitle ?? 'Konversation';
-  const { markdownToDocxBlob } = await import('@/utils/files/markdown-docx');
+  const { markdownToDocxBlob } = await import('@/utils/document-generation/docx/docx-builder');
   return {
     blob: await markdownToDocxBlob(
       formatConversationExport({

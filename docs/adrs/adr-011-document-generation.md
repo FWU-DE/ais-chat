@@ -1,20 +1,20 @@
-# ADR-011: File Generation in the Chat
+# ADR-011: Document Generation in the Chat
 
 - **Date:** 2026-12-09
 - **Status:** PDF via Gotenberg, PPTX via PptxGenJS, and DOCX and HTML implemented
 - **Ticket:** TD-1541
 - **Scope:** DOCX, PDF, HTML, and PPTX; ODT is not generated (see Decision)
 - **Implementation:** Structure, processes, and details are documented in
-  [file-generation.md](../concepts/file-generation.md). This document records what was decided,
+  [document-generation.md](../concepts/document-generation.md). This document records what was decided,
   why, and which alternatives were rejected.
 
 ## Context
 
-On request, the chatbot should provide files such as worksheets, summaries, and teaching materials.
-The file is displayed below the message with a download button.
+On request, the chatbot should provide documents such as worksheets, summaries, and teaching materials.
+The document is displayed below the message with a download button.
 
 The LLM provides the content as Markdown or, for interactive HTML, as a complete HTML document.
-The file is generated when the download button is clicked and is currently not stored.
+The document is generated when the download button is clicked and is currently not stored.
 
 ## Decision
 
@@ -115,7 +115,7 @@ Advantages:
 Disadvantages:
 
 - not purely client-side
-- LibreOffice requires large images, temporary files, and process limits
+- LibreOffice requires large images, temporary documents, and process limits
 - Collabora is probably oversized for pure conversion
 - requires an additional service or binary
 
@@ -217,7 +217,7 @@ PptxGenJS is implemented. The following alternatives were evaluated:
 | ---------------- | ----------------------------------------------------------------------------------------- |
 | PptxGenJS        | runs in the browser, maintained, masters and placeholders; no text flow, no OMML formulas |
 | `officegen`      | no longer maintained                                                                      |
-| `pptx-automizer` | Node only, works with template files; does not fit client-side generation                 |
+| `pptx-automizer` | Node only, works with template documents; does not fit client-side generation             |
 | `OfficeCLI`      | see below; server component, not a replacement for the slide mapper                       |
 | Pandoc           | built-in slide splitting and OMML formulas, but requires a binary, server path, and GPL   |
 | Marp CLI         | standard PPTX consists of images of the slides; editable mode is experimental             |
@@ -250,7 +250,7 @@ OMML approach (see Decisions) makes Pandoc and OfficeCLI less necessary in this 
 - **Slides as images rejected:** Rendering each slide as an HTML image (the Marp standard) would avoid
   layout code, but the text would not be editable in PowerPoint.
 - **Editable formulas instead of formula images:** Teachers should be able to modify formulas in PowerPoint.
-  For this purpose, OMML is written into the slide XML files afterward. Formula images would be more
+  For this purpose, OMML is written into the slide XML documents afterward. Formula images would be more
   robust and would not require XML post-processing, but they would not be editable. `mathml2omml` converts
   MathML to OMML, but not Markdown, so custom code is required for this.
 - **One master design:** There is one master design that can be customized in PowerPoint. To allow the
@@ -258,9 +258,9 @@ OMML approach (see Decisions) makes Pandoc and OfficeCLI less necessary in this 
 
 ### ODT
 
-**ODT is not generated:** Since generating ODT files would involve considerable additional effort
+**ODT is not generated:** Since generating ODT documents would involve considerable additional effort
 (either a custom parser or another container with LibreOffice or a similar tool), it was decided that
-it is sufficient for users to generate a DOCX file, which can then be saved as an ODT file.
+it is sufficient for users to generate a DOCX document, which can then be saved as an ODT document.
 
 Alternatives:
 

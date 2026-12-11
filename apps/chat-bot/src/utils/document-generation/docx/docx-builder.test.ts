@@ -8,19 +8,19 @@ const { renderPlotImageMock, waitForPlotActivationMock, activateLivePlotsMock, r
     restoreMock: vi.fn(),
   }));
 
-vi.mock('./plot-image', () => ({
+vi.mock('../document-plots/plot-image', () => ({
   renderPlotImage: renderPlotImageMock,
   waitForPlotActivation: waitForPlotActivationMock,
 }));
 vi.mock('@/components/chat/plot/live-plots', () => ({
   activateLivePlots: activateLivePlotsMock,
 }));
-vi.mock('@/utils/files/document-images', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/utils/files/document-images')>()),
+vi.mock('@shared/document-generation/document-images', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@shared/document-generation/document-images')>()),
   loadDocumentImage: vi.fn(),
 }));
 
-const { markdownToDocxBlob } = await import('./markdown-docx');
+const { markdownToDocxBlob } = await import('./docx-builder');
 
 async function convert(markdown: string[]) {
   const blob = await markdownToDocxBlob({ markdownBlocks: markdown.map((m) => ({ markdown: m })) });

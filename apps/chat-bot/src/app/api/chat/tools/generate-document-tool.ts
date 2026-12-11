@@ -1,59 +1,29 @@
 import { toolParameters } from '@ais-chat/ai-core/chat/tool-parameters';
 import type { ToolCall, ToolOutcome } from '@ais-chat/ai-core/chat/types';
-import { z } from 'zod';
-
-import { TOOL_NAMES } from '@/types/tool-names';
-import { parseJsonRecord } from '@/utils/chat/tool-result-parsing';
-import { createFileName } from '@/utils/files/file-name';
 import {
   GENERATED_DOCUMENT_FORMATS,
   MAX_FILE_NAME_LENGTH,
-} from '@/utils/files/generated-document-format';
+} from '@shared/document-generation/constants';
+import { createFileName } from '@shared/document-generation/document-file-name';
+import {
+  generateDocumentArgsSchema,
+  MAX_DOCUMENT_CONTENT_LENGTH,
+  parseGenerateDocumentArguments,
+} from '@shared/document-generation/generate-document-tool-call-helper';
+
+import { TOOL_NAMES } from '@/types/tool-names';
 
 import { buildGenerateDocumentGuidelines } from './generate-document-description';
 import { parseGenericPersistedToolResult } from './parse-persisted-tool-result';
 import type { ToolActivity, ToolDefinition, ToolRegistration } from './types';
 
-const MAX_DOCUMENT_CONTENT_LENGTH = 100_000;
 const FALLBACK_FILE_NAME = 'Dokument';
-const COMPLETE_HTML_DOCUMENT_PATTERN =
-  /^\s*<!doctype\s+html\b[\s\S]*<html[\s>][\s\S]*<\/html>\s*$/i;
 
 // FORMAT_GUIDELINES in the system prompt ask for horizontal rules, which contradicts this for pdf.
 // Placed at the start of the description and the content parameter, otherwise models follow the
 // system prompt
 export const NO_HORIZONTAL_RULES_IN_PDF =
   'Never use horizontal rules (---) in the content of a pdf, even though other answers use them.';
-
-export const generateDocumentArgsSchema = z
-  .object({
-    format: z.enum(GENERATED_DOCUMENT_FORMATS),
-    title: z.string().trim().min(1).max(MAX_FILE_NAME_LENGTH),
-    content: z.string().trim().min(1).max(MAX_DOCUMENT_CONTENT_LENGTH),
-  })
-  .superRefine(({ format, content }, context) => {
-    if (format === 'html' && !COMPLETE_HTML_DOCUMENT_PATTERN.test(content)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['content'],
-        message: 'HTML content must be a complete document starting with <!doctype html>.',
-      });
-    }
-  });
-
-export function getGeneratedDocumentData(
-  toolCalls: readonly ToolCall[] | undefined,
-  toolCallId: string,
-) {
-  const toolCall = toolCalls?.find(
-    (call) => call.id === toolCallId && call.name === TOOL_NAMES.generateDocument,
-  );
-  if (toolCall === undefined) {
-    return undefined;
-  }
-  const parsed = generateDocumentArgsSchema.safeParse(parseJsonRecord(toolCall.arguments));
-  return parsed.success ? parsed.data : undefined;
-}
 
 export type GenerateDocumentToolResult = {
   status: 'created';
@@ -62,12 +32,12 @@ export type GenerateDocumentToolResult = {
 
 export const generateDocumentActivity: ToolActivity<GenerateDocumentToolResult> = {
   createStep: (toolCall: ToolCall) => {
-    const parsed = generateDocumentArgsSchema.safeParse(parseJsonRecord(toolCall.arguments));
-    if (!parsed.success) {
+    const document = parseGenerateDocumentArguments(toolCall.arguments);
+    if (document === undefined) {
       return { kind: 'tool', id: toolCall.id, tool: TOOL_NAMES.generateDocument };
     }
 
-    const { format, title, content } = parsed.data;
+    const { format, title, content } = document;
     return {
       kind: 'tool',
       id: toolCall.id,

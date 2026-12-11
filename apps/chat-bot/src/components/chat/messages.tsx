@@ -3,7 +3,7 @@ import { WebSource } from '@shared/db/types';
 
 import type { AiActivityStep } from '@/types/ai-activity';
 import { type ChatStatus, type UIMessage } from '@/types/chat';
-import type { SharedChatDocumentContext } from '@/utils/files/generated-document';
+import type { SharedChatDocumentContext } from '@/utils/document-generation';
 
 import { ChatBox, type MessageFileModel } from './chat-box';
 import LoadingAnimation from './loading-animation';

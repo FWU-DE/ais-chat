@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
+import { parsePlotSpec, type PlotSpec } from '@shared/plot/plot-spec';
 import type JXG from 'jsxgraph';
 import { describe, expect, it, vi } from 'vitest';
-
-import { parsePlotSpec, type PlotSpec } from '@/utils/plot/plot-spec';
 
 import { applyInteractionOptions, createBoard } from './jsxgraph-board';
 

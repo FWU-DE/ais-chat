@@ -1,7 +1,7 @@
 import { JSDOM } from 'jsdom';
 import { describe, expect, it, vi } from 'vitest';
 
-import { createGeneratedDocumentBlob } from './generated-document';
+import { createGeneratedDocumentBlob } from '.';
 
 const MARKDOWN = `# Arbeitsblatt Bruchrechnen
 
