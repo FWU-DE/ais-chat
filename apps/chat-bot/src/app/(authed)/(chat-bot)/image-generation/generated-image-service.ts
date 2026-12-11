@@ -8,7 +8,7 @@ import { dbInsertFile } from '@shared/db/functions/files';
 import { dbInsertConversationUsage } from '@shared/db/functions/token-usage';
 import { logError } from '@shared/logging';
 import { constructNewMessageEvent, sendRabbitmqEvent } from '@shared/rabbitmq';
-import { uploadFileToS3 } from '@shared/s3';
+import { deleteFileFromS3, uploadFileToS3 } from '@shared/s3';
 import type { ImageAspectRatioPreset } from '@shared/utils/chat';
 
 import type { getUser } from '@/auth/utils';
@@ -107,23 +107,11 @@ export async function generateImageWithUsage({
   }
 }
 
-export async function uploadGeneratedImage({
-  fileId,
-  imageBuffer,
-}: {
-  fileId: string;
-  imageBuffer: Buffer;
-}) {
-  const key = `message_attachments/${fileId}`;
-  await uploadFileToS3({
-    key,
-    body: imageBuffer,
-    contentType: 'image/png',
-  });
-  return key;
-}
-
-export async function insertGeneratedImageFile({
+/**
+ * Stores a generated image in S3 and records its file row. If the row cannot be written, the
+ * uploaded object is deleted so no file exists without a row. Returns the storage key.
+ */
+export async function persistGeneratedImage({
   fileId,
   imageBuffer,
   userId,
@@ -132,11 +120,21 @@ export async function insertGeneratedImageFile({
   imageBuffer: Buffer;
   userId: string;
 }) {
-  await dbInsertFile({
-    id: fileId,
-    name: `generated_image_${Date.now()}.png`,
-    size: imageBuffer.length,
-    type: 'image/png',
-    userId,
-  });
+  const key = `message_attachments/${fileId}`;
+  await uploadFileToS3({ key, body: imageBuffer, contentType: 'image/png' });
+  try {
+    await dbInsertFile({
+      id: fileId,
+      name: `generated_image_${Date.now()}.png`,
+      size: imageBuffer.length,
+      type: 'image/png',
+      userId,
+    });
+  } catch (error) {
+    await deleteFileFromS3({ key }).catch((cleanupError) =>
+      logError('Error deleting orphaned generated image object:', cleanupError),
+    );
+    throw error;
+  }
+  return key;
 }

@@ -32,9 +32,8 @@ import { checkProductAccess } from '@/utils/vidis/access';
 import {
   generateImageWithUsage,
   getImageSize,
-  insertGeneratedImageFile,
   loadInputImages,
-  uploadGeneratedImage,
+  persistGeneratedImage,
 } from './generated-image-service';
 
 export interface ImageGenerationParams {
@@ -183,10 +182,8 @@ export async function handleImageGeneration({
     const imageBuffer = Buffer.from(image, 'base64');
     const fileId = `file_${cnanoid()}`;
 
-    generatedImageKey = await uploadGeneratedImage({ fileId, imageBuffer });
+    generatedImageKey = await persistGeneratedImage({ fileId, imageBuffer, userId });
     generatedFileId = fileId;
-
-    await insertGeneratedImageFile({ fileId, imageBuffer, userId });
 
     // Store generated image as assistant message
     const assistantMessage = await dbInsertChatContent({
