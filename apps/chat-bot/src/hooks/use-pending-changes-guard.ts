@@ -1,6 +1,5 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
 
 type NavigationIntent = () => void;
@@ -44,7 +43,6 @@ export function usePendingChangesGuard({
   hasPendingChanges,
   onBeforePageLeave,
 }: UsePendingChangesGuardProps) {
-  const queryClient = useQueryClient();
   const hasPendingChangesRef = useRef(hasPendingChanges);
   const pendingIntentRef = useRef<NavigationIntent | null>(null);
   const onBeforePageLeaveRef = useRef(onBeforePageLeave);
@@ -149,13 +147,10 @@ export function usePendingChangesGuard({
       // Fallback for traversals that cannot be held back (e.g. a repeated back press, or
       // browsers without the Navigation API, such as Safari before 26.2).
       if (hasPendingChangesRef.current) {
-        // the overview may have loaded before the save finished
-        void onBeforePageLeaveRef
-          .current()
-          .finally(() => queryClient.invalidateQueries({ queryKey: ['entity-overview'] }));
+        void onBeforePageLeaveRef.current();
       }
     };
-  }, [queryClient]);
+  }, []);
 
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {

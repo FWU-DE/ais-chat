@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 
-const ENTRY_ID_STATE_KEY = '__editorEntryId';
+const ENTRY_ID_STATE_KEY = '__forceReloadEntryId';
 
 // Lives as long as the document, so a hard reload starts empty while client-side navigation keeps it.
 const entryIdsMarkedInThisDocument = new Set<string>();
