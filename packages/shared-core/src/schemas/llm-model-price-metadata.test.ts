@@ -92,3 +92,33 @@ describe('llmModelPriceMetadataSchema legacy token prices', () => {
     ).toBe(false);
   });
 });
+
+describe('llmModelPriceMetadataSchema price precision', () => {
+  const text = {
+    type: 'text',
+    promptTokenPriceInCentPer1MillionTokens: 1,
+    completionTokenPriceInCentPer1MillionTokens: 2,
+  };
+
+  it('accepts prices with up to five decimals', () => {
+    for (const price of [0.00001, 4.4, 33.44, 21.25, 3000]) {
+      expect(
+        llmModelPriceMetadataSchema.safeParse({
+          ...text,
+          promptTokenPriceInCentPer1MillionTokens: price,
+        }).success,
+      ).toBe(true);
+    }
+  });
+
+  it('rejects prices with more than five decimals', () => {
+    for (const price of [0.000001, 4.123456]) {
+      expect(
+        llmModelPriceMetadataSchema.safeParse({
+          ...text,
+          promptTokenPriceInCentPer1MillionTokens: price,
+        }).success,
+      ).toBe(false);
+    }
+  });
+});

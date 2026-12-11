@@ -8,17 +8,24 @@ import { z } from 'zod';
 // variant and dropping the rest via Zod's default strip-unknown behavior.
 //
 // All token prices are in cent per 1M tokens.
+
+// Costs are calculated on prices scaled to integers to avoid floating point errors,
+// so a price may have at most `log10(PRICE_SCALE)` decimals.
+export const PRICE_SCALE = 100_000;
+
+const price = z.number().multipleOf(1 / PRICE_SCALE);
+
 const cachePriceShape = {
-  cachedPromptTokenPriceInCentPer1MillionTokens: z.number().optional(),
-  cacheWriteTokenPriceInCentPer1MillionTokens: z.number().optional(),
+  cachedPromptTokenPriceInCentPer1MillionTokens: price.optional(),
+  cacheWriteTokenPriceInCentPer1MillionTokens: price.optional(),
 };
 
 export const currentLlmModelPriceMetadataVariants = [
   z
     .object({
       type: z.literal('text'),
-      completionTokenPriceInCentPer1MillionTokens: z.number(),
-      promptTokenPriceInCentPer1MillionTokens: z.number(),
+      completionTokenPriceInCentPer1MillionTokens: price,
+      promptTokenPriceInCentPer1MillionTokens: price,
       ...cachePriceShape,
     })
     .strict(),
@@ -31,28 +38,28 @@ export const currentLlmModelPriceMetadataVariants = [
   z
     .object({
       type: z.literal('image'),
-      inputTextTokenPriceInCentPer1MillionTokens: z.number(),
-      inputImageTokenPriceInCentPer1MillionTokens: z.number(),
-      outputTextTokenPriceInCentPer1MillionTokens: z.number(),
-      outputImageTokenPriceInCentPer1MillionTokens: z.number(),
+      inputTextTokenPriceInCentPer1MillionTokens: price,
+      inputImageTokenPriceInCentPer1MillionTokens: price,
+      outputTextTokenPriceInCentPer1MillionTokens: price,
+      outputImageTokenPriceInCentPer1MillionTokens: price,
     })
     .strict(),
   z
     .object({
       type: z.literal('embedding'),
-      promptTokenPriceInCentPer1MillionTokens: z.number(),
+      promptTokenPriceInCentPer1MillionTokens: price,
     })
     .strict(),
   z
     .object({
       type: z.literal('safety'),
-      promptTokenPriceInCentPer1MillionTokens: z.number(),
+      promptTokenPriceInCentPer1MillionTokens: price,
     })
     .strict(),
   z
     .object({
       type: z.literal('speech'),
-      priceInCentPer1MillionCharacters: z.number(),
+      priceInCentPer1MillionCharacters: price,
     })
     .strict(),
 ] as const;

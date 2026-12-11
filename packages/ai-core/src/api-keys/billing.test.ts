@@ -147,6 +147,40 @@ describe('speech billing', () => {
   });
 });
 
+describe('billing precision', () => {
+  it('bills speech without floating point noise', () => {
+    const result = calculatePriceInCentBySpeechModelAndUsage({
+      priceMetadata: { priceInCentPer1MillionCharacters: 4.4 },
+      usage: { characters: 167 },
+    });
+
+    expect(result).toBe(0.0007348);
+  });
+
+  it('bills token-based image generation without floating point noise', async () => {
+    const imageModel = {
+      id: 'model-789',
+      priceMetadata: {
+        type: 'image',
+        inputTextTokenPriceInCentPer1MillionTokens: 4.4,
+        inputImageTokenPriceInCentPer1MillionTokens: 33.44,
+        outputTextTokenPriceInCentPer1MillionTokens: 1.7,
+        outputImageTokenPriceInCentPer1MillionTokens: 21.25,
+      },
+    } as AiModel;
+    mockDbCreateImageGenerationUsage.mockResolvedValue(undefined as never);
+
+    const result = await billImageGenerationUsageToApiKey('api-key', imageModel, {
+      input_text_tokens: 168,
+      input_image_tokens: 21,
+      output_text_tokens: 3,
+      output_image_tokens: 7,
+    });
+
+    expect(result).toBe(0.00159529);
+  });
+});
+
 describe('billTextGenerationUsageToApiKey', () => {
   const usage = {
     promptTokens: 1_000_000,
