@@ -3,11 +3,6 @@ import {
   type DocumentImageReferences,
   getDocumentAttachmentReference,
 } from '@shared/document-generation/document-images';
-import {
-  arrayBufferToBase64,
-  type DocumentImageReferences,
-  getDocumentAttachmentReference,
-} from '@shared/document-generation/document-images';
 
 import aiBadge from '@/assets/ai-badge.png';
 import type { ConversationDownloadFile } from '@/components/chat/conversation-download-context';
@@ -15,11 +10,6 @@ import { MAX_SCALED_IMAGE_DIMENSION } from '@/const';
 import { bakeAiBadge } from '@/utils/images/bake-ai-badge';
 
 import { isImageFile } from './generic';
-import {
-  arrayBufferToBase64,
-  type DocumentImageReferences,
-  getDocumentAttachmentReference,
-} from '@shared/document-generation/document-images';
 
 function blobToDataUrl(blob: Blob) {
   return blob
