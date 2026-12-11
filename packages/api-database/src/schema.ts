@@ -1,5 +1,6 @@
 import {
   boolean,
+  customType,
   doublePrecision,
   index,
   integer,
@@ -17,9 +18,21 @@ import { LlmModelProviderSettings, LlmProviderKeySettings } from './llm-model';
 import {
   ImageGenerationConfig,
   LlmModelPriceMetadata,
+  llmModelPriceMetadataSchema,
   ReasoningConfig,
   SpeechConfig,
 } from './types';
+
+// Validates on read, so legacy price shapes are normalized and invalid rows fail loudly instead
+// of producing wrong costs. The column stays plain jsonb.
+const priceMetadataColumn = customType<{
+  data: LlmModelPriceMetadata;
+  driverData: unknown;
+}>({
+  dataType: () => 'jsonb',
+  toDriver: (value) => JSON.stringify(value),
+  fromDriver: (value) => llmModelPriceMetadataSchema.parse(value),
+});
 
 export const projectTable = pgTable('project', {
   id: text('id').primaryKey(),
@@ -39,7 +52,7 @@ export const llmModelTable = pgTable('llm_model', {
   description: text('description').notNull().default(''),
   setting: jsonb('settings').$type<LlmModelProviderSettings>().notNull(),
   useBifrost: boolean('use_bifrost').notNull().default(true),
-  priceMetadata: jsonb('price_metadata').$type<LlmModelPriceMetadata>().notNull(),
+  priceMetadata: priceMetadataColumn('price_metadata').notNull(),
   createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
   supportedImageFormats: jsonb('supported_image_formats').$type<string[]>().notNull().default([]),
   imageGenerationConfig: jsonb('image_generation_config').$type<ImageGenerationConfig>(),

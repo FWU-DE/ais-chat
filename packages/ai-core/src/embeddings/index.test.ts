@@ -32,7 +32,7 @@ describe('generateEmbeddingsWithBilling', () => {
     provider: 'ionos',
     priceMetadata: {
       type: 'embedding',
-      promptTokenPrice: 10,
+      promptTokenPriceInCentPer1MillionTokens: 10,
     },
   } as AiModel;
 
