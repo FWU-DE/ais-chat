@@ -95,6 +95,9 @@ export function buildGenerateImageTool({
       return { error: 'An image was already requested for this answer.' };
     }
     hasBeenCalled = true;
+    if (options?.abortSignal?.aborted) {
+      return { error: 'The image could not be generated.' };
+    }
 
     const parsedArgs = generateImageArgsSchema.safeParse(args);
     if (!parsedArgs.success) {

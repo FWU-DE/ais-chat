@@ -25,6 +25,7 @@ const buildToolsOutput = {
       parameters: toolParameters({}),
     },
   ],
+  generatedFileIds: [] as string[],
 };
 
 const mocks = vi.hoisted(() => ({
@@ -489,6 +490,33 @@ describe('sendChatMessage', () => {
         }),
       ]),
     );
+  });
+
+  it('links an image stored before a failed generation to the fallback message', async () => {
+    buildToolsOutput.generatedFileIds.push('file_generated');
+    mocks.runAgentLoopMock.mockImplementationOnce(
+      ({ onError }: Parameters<typeof runAgentLoop>[0]) => {
+        void onError(new Error('provider exploded'), {
+          usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+          priceInCents: 1,
+          modelUsages: [],
+        });
+      },
+    );
+
+    const { sendChatMessage } = await import('./chat-service');
+    const result = await sendChatMessage({
+      conversationId: conversation.id,
+      messages,
+      modelId: mainModel.id,
+      user: createUser(),
+    });
+    await collectStream(result.stream);
+
+    expect(mocks.linkFilesToConversationMock).toHaveBeenCalledWith(
+      expect.objectContaining({ fileIds: ['file_generated'] }),
+    );
+    buildToolsOutput.generatedFileIds.length = 0;
   });
 
   it('persists usage that was already billed when the generation fails', async () => {

@@ -537,13 +537,7 @@ export async function sendChatMessage({
 
     await dbInsertChatContentBatch(messagesToInsert);
 
-    if (tools.generatedFileIds.length > 0) {
-      await linkFilesToConversation({
-        fileIds: tools.generatedFileIds,
-        conversationMessageId: assistantMessageId,
-        conversationId: activeConversation.id,
-      });
-    }
+    await linkGeneratedFiles();
 
     if (messages.length <= 2 || activeConversation.name === null) {
       const chatTitle = await getChatTitle({
@@ -561,6 +555,17 @@ export async function sendChatMessage({
     await persistUsage({ usage, priceInCents, modelUsages });
   }
 
+  async function linkGeneratedFiles() {
+    if (tools.generatedFileIds.length === 0) {
+      return;
+    }
+    await linkFilesToConversation({
+      fileIds: tools.generatedFileIds,
+      conversationMessageId: assistantMessageId,
+      conversationId: activeConversation.id,
+    });
+  }
+
   async function persistEmptyAssistantMessage() {
     await dbInsertChatContent({
       id: assistantMessageId,
@@ -572,6 +577,7 @@ export async function sendChatMessage({
       conversationId: activeConversation.id,
       isLegacyAggregatedContent: false,
     });
+    await linkGeneratedFiles();
   }
 
   runAgentLoop({
