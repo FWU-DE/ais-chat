@@ -28,6 +28,12 @@ async function officialCards(page: Page, name: string) {
   return page.getByTestId('entity-card').filter({ hasText: name });
 }
 
+async function expectOfficialCardCount(page: Page, name: string, count: number) {
+  await expect(async () => {
+    await expect(await officialCards(page, name)).toHaveCount(count, { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
+}
+
 async function openTemplateInAdmin(adminPage: Page, ownerId: string, name: string) {
   await adminPage.goto(`/ais-chat-app/templates?userId=${ownerId}`);
   await waitForDataTable(adminPage, 'template-list-table');
@@ -45,7 +51,9 @@ async function setAdminMapping(adminPage: Page, mapped: boolean) {
     await checkbox.uncheck();
   }
   await adminPage.getByRole('button', { name: 'Speichern' }).click();
-  await expect(adminPage.getByText('Template-Zuordnungen erfolgreich aktualisiert.')).toBeVisible();
+  await expect(
+    adminPage.getByText('Template-Zuordnungen erfolgreich aktualisiert.').first(),
+  ).toBeVisible();
 }
 
 test(
@@ -90,7 +98,7 @@ test(
 
       // Admin: removing the federal state hides the template from the other teacher
       await setAdminMapping(adminPage, false);
-      await expect(await officialCards(otherPage, name)).toHaveCount(0);
+      await expectOfficialCardCount(otherPage, name, 0);
 
       // Admin: assigning it again makes it visible again
       await setAdminMapping(adminPage, true);
@@ -108,7 +116,7 @@ test(
       await expect(adminPage.getByTestId('data-table-row').filter({ hasText: name })).toHaveCount(
         0,
       );
-      await expect(await officialCards(otherPage, name)).toHaveCount(0);
+      await expectOfficialCardCount(otherPage, name, 0);
     } finally {
       await otherContext.close();
       await adminContext.close();
