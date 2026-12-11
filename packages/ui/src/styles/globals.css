@@ -58,8 +58,10 @@
     --accent: #f1f5f9ff;
     --accent-foreground: #0f172aff;
 
-    --destructive: #ef4444ff;
+    --destructive: #d53d3dff; /* at least 4.5:1 on white, e.g. for the required field asterisk */
     --destructive-foreground: #f8fafcff;
+
+    --placeholder: #617187ff; /* at least 4.5:1 on white */
 
     --success: #02a59bff;
     --success-foreground: #ffffff;
@@ -105,6 +107,8 @@
 
     --destructive: #7f1d1dff;
     --destructive-foreground: #f8fafcff;
+
+    --placeholder: #94a3b8ff;
 
     --success: #2dd4bf;
     --success-foreground: #042f2e;
@@ -190,6 +194,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-placeholder: var(--placeholder);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

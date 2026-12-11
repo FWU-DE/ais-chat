@@ -19,6 +19,7 @@ import { federalStateDisclaimers, VERSION } from '@/components/modals/const';
 import ProductAccessModal from '@/components/modals/product-access';
 import TermsConditionsModal from '@/components/modals/terms-conditions-initial';
 import AppSidebar from '@/components/navigation/sidebar/app-sidebar';
+import { SkipToContentLink } from '@/components/navigation/skip-to-content-link';
 import { FederalStateProvider } from '@/components/providers/federal-state-provider';
 import { LlmModelsProvider } from '@/components/providers/llm-model-provider';
 import { UserSettingsProvider } from '@/components/providers/user-settings-provider';
@@ -83,6 +84,7 @@ export default async function ChatLayout({ children }: { children: React.ReactNo
               initialModelName={user.lastUsedModel ?? defaultModelName}
               defaultModelName={defaultModelName}
             >
+              <SkipToContentLink />
               <AppSidebar user={user} federalState={federalState} />
               <ApplicationLayout
                 userAndContext={userAndContext}

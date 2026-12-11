@@ -3,6 +3,7 @@
 import { BoxArrowDownIcon } from '@phosphor-icons/react';
 import { formatDateToDayMonthYear } from '@shared/utils/date';
 import { Button } from '@ui/components/button';
+import { LabelTooltip } from '@ui/components/tooltip';
 import { useTranslations } from 'next-intl';
 import React from 'react';
 
@@ -121,43 +122,30 @@ export default function DownloadSharedConversationButton({
     }
   }
 
-  if (primaryButton) {
-    return (
-      <Button
-        variant={showText ? 'outline' : 'ghost'}
-        size={showText ? 'default' : 'icon-round'}
-        className="text-primary"
-        title={tCommon('conversation-download')}
-        onClick={handleDownload}
-        disabled={disabled}
-      >
-        <div className="flex items-center gap-1">
-          {isLoading ? (
-            <Spinner className="p-2 size-8" />
-          ) : (
-            <BoxArrowDownIcon className="size-6 text-primary" />
-          )}
-          {showText && tCommon('conversation-download')}
-        </div>
-      </Button>
-    );
-  }
+  const label = tCommon('conversation-download');
+  const content = (
+    <>
+      {isLoading ? (
+        <Spinner className="p-2 size-8" />
+      ) : (
+        <BoxArrowDownIcon className="size-6 text-primary" aria-hidden="true" />
+      )}
+      {showText && label}
+    </>
+  );
 
-  return (
+  const button = (
     <Button
       variant={showText ? 'outline' : 'ghost'}
       size={showText ? 'default' : 'icon-round'}
       className="text-primary"
-      title={tCommon('conversation-download')}
+      aria-label={showText ? undefined : label}
       onClick={handleDownload}
       disabled={disabled}
     >
-      {isLoading ? (
-        <Spinner className="p-2 size-8" />
-      ) : (
-        <BoxArrowDownIcon className="size-6 text-primary" />
-      )}
-      {showText && tCommon('conversation-download')}
+      {primaryButton ? <div className="flex items-center gap-1">{content}</div> : content}
     </Button>
   );
+
+  return showText ? button : <LabelTooltip label={label}>{button}</LabelTooltip>;
 }

@@ -23,23 +23,38 @@ import { UserModel } from '@shared/auth/user-model';
 import { HELP_MODE_ASSISTANT_ID } from '@shared/db/const';
 import { FederalStateModel } from '@shared/federal-states/types';
 import { Button } from '@ui/components/button';
+import { LabelTooltip } from '@ui/components/tooltip';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import LogoWithName from '@/assets/logo-with-name.svg';
 
 import { AppMenuItem } from './app-menu-item';
 import { ChatHistory } from './chat-history';
+import { isSidebarFocusLost } from './collapsible-sidebar';
 type AppSidebarProps = {
   federalState: FederalStateModel;
   user: UserModel;
 };
 
 export function AppSidebar({ federalState, user }: AppSidebarProps) {
-  const { toggleSidebar, open } = useSidebar();
+  const { toggleSidebar, open, isMobile } = useSidebar();
   const t = useTranslations('sidebar');
   const [sidebarContentEl, setSidebarContentEl] = useState<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const wasOpenRef = useRef(open);
+
+  // The header toggle button disappears when the sidebar opens. Continue with the focus at the
+  // start of the sidebar instead of letting the browser drop it somewhere in the page.
+  // On mobile the sheet dialog manages the focus itself.
+  useEffect(() => {
+    const wasOpen = wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!isMobile && !wasOpen && open && isSidebarFocusLost()) {
+      closeButtonRef.current?.focus();
+    }
+  }, [open, isMobile]);
 
   return (
     <Sidebar>
@@ -49,16 +64,19 @@ export function AppSidebar({ federalState, user }: AppSidebarProps) {
             <Link href="/" aria-hidden="true" tabIndex={-1} className="mr-auto rounded">
               <LogoWithName className="h-7 text-primary" />
             </Link>
-            <Button
-              variant="toggle"
-              size="icon-round"
-              className="text-primary -mt-1"
-              onClick={toggleSidebar}
-              aria-label={open ? t('aria.close-sidebar') : t('aria.open-sidebar')}
-              aria-expanded={open}
-            >
-              <SidebarSimpleIcon className="size-6" />
-            </Button>
+            <LabelTooltip label={open ? t('aria.close-sidebar') : t('aria.open-sidebar')}>
+              <Button
+                ref={closeButtonRef}
+                variant="toggle"
+                size="icon-round"
+                className="text-primary -mt-1"
+                onClick={toggleSidebar}
+                aria-label={open ? t('aria.close-sidebar') : t('aria.open-sidebar')}
+                aria-expanded={open}
+              >
+                <SidebarSimpleIcon className="size-6" aria-hidden="true" />
+              </Button>
+            </LabelTooltip>
           </div>
         </SidebarHeader>
         <SidebarContent ref={setSidebarContentEl}>
