@@ -333,13 +333,17 @@ export function LearningScenarioEdit({
   const showShareInfo =
     (isSchoolShared || isCommunityShared || hasLinkAccess) && !learningScenario.suspended;
 
-  const saveBeforeLeave = useCallback(async (): Promise<void> => {
+  const saveBeforeLeave = useCallback(async (): Promise<boolean> => {
     if (!isDirty) {
-      return;
+      return true;
     }
 
-    await flushAutoSave();
-  }, [flushAutoSave, isDirty]);
+    const isSaved = await flushAutoSave();
+    if (!isSaved) {
+      toast.error(tToast('edit-toast-error'));
+    }
+    return isSaved;
+  }, [flushAutoSave, isDirty, toast, tToast]);
 
   const { guardNavigation } = usePendingChangesGuard({
     hasPendingChanges: isDirty,
@@ -375,9 +379,12 @@ export function LearningScenarioEdit({
     } else {
       toast.error(tToast('delete-toast-error'));
     }
-    guardNavigation(() => {
-      router.push('/learning-scenarios');
-    });
+    guardNavigation(
+      () => {
+        router.push('/learning-scenarios');
+      },
+      { discardPendingChanges: deleteResult.success },
+    );
   };
 
   const handleFileUploaded = async (data: { id: string; name: string; file: File }) => {

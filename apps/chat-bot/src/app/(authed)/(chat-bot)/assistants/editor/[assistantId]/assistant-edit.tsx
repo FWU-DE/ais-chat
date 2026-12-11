@@ -317,13 +317,17 @@ export function AssistantEdit({
   const showShareInfo =
     (isSchoolShared || isCommunityShared || hasLinkAccess) && !assistant.suspended;
 
-  const saveBeforeLeave = useCallback(async (): Promise<void> => {
+  const saveBeforeLeave = useCallback(async (): Promise<boolean> => {
     if (!isDirty) {
-      return;
+      return true;
     }
 
-    await flushAutoSave();
-  }, [flushAutoSave, isDirty]);
+    const isSaved = await flushAutoSave();
+    if (!isSaved) {
+      toast.error(t('toasts.edit-toast-error'));
+    }
+    return isSaved;
+  }, [flushAutoSave, isDirty, toast, t]);
 
   const { guardNavigation } = usePendingChangesGuard({
     hasPendingChanges: isDirty,
@@ -360,9 +364,12 @@ export function AssistantEdit({
     if (!deleteResult.success) {
       toast.error(t('toasts.delete-toast-error'));
     }
-    guardNavigation(() => {
-      router.push('/assistants');
-    });
+    guardNavigation(
+      () => {
+        router.push('/assistants');
+      },
+      { discardPendingChanges: deleteResult.success },
+    );
   };
 
   const handleFileUploaded = async (data: { id: string; name: string; file: File }) => {
