@@ -23,13 +23,14 @@ export async function getChatReplyHtml(content: HTMLElement): Promise<string> {
     Array.from(clone.querySelectorAll<HTMLImageElement>('img[data-generated-image]')).map(
       async (image) => {
         try {
-          const source = new URL(image.src);
+          const source = new URL(image.dataset.generatedImageSource ?? '', image.baseURI);
           source.searchParams.set('width', String(MAX_SCALED_IMAGE_DIMENSION));
           source.searchParams.set('height', String(MAX_SCALED_IMAGE_DIMENSION));
           const blob = await bakeAiBadge(source.toString(), aiBadge.src);
           image.src = await blobToDataUrl(blob);
           image.removeAttribute('srcset');
           image.removeAttribute('data-generated-image');
+          image.removeAttribute('data-generated-image-source');
         } catch {
           image.remove();
         }

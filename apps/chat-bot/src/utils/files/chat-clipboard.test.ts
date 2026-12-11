@@ -23,7 +23,7 @@ describe('getChatReplyHtml', () => {
 
   it('keeps a generated image as a data URL with the AI badge baked in', async () => {
     const content = contentOf(
-      '<p>Hier:</p><img data-generated-image="" alt="Generiertes Bild" src="/api/files/file_abc/scaled-image?width=200&amp;height=200" srcset="/x 2x">',
+      '<p>Hier:</p><img data-generated-image="" data-generated-image-source="/api/files/file_abc/scaled-image?width=1000&amp;height=1000" alt="Generiertes Bild" src="blob:http://localhost/abc" srcset="/x 2x">',
     );
 
     const html = await getChatReplyHtml(content);
@@ -37,13 +37,14 @@ describe('getChatReplyHtml', () => {
     expect(image?.getAttribute('src')).toMatch(/^data:image\/png;base64,/);
     expect(image?.hasAttribute('srcset')).toBe(false);
     expect(image?.hasAttribute('data-generated-image')).toBe(false);
+    expect(image?.hasAttribute('data-generated-image-source')).toBe(false);
     expect(image?.getAttribute('alt')).toBe('Generiertes Bild');
   });
 
   it('removes a generated image when it cannot be baked', async () => {
     mocks.bakeAiBadge.mockRejectedValue(new Error('load failed'));
     const content = contentOf(
-      '<p>Text</p><img data-generated-image="" src="/api/files/file_abc/scaled-image?width=200&amp;height=200">',
+      '<p>Text</p><img data-generated-image="" data-generated-image-source="/api/files/file_abc/scaled-image?width=1000&amp;height=1000" src="blob:http://localhost/abc">',
     );
 
     const html = await getChatReplyHtml(content);
