@@ -53,16 +53,17 @@ function waitForServerAction(page: Page) {
   );
 }
 
-// Until the tab's list is loaded, the overview still shows the previous tab's list.
 async function openOverviewTab(page: Page, overviewPath: string, tab: 'mine' | 'favorites') {
   await page.goto(overviewPath);
   await page.waitForURL(overviewPath);
-  await page.waitForLoadState('networkidle');
   const tabButton = page.getByTestId(`filter-tab-${tab}`);
+  // The selected tab is restored from session storage after hydration.
+  await expect(page.getByTestId('entity-list')).toHaveAttribute('aria-busy', 'false');
   if ((await tabButton.getAttribute('aria-pressed')) !== 'true') {
-    await Promise.all([waitForServerAction(page), tabButton.click()]);
+    await tabButton.click();
   }
   await expect(tabButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('entity-list')).toHaveAttribute('aria-busy', 'false');
 }
 
 function cardByName(page: Page, name: string) {

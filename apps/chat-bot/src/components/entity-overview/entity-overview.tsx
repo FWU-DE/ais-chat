@@ -88,7 +88,12 @@ export default function EntityOverview<T extends OverviewEntity>({
     () => ['entity-overview', entityType, activeFilter],
     [entityType, activeFilter],
   );
-  const { data: entities = [] } = useQuery({
+  const {
+    data: entities = [],
+    isPending,
+    isFetching,
+    isPlaceholderData,
+  } = useQuery({
     queryKey,
     queryFn: async () => {
       const result = await fetchEntities(activeFilter);
@@ -295,7 +300,13 @@ export default function EntityOverview<T extends OverviewEntity>({
         </div>
 
         <div className="pb-6">
-          <div className="flex flex-col gap-2 w-full py-1">
+          {/* Until the tab's list is loaded, the previous tab's list is shown and must not be edited. */}
+          <div
+            className="flex flex-col gap-2 w-full py-1"
+            aria-busy={isPending || isFetching}
+            inert={isPlaceholderData}
+            data-testid="entity-list"
+          >
             {visibleEntities.map((entity) =>
               renderItem(entity, (isFavorite) => handleToggleFavorite(entity.id, isFavorite)),
             )}
