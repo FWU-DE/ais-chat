@@ -142,7 +142,7 @@ export function BifrostSyncPanel() {
   }
 
   return (
-    <Card id="bifrost-sync">
+    <Card>
       <CardHeader>
         <CardTitle>{text.title}</CardTitle>
         <CardDescription>{text.description}</CardDescription>
