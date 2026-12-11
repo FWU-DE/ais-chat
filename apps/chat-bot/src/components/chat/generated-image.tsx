@@ -9,6 +9,7 @@ const IMAGE_WIDTH = 200;
 const IMAGE_HEIGHT = 200;
 const AI_BADGE_SIZE = 56;
 const AI_BADGE_OFFSET = 28;
+const MAX_ALT_LENGTH = 200;
 
 function getFileIdFromAttachmentSrc(src: string): string | undefined {
   if (!src.startsWith(ATTACHMENT_PREFIX)) {
@@ -42,7 +43,13 @@ export function withoutAnswerImages<T extends { name: string }>(
   return files.filter((file) => !isImageFile(file.name));
 }
 
-export function GeneratedImage({ src }: { src: string | undefined }) {
+/** Uses the model's alt text when it is non-empty, capped in length; otherwise the fallback label. */
+export function getGeneratedImageAlt(alt: string | undefined, fallback: string): string {
+  const trimmed = alt?.trim() ?? '';
+  return trimmed.length > 0 ? trimmed.slice(0, MAX_ALT_LENGTH) : fallback;
+}
+
+export function GeneratedImage({ src, alt }: { src: string | undefined; alt?: string }) {
   const t = useTranslations('common');
   const imageSrc = getGeneratedImageSrc(src);
 
@@ -54,7 +61,7 @@ export function GeneratedImage({ src }: { src: string | undefined }) {
     <span className="relative my-4 block w-fit max-w-full">
       <Image
         src={imageSrc}
-        alt={t('generated-image-alt')}
+        alt={getGeneratedImageAlt(alt, t('generated-image-alt'))}
         width={IMAGE_WIDTH}
         height={IMAGE_HEIGHT}
         loading="eager"

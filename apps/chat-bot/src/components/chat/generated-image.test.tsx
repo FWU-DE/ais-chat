@@ -9,7 +9,12 @@ vi.mock('next-intl', () => ({
     key === 'generated-image-alt' ? 'Generiertes Bild' : key,
 }));
 
-import { GeneratedImage, getGeneratedImageSrc, withoutAnswerImages } from './generated-image';
+import {
+  GeneratedImage,
+  getGeneratedImageAlt,
+  getGeneratedImageSrc,
+  withoutAnswerImages,
+} from './generated-image';
 import MarkdownDisplay from './markdown-display';
 
 function render(element: React.ReactElement) {
@@ -49,6 +54,26 @@ describe('getGeneratedImageSrc', () => {
   });
 });
 
+describe('getGeneratedImageAlt', () => {
+  it('uses a non-empty alt text trimmed', () => {
+    expect(getGeneratedImageAlt('  Eine Katze am Fenster  ', 'Generiertes Bild')).toBe(
+      'Eine Katze am Fenster',
+    );
+  });
+
+  it.each(['', '   ', '\n\t'])('falls back for blank alt %j', (alt) => {
+    expect(getGeneratedImageAlt(alt, 'Generiertes Bild')).toBe('Generiertes Bild');
+  });
+
+  it('falls back when there is no alt text', () => {
+    expect(getGeneratedImageAlt(undefined, 'Generiertes Bild')).toBe('Generiertes Bild');
+  });
+
+  it('truncates a long alt text', () => {
+    expect(getGeneratedImageAlt('a'.repeat(500), 'Generiertes Bild')).toBe('a'.repeat(200));
+  });
+});
+
 describe('GeneratedImage', () => {
   it('renders the scaled image with the fixed label and the AI badge', () => {
     const container = render(<GeneratedImage src="attachment://file_abc" />);
@@ -56,6 +81,13 @@ describe('GeneratedImage', () => {
     const image = container.querySelector('img[alt="Generiertes Bild"]');
     expect(image?.getAttribute('src')).toContain('/api/files/file_abc/scaled-image');
     expect(container.querySelectorAll('img')).toHaveLength(2);
+  });
+
+  it('uses the model alt text when it is given', () => {
+    const container = render(<GeneratedImage src="attachment://file_abc" alt="Ein roter Ballon" />);
+
+    expect(container.querySelector('img[alt="Ein roter Ballon"]')).not.toBeNull();
+    expect(container.querySelector('img[alt="Generiertes Bild"]')).toBeNull();
   });
 
   it('renders nothing for an external image', () => {
@@ -86,6 +118,14 @@ describe('MarkdownDisplay images', () => {
 
     expect(container.querySelector('img[alt="Generiertes Bild"]')).toBeNull();
     expect(container.querySelector('img[src*="example.com"]')).toBeNull();
+  });
+
+  it('uses the Markdown alt text of a generated image', () => {
+    const container = render(
+      <MarkdownDisplay>{'![Ein Haus am See](attachment://file_abc)'}</MarkdownDisplay>,
+    );
+
+    expect(container.querySelector('img[alt="Ein Haus am See"]')).not.toBeNull();
   });
 });
 

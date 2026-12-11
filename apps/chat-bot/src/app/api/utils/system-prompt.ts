@@ -32,7 +32,7 @@ export const DOCUMENT_RESULT_RULE =
 export const IMAGE_RESULT_RULE =
   '- Nach einem erfolgreichen Aufruf von `' +
   TOOL_NAMES.generateImage +
-  '`: Zeige das erzeugte Bild genau einmal in deiner Antwort an der passenden Stelle mit `![](attachment://<fileId>)`, wobei `<fileId>` die fileId aus dem Tool-Ergebnis ist. Zeige das Bild immer an. Schlägt der Aufruf fehl, sage, dass kein Bild erstellt werden konnte. Erwähne die Technik dahinter niemals.';
+  '`: Zeige das erzeugte Bild genau einmal in deiner Antwort an der passenden Stelle mit `![<kurze Beschreibung>](attachment://<fileId>)`, wobei `<fileId>` die fileId aus dem Tool-Ergebnis ist. Die kurze Beschreibung ist ein schlichter Alternativtext in der Sprache deiner Antwort, der das beabsichtigte Bild aus dem Prompt beschreibt, ohne Details zu erfinden, die du nicht kennst. Zeige das Bild immer an. Schlägt der Aufruf fehl, sage, dass kein Bild erstellt werden konnte. Erwähne die Technik dahinter niemals.';
 
 export function constructToolGuidelines(activeTools: ToolDefinition[]) {
   const sections = ['\n## Fähigkeiten und Einschränkungen'];

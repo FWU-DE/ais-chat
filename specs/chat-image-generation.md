@@ -100,7 +100,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 ## Requirements and impact
 
 - **Non-functional requirements:**
-  - Generated images have no alt text written by the LLM. In the chat, the generated image gets the fixed accessible label "Generiertes Bild".
+  - The LLM writes a short alt text in the Markdown reference of a generated image. The chat uses it when it is non-empty (trimmed, at most 200 characters); otherwise the fixed label "Generiertes Bild" applies.
   - The AI marker is decorative and is not announced on its own.
   - Generated images are reachable only through short-lived signed URLs or app routes that check ownership. They are never public.
 - **Data model:**
@@ -154,7 +154,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - The default image model is chosen with the same logic as on the image generation page. That logic is reused or made reusable, not duplicated. There is no model choice in the chat.
 - The LLM picks the aspect ratio from the user's request: square, landscape or portrait, as on the image generation page. The default is square.
 - The file ID is the single identifier for images everywhere. The plan reuses the existing `attachment://<fileId>` reference if it works for this purpose.
-- The tool call has no alt text. The fixed label "Generiertes Bild" is used for accessibility and read-aloud.
+- The tool call has no alt text. The LLM writes the alt text in the Markdown reference of the answer, based on the prompt, without inventing details. The fixed label "Generiertes Bild" is the fallback and is used for read-aloud.
 - Any image of the conversation can be a reference image, with at most 4 per call (not just the last 4).
 - The LLM is instructed to always show the generated image. There is no fallback if it doesn't.
 - The AI activity step appears only once the tool has finished, like all other tools. The answer shows no text or placeholder while the image is being generated.

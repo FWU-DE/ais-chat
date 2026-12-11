@@ -54,8 +54,13 @@ export default function MarkdownDisplay({
         urlTransform={transformUrl}
         components={{
           // eslint-disable-next-line @typescript-eslint/no-unused-vars
-          img({ src, node }) {
-            return <GeneratedImage src={typeof src === 'string' ? src : undefined} />;
+          img({ src, alt, node }) {
+            return (
+              <GeneratedImage
+                src={typeof src === 'string' ? src : undefined}
+                alt={typeof alt === 'string' ? alt : undefined}
+              />
+            );
           },
           // eslint-disable-next-line @typescript-eslint/no-unused-vars
           h1({ children, className, node, ...props }) {

@@ -38,6 +38,7 @@ describe('constructToolGuidelines', () => {
       IMAGE_RESULT_RULE,
     );
     expect(baseGuidelines).not.toContain(IMAGE_RESULT_RULE);
+    expect(IMAGE_RESULT_RULE).toContain('![<kurze Beschreibung>](attachment://<fileId>)');
   });
 
   it('describes formulas and attachment references in the tool guidelines', () => {
