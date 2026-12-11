@@ -32,7 +32,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - Out of scope:
   - Custom chats and shared chats.
   - A safety check of the image prompt or the reference images. The safety model is not called by the image generation tool.
-  - Alt text written by the LLM.
+  - Alt text as an input to the image generation tool (the LLM writes alt text in its answer, see Requirements).
   - Choosing a model or style in the chat.
   - More than one image generation per answer.
   - Translations beyond `de.json`.
