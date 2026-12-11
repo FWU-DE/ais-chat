@@ -13,6 +13,7 @@ import DownloadSharedConversationButton, {
 import { useToast } from '@/components/common/toast';
 import { type ChatMessage as Message } from '@/types/chat';
 import { downloadFileFromBlob } from '@/utils/files/blob-download';
+import type { ConversationExportExercise } from '@/utils/files/conversation-export';
 import { cn } from '@/utils/tailwind';
 import { reductionBreakpoint } from '@/utils/tailwind/layout';
 
@@ -36,6 +37,7 @@ export function SharedChatHeader({
   dialogStarted,
   fileMapping,
   imageUrl,
+  exercise,
 }: {
   chatActive: boolean;
   disableNewChat: boolean;
@@ -48,6 +50,7 @@ export function SharedChatHeader({
   dialogStarted: boolean;
   fileMapping: ReadonlyMap<string, ConversationDownloadFile[]>;
   imageUrl: (file: ConversationDownloadFile) => string;
+  exercise?: ConversationExportExercise;
 }) {
   const { isBelow } = useBreakpoints();
   const tCommon = useTranslations('common');
@@ -82,6 +85,7 @@ export function SharedChatHeader({
           const { blob, fileName } = await fetchSharedConversationDownload({
             conversationMessages: messages,
             sharedConversationName: title,
+            exercise,
             fileMapping,
             imageUrl,
           });
@@ -135,6 +139,7 @@ export function SharedChatHeader({
             conversationMessages={messages}
             disabled={!chatActive || !hasMessages}
             sharedConversationName={title}
+            exercise={exercise}
             showText={false}
             fileMapping={fileMapping}
             imageUrl={imageUrl}

@@ -1,4 +1,7 @@
+import JSZip from 'jszip';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { ConversationExport } from './conversation-export';
 
 const { renderPlotImageMock, waitForPlotActivationMock, activateLivePlotsMock, restoreMock } =
   vi.hoisted(() => ({
@@ -26,6 +29,12 @@ async function convert(markdown: string[]) {
   const blob = await markdownToDocxBlob({ markdownBlocks: markdown.map((m) => ({ markdown: m })) });
   const bytes = new Uint8Array(await blob.arrayBuffer());
   return { blob, bytes };
+}
+
+async function convertToDocumentXml(markdownBlocks: ConversationExport['markdownBlocks']) {
+  const blob = await markdownToDocxBlob({ markdownBlocks });
+  const zip = await JSZip.loadAsync(await blob.arrayBuffer());
+  return zip.file('word/document.xml')!.async('string');
 }
 
 describe('markdownToDocxBlob', () => {
@@ -105,5 +114,23 @@ describe('markdownToDocxBlob', () => {
     await convert(['```jsxgraph-json\n{not json\n```']);
 
     expect(activateLivePlotsMock).not.toHaveBeenCalled();
+  });
+
+  it('renders highlighted blocks as a shaded cell that ends with a paragraph', async () => {
+    const xml = await convertToDocumentXml([
+      { markdown: 'Arbeitsauftrag\n\n```ts\nconst x = 1;\n```', highlighted: true },
+    ]);
+
+    expect(xml).toContain('w:fill="E3EEFB"');
+    expect(xml.replace(/<[^>]+>/g, '')).toContain('Arbeitsauftrag');
+    // Word reports unreadable content when a table cell ends with a nested table.
+    expect(xml).not.toMatch(/<\/w:tbl>\s*<\/w:tc>/);
+  });
+
+  it('keeps regular blockquotes as indented paragraphs', async () => {
+    const xml = await convertToDocumentXml([{ markdown: '> Zitat' }]);
+
+    expect(xml).not.toContain('w:fill="E3EEFB"');
+    expect(xml).toMatch(/<w:ind w:left="\d+"/);
   });
 });
