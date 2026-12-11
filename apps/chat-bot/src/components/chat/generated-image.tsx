@@ -1,3 +1,5 @@
+'use client';
+
 import { logError } from '@shared/logging';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
