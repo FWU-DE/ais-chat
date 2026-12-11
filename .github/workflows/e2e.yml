@@ -69,6 +69,7 @@ jobs:
       BIFROST_API_KEY: sk-bf-example-key
       # Log files shared between the app/container log steps and the Playwright log reporter
       APP_LOG_FILE: /tmp/ais-chat-app.log
+      ADMIN_LOG_FILE: /tmp/ais-chat-admin.log
       CONTAINER_LOG_FILE: /tmp/container-logs.log
 
     steps:
@@ -201,7 +202,14 @@ jobs:
 
       - name: Start admin application
         run: |
-          pnpm --filter ais-chat-admin dev > /tmp/ais-chat-admin.log 2>&1 &
+          pnpm --filter ais-chat-admin build:envless
+          cd apps/admin
+          mkdir -p .next/standalone/apps/admin/.next
+          cp -a .next/static .next/standalone/apps/admin/.next/
+          # Prepend each log line with a UTC timestamp so the Playwright reporter can correlate them with tests.
+          pnpm exec dotenvx run -f .env.development -- node .next/standalone/apps/admin/server.js 2>&1 \
+            | gawk '{ print strftime("%Y-%m-%dT%H:%M:%SZ", systime(), 1), $0; fflush() }' \
+            > "$ADMIN_LOG_FILE" &
           timeout=60
           elapsed=0
           until wget -qO- http://localhost:3001/api/healthz > /dev/null 2>&1; do
@@ -213,6 +221,8 @@ jobs:
             sleep 1
             elapsed=$((elapsed + 1))
           done
+        env:
+          LOG_TO_STDOUT: 'true'
 
       - name: Wait for valkey, keycloak and remaining services
         run: |
@@ -306,7 +316,7 @@ jobs:
         if: always()
         run: |
           echo "=== ais-chat-admin logs ==="
-          cat /tmp/ais-chat-admin.log || true
+          cat "$ADMIN_LOG_FILE" || true
 
       - name: Print container logs
         if: always()

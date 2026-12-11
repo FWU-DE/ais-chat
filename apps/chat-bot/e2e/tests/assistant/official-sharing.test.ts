@@ -94,6 +94,7 @@ test(
       const row = await openTemplateInAdmin(adminPage, ownerId, name);
       await expect(row.getByRole('cell').nth(4)).toHaveText(/^1\/\d+$/);
       await row.click();
+      await adminPage.waitForURL('**/ais-chat-app/templates/assistant/**');
       await expect(adminPage.getByRole('checkbox', { name: E2E_FEDERAL_STATE })).toBeChecked();
 
       // Admin: removing the federal state hides the template from the other teacher
