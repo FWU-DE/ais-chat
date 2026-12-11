@@ -114,11 +114,13 @@ export async function uploadGeneratedImage({
   fileId: string;
   imageBuffer: Buffer;
 }) {
+  const key = `message_attachments/${fileId}`;
   await uploadFileToS3({
-    key: `message_attachments/${fileId}`,
+    key,
     body: imageBuffer,
     contentType: 'image/png',
   });
+  return key;
 }
 
 export async function insertGeneratedImageFile({

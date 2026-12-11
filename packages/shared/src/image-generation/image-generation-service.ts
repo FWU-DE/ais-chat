@@ -31,10 +31,11 @@ export async function getDefaultImageModel({
   imageModels: LlmModel[];
   federalStateId: string;
 }): Promise<LlmModel | undefined> {
-  return (
-    (await findStaticModelByRoleAndFederalStateId({ role: 'default-image', federalStateId })) ??
-    imageModels[0]
-  );
+  const configuredModel = await findStaticModelByRoleAndFederalStateId({
+    role: 'default-image',
+    federalStateId,
+  });
+  return imageModels.find((model) => model.id === configuredModel?.id) ?? imageModels[0];
 }
 
 /**

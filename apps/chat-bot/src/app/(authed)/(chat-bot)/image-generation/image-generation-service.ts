@@ -109,6 +109,7 @@ export async function handleImageGeneration({
 
   let conversationId: string | undefined;
   let generatedFileId: string | undefined;
+  let generatedImageKey: string | undefined;
   let generatedUserMessageId: string | undefined;
   let generatedAssistantMessageId: string | undefined;
   let baseOrderNumber = 0;
@@ -182,7 +183,7 @@ export async function handleImageGeneration({
     const imageBuffer = Buffer.from(image, 'base64');
     const fileId = `file_${cnanoid()}`;
 
-    await uploadGeneratedImage({ fileId, imageBuffer });
+    generatedImageKey = await uploadGeneratedImage({ fileId, imageBuffer });
     generatedFileId = fileId;
 
     await insertGeneratedImageFile({ fileId, imageBuffer, userId });
@@ -212,7 +213,7 @@ export async function handleImageGeneration({
 
     // Get signed URL for immediate return (still needed for UI display)
     const signedUrl = await getReadOnlySignedUrl({
-      key: `message_attachments/${fileId}`,
+      key: generatedImageKey,
       contentType: 'image/png',
       attachment: false,
     });
@@ -226,9 +227,9 @@ export async function handleImageGeneration({
       userMessageId: userMessage.id,
     };
   } catch (error) {
-    if (generatedFileId !== undefined) {
+    if (generatedFileId !== undefined && generatedImageKey !== undefined) {
       await Promise.allSettled([
-        deleteFileFromS3({ key: `message_attachments/${generatedFileId}` }),
+        deleteFileFromS3({ key: generatedImageKey }),
         dbDeleteFileAndDetachFromConversation([generatedFileId]),
       ]).then((results) => {
         for (const result of results) {
