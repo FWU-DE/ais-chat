@@ -4,6 +4,11 @@ import { useCallback, useEffect, useRef } from 'react';
 
 type NavigationIntent = () => void;
 
+type GuardNavigationOptions = {
+  /** Navigates without saving, e.g. after the entity was deleted. */
+  discardPendingChanges?: boolean;
+};
+
 type UsePendingChangesGuardProps = {
   hasPendingChanges: boolean;
   /** Resolves to `false` if the pending changes could not be saved. */
@@ -48,6 +53,7 @@ export function usePendingChangesGuard({
   const onBeforePageLeaveRef = useRef(onBeforePageLeave);
   const isNavigatingRef = useRef(false);
   const bypassNextTraverseRef = useRef(false);
+  const isDiscardedRef = useRef(false);
 
   useEffect(() => {
     hasPendingChangesRef.current = hasPendingChanges;
@@ -86,8 +92,15 @@ export function usePendingChangesGuard({
   );
 
   const guardNavigation = useCallback(
-    (navigationIntent: NavigationIntent) => {
-      if (!hasPendingChangesRef.current) {
+    (
+      navigationIntent: NavigationIntent,
+      { discardPendingChanges }: GuardNavigationOptions = {},
+    ) => {
+      if (discardPendingChanges) {
+        isDiscardedRef.current = true;
+      }
+
+      if (!hasPendingChangesRef.current || discardPendingChanges) {
         navigationIntent();
         return;
       }
@@ -103,8 +116,16 @@ export function usePendingChangesGuard({
     }
 
     const navigation = window.navigation;
+    // Set when a later navigation takes over a held back traversal, which must then not continue.
+    let isPendingTraversalCancelled = false;
+
     const onNavigate = (event: NavigateEvent) => {
+      if (event.navigationType === 'replace' || event.navigationType === 'reload') {
+        return;
+      }
+
       if (event.navigationType !== 'traverse') {
+        isPendingTraversalCancelled = true;
         return;
       }
 
@@ -120,14 +141,16 @@ export function usePendingChangesGuard({
         !hasPendingChangesRef.current ||
         isNavigatingRef.current
       ) {
+        isPendingTraversalCancelled = true;
         return;
       }
 
       event.preventDefault();
       isNavigatingRef.current = true;
+      isPendingTraversalCancelled = false;
       void saveWithTimeout(() => onBeforePageLeaveRef.current()).then((result) => {
         isNavigatingRef.current = false;
-        if (result === 'failed') {
+        if (result === 'failed' || isPendingTraversalCancelled) {
           return;
         }
 
@@ -138,6 +161,7 @@ export function usePendingChangesGuard({
 
     navigation.addEventListener('navigate', onNavigate);
     return () => {
+      isPendingTraversalCancelled = true;
       navigation.removeEventListener('navigate', onNavigate);
     };
   }, []);
@@ -146,7 +170,7 @@ export function usePendingChangesGuard({
     return () => {
       // Fallback for traversals that cannot be held back (e.g. a repeated back press, or
       // browsers without the Navigation API, such as Safari before 26.2).
-      if (hasPendingChangesRef.current) {
+      if (hasPendingChangesRef.current && !isDiscardedRef.current) {
         void onBeforePageLeaveRef.current();
       }
     };

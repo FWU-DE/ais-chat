@@ -371,9 +371,12 @@ export function CharacterEdit({
     if (!deleteResult.success) {
       toast.error(t('toasts.delete-toast-error'));
     }
-    guardNavigation(() => {
-      router.push('/characters');
-    });
+    guardNavigation(
+      () => {
+        router.push('/characters');
+      },
+      { discardPendingChanges: deleteResult.success },
+    );
   };
 
   const handleFileUploaded = async (data: { id: string; name: string; file: File }) => {

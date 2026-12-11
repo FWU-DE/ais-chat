@@ -379,9 +379,12 @@ export function LearningScenarioEdit({
     } else {
       toast.error(tToast('delete-toast-error'));
     }
-    guardNavigation(() => {
-      router.push('/learning-scenarios');
-    });
+    guardNavigation(
+      () => {
+        router.push('/learning-scenarios');
+      },
+      { discardPendingChanges: deleteResult.success },
+    );
   };
 
   const handleFileUploaded = async (data: { id: string; name: string; file: File }) => {

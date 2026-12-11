@@ -364,9 +364,12 @@ export function AssistantEdit({
     if (!deleteResult.success) {
       toast.error(t('toasts.delete-toast-error'));
     }
-    guardNavigation(() => {
-      router.push('/assistants');
-    });
+    guardNavigation(
+      () => {
+        router.push('/assistants');
+      },
+      { discardPendingChanges: deleteResult.success },
+    );
   };
 
   const handleFileUploaded = async (data: { id: string; name: string; file: File }) => {
