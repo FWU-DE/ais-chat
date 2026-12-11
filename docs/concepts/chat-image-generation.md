@@ -13,7 +13,7 @@ User asks for an image in a normal chat
 → image is stored in S3 and in file_table with metadata { generatedImage: true }
 → tool result is { fileId }; the file is linked to the final assistant message
 → LLM writes ![…](attachment://<fileId>) where the image belongs
-→ chat renders the image through /api/files/<fileId>/scaled-image, with the AI marker overlay
+→ chat renders the image through /api/files/<fileId>/scaled-image, with the AI marker baked in
 ```
 
 ## Rules
