@@ -750,8 +750,8 @@ importers:
         specifier: 0.135.0
         version: 0.135.0(zod@4.6.7)
       '@anthropic-ai/vertex-sdk':
-        specifier: 0.21.0
-        version: 0.21.0(supports-color@7.2.0)(zod@4.6.7)
+        specifier: 1.1.5
+        version: 1.1.5(supports-color@7.2.0)(zod@4.6.7)
       '@google/genai':
         specifier: 3.7.0
         version: 3.7.0(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.4)(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)
@@ -1203,8 +1203,17 @@ packages:
       zod:
         optional: true
 
-  '@anthropic-ai/vertex-sdk@0.21.0':
-    resolution: {integrity: sha512-+l+I2QGfkROJMsK8fU3C8b+cwBYebDYBMLytpHkkWo4a9XhF2uRbWHpz9nm9UpSU0UB6lIrXyvcTTsD/MH2dPQ==}
+  '@anthropic-ai/sdk@1.17.0':
+    resolution: {integrity: sha512-5rVmx+2NYKv1UBMyG0kmPsG3IBcxeynpXfQexIZYiWeZZRsE2fP0/S9LQy/yCJ97yVkyj4r3sAheQ0WQHd8NjQ==}
+    hasBin: true
+    peerDependencies:
+      zod: ^3.25.0 || ^4.0.0
+    peerDependenciesMeta:
+      zod:
+        optional: true
+
+  '@anthropic-ai/vertex-sdk@1.1.5':
+    resolution: {integrity: sha512-8oT65YxXyBQStzzPOmFP6BF/dtPjB4ReO3l2jnEqeeeqGH3jwfpxGZK8Krt9W1WCHlZYFMRAhihApa09b5upZw==}
 
   '@auth/core@0.41.3':
     resolution: {integrity: sha512-sJ3JMHHkXMD3aOjopv7mOBTO1Ocw4b0fAEXJBz6k7YHLpYQI6C40jCUPc5fNvUKxXRXNE1/sRISA15UrwWJBTw==}
@@ -10342,9 +10351,17 @@ snapshots:
     optionalDependencies:
       zod: 4.6.7
 
-  '@anthropic-ai/vertex-sdk@0.21.0(supports-color@7.2.0)(zod@4.6.7)':
+  '@anthropic-ai/sdk@1.17.0(zod@4.6.7)':
     dependencies:
-      '@anthropic-ai/sdk': 0.135.0(zod@4.6.7)
+      '@opentelemetry/api': 1.10.0
+      json-schema-to-ts: 3.1.1
+      standardwebhooks: 1.1.1
+    optionalDependencies:
+      zod: 4.6.7
+
+  '@anthropic-ai/vertex-sdk@1.1.5(supports-color@7.2.0)(zod@4.6.7)':
+    dependencies:
+      '@anthropic-ai/sdk': 1.17.0(zod@4.6.7)
       '@opentelemetry/api': 1.10.0
       google-auth-library: 10.9.1(supports-color@7.2.0)
     transitivePeerDependencies:
