@@ -11,7 +11,7 @@ Admins can see which Bifrost-relevant model and provider-key changes they have s
 
 ## Acceptance criteria
 
-- AC-1: When manual sync is configured, the API navigation contains **Bifrost-Synchronisierung**. It opens the page with sync status, preview and controls. The Provider-Keys page no longer embeds the panel, and the model overview no longer shows a shortcut to the sync.
+- AC-1: When manual sync is configured, the API navigation contains **Bifrost-Synchronisierung**. It opens the page with sync status, preview and controls. The Provider-Keys page no longer embeds the panel.
 - AC-2: When manual sync is not configured, the navigation entry is hidden and the existing direct sync behavior applies.
 - AC-3: When an admin successfully saves a change that affects the desired Bifrost configuration, the UI records the save and shows an Arrows-Clockwise icon with an accessible label beside **Bifrost-Synchronisierung**. Failed saves and saves with no effect on that configuration, such as changing only a display name or the weight of an unassigned key, do not add entries.
 - AC-4: When the list is empty, the icon is absent and the page says no changes are recorded in this tab. Saving a Bifrost-relevant edit and then reverting it with another save still leaves the item in the list until the next successful or unchanged sync from this tab.
