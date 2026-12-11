@@ -117,6 +117,17 @@ describe('generate image tool', () => {
     );
   });
 
+  it('records one usage per successful call and writes no usage row itself', async () => {
+    const { tool } = createTool();
+    const reportUsage = vi.fn();
+
+    await tool.handler({ prompt: 'Ein Wald' }, { reportUsage });
+
+    expect(reportUsage).toHaveBeenCalledTimes(1);
+    expect(mocks.generateImageWithBillingMock).toHaveBeenCalledTimes(1);
+    expect(mocks.insertGeneratedImageFileMock).toHaveBeenCalledTimes(1);
+  });
+
   it('allows only one generation call per answer, even after a success', async () => {
     const { tool, generatedFileIds } = createTool();
 
