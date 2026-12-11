@@ -1,5 +1,6 @@
-import type { BifrostProviderConfig } from '@ais-chat/api-database/bifrost-provider-sync/core';
 import { z } from 'zod';
+
+import type { BifrostProviderConfig } from './types';
 
 // Validate before writing to Bifrost. Unknown provider fields pass through.
 
@@ -105,11 +106,50 @@ const providersSchema = z.array(providerSchema).superRefine((providers, ctx) => 
 
 export const syncRequestSchema = z.object({
   providers: providersSchema,
+  restartedAfterRunId: z.uuid().optional(),
 });
 
-export type SyncRequest = {
+export type SyncRequest = Omit<z.infer<typeof syncRequestSchema>, 'providers'> & {
   providers: BifrostProviderConfig[];
 };
+
+export const syncRestartRequiredSchema = z.object({
+  rolloutFailureRunId: z.uuid(),
+});
+
+export const syncPhaseSchema = z.enum(['idle', 'syncing', 'restarting', 'failed']);
+
+const syncErrorSchema = z.object({
+  provider: z.string(),
+  step: z.enum(['provider', 'delete-stale', 'virtual-keys']),
+  message: z.string(),
+});
+
+const syncRunOutcomeSchema = z.object({
+  result: z.enum(['ok', 'failed']),
+  errors: z.array(syncErrorSchema),
+  note: z.string().optional(),
+});
+
+const runInfoSchema = z.object({
+  id: z.uuid(),
+  startedAt: z.string(),
+  step: z.string(),
+});
+
+export const syncStatusSchema = z.object({
+  phase: syncPhaseSchema,
+  run: runInfoSchema.optional(),
+  lastRun: syncRunOutcomeSchema
+    .extend({ id: z.uuid(), startedAt: z.string().optional(), finishedAt: z.string() })
+    .optional(),
+  lastSyncedHash: z.string().optional(),
+});
+
+export type SyncStatus = z.infer<typeof syncStatusSchema>;
+export type RunInfo = z.infer<typeof runInfoSchema>;
+export type RunOutcome = z.infer<typeof syncRunOutcomeSchema>;
+export type SyncError = z.infer<typeof syncErrorSchema>;
 
 /** Request body validation. Returns issue paths only, never the input (it contains provider keys). */
 export function parseSyncRequest(

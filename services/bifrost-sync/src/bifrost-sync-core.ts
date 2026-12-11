@@ -1,3 +1,4 @@
+import type { SyncError } from '@ais-chat/api-database/bifrost-provider-sync/contract';
 import {
   type BifrostProviderConfig,
   BifrostProviderSyncError,
@@ -5,8 +6,6 @@ import {
   ensureBifrostVirtualKeyProviderAccess,
   syncBifrostProvider,
 } from '@ais-chat/api-database/bifrost-provider-sync/core';
-
-import type { SyncError } from './types';
 
 export type BifrostTarget = { baseUrl: string; username: string; password: string };
 

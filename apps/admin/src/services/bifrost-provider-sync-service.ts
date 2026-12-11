@@ -23,6 +23,7 @@ export async function syncBifrostProviders(): Promise<void> {
  * error so it surfaces through runServerAction instead of a generic error.
  */
 export async function syncBifrostProvidersOrThrow(): Promise<void> {
+  if (env.bifrostSyncUrl) return;
   try {
     await syncBifrostProviders();
   } catch (error) {

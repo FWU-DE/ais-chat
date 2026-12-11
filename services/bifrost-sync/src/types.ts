@@ -1,31 +1,6 @@
-export type Phase = 'idle' | 'syncing' | 'restarting' | 'failed';
+import type { SyncStatus } from '@ais-chat/api-database/bifrost-provider-sync/contract';
 
-export type RunResult = 'ok' | 'failed';
-
-export type SyncError = { provider: string; step: string; message: string };
-
-export type LastRun = {
-  id: string;
-  startedAt?: string;
-  finishedAt: string;
-  result: RunResult;
-  errors: SyncError[];
-  note?: string;
-};
-
-export type RunOutcome = {
-  result: RunResult;
-  errors: SyncError[];
-  note?: string;
-};
-
-export type RunInfo = {
-  id: string;
-  startedAt: string;
-  step: string;
-};
-
-export type State = StatusDto & { lastSuccessAt?: string };
+export type State = SyncStatus & { lastSuccessAt?: string };
 
 export type Instance = {
   id: string;
@@ -44,11 +19,3 @@ export class ConflictError extends Error {
     this.details = details;
   }
 }
-
-/** What `GET /v1/status` returns. */
-export type StatusDto = {
-  phase: Phase;
-  run?: RunInfo;
-  lastRun?: LastRun;
-  lastSyncedHash?: string;
-};
