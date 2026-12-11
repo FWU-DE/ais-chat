@@ -64,24 +64,6 @@ export const llmModelPriceMetadataVariants = [
     .strict(),
 ] as const;
 
-// Legacy image token prices only lack the unit in their field names; the values are unchanged.
-const legacyImageVariant = z
-  .object({
-    type: z.literal('image'),
-    inputTextTokenPrice: z.number(),
-    inputImageTokenPrice: z.number(),
-    outputTextTokenPrice: z.number(),
-    outputImageTokenPrice: z.number(),
-  })
-  .strict()
-  .transform((metadata) => ({
-    type: metadata.type,
-    inputTextTokenPriceInCentPer1MillionTokens: metadata.inputTextTokenPrice,
-    inputImageTokenPriceInCentPer1MillionTokens: metadata.inputImageTokenPrice,
-    outputTextTokenPriceInCentPer1MillionTokens: metadata.outputTextTokenPrice,
-    outputImageTokenPriceInCentPer1MillionTokens: metadata.outputImageTokenPrice,
-  }));
-
 // Gemini flash TTS models were once priced per token (`inputTextTokenPrice`,
 // `outputAudioTokenPrice`). Mapping them to price 0 keeps these models loadable from the database.
 const legacySpeechVariant = z
@@ -95,7 +77,6 @@ const legacySpeechVariant = z
 
 export const llmModelPriceMetadataSchema = z.union([
   ...llmModelPriceMetadataVariants,
-  legacyImageVariant,
   legacySpeechVariant,
 ]);
 
