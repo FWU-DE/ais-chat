@@ -34,27 +34,16 @@ describe('llmModelPriceMetadataSchema legacy token prices', () => {
       { type: 'text', promptTokenPrice: 1, completionTokenPrice: 2 },
       { type: 'embedding', promptTokenPrice: 1 },
       { type: 'safety', promptTokenPrice: 1 },
+      {
+        type: 'image',
+        inputTextTokenPrice: 1,
+        inputImageTokenPrice: 1,
+        outputTextTokenPrice: 1,
+        outputImageTokenPrice: 1,
+      },
     ]) {
       expect(llmModelPriceMetadataSchema.safeParse(metadata).success).toBe(false);
     }
-  });
-
-  it('maps the legacy image token prices to unit-named fields', () => {
-    expect(
-      llmModelPriceMetadataSchema.parse({
-        type: 'image',
-        inputTextTokenPrice: 414.5,
-        inputImageTokenPrice: 635.04,
-        outputTextTokenPrice: 828.1,
-        outputImageTokenPrice: 2647.9,
-      }),
-    ).toEqual({
-      type: 'image',
-      inputTextTokenPriceInCentPer1MillionTokens: 414.5,
-      inputImageTokenPriceInCentPer1MillionTokens: 635.04,
-      outputTextTokenPriceInCentPer1MillionTokens: 828.1,
-      outputImageTokenPriceInCentPer1MillionTokens: 2647.9,
-    });
   });
 
   it('maps the legacy per-token speech prices to price 0', () => {
