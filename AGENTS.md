@@ -12,6 +12,7 @@ Help coding agents ship safe changes quickly in the `ais-chat` monorepo (TypeScr
 - **[docs/README.md](docs/README.md)** — Architecture documentation (arc42): building blocks and code map, domain model, runtime flows, glossary. Update it in the same change when a feature changes entities, modules or core flows
 - **[docs/concepts/README.md](docs/concepts/README.md)** — Index of topic-specific concept and best-practice docs; check this list for a relevant doc before implementing related features
 - **[docs/adrs/README.md](docs/adrs/README.md)** — Architecture decision records
+- **[specs/README.md](specs/README.md)** — Optional delivery skills and spec template for changes that need explicit handoffs
 - **[apps/chat-bot/e2e/README.md](apps/chat-bot/e2e/README.md)** — E2E and load testing guide
 - **[SECURITY.md](SECURITY.md)** — Security issue reporting
 - **[packages/ui/README.md](packages/ui/README.md)** — shadcn/ui component library usage
@@ -162,7 +163,7 @@ After making any file changes:
 ### Git Conventions
 
 - **Jira tickets**: Use the `TD-<number>` format (for example, `TD-1234`). For ticket-based work without an identifier, ask the user for it unless they explicitly ask to work without a ticket.
-- **Branches**: For ticket-based work, use `feat/TD-<number>-<description>`. When the user explicitly requests ticketless work, use a work-type prefix and concise description, such as `feat/sidebar-shadow`, `fix/arbitrary-redirect`, or `chore/fix-formatting`.
+- **Branches**: For ticket-based work, use `feat/TD-<number>-<description>`. When the user explicitly requests ticketless work, use a work-type prefix and concise description, such as `feat/sidebar-shadow`, `fix/arbitrary-redirect`, or `chore/fix-formatting`. Branch names must always be in English, even if the ticket or request is in another language.
 - **Prefix all commits with JIRA ticket**: `TD-1234: Concise summary`
 - **Keep commit messages concise**: Short subject line, optional body if needed
 

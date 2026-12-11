@@ -58,6 +58,7 @@ interface DataTableProps<TData extends RowData> {
   focusableRows?: boolean;
   columnFilters?: ColumnFiltersState;
   onColumnFiltersChange?: OnChangeFn<ColumnFiltersState>;
+  testId?: string;
 }
 
 /**
@@ -73,6 +74,7 @@ export function DataTable<TData extends RowData>({
   focusableRows = true,
   columnFilters,
   onColumnFiltersChange,
+  testId,
 }: DataTableProps<TData>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const table = useTable({
@@ -89,7 +91,7 @@ export function DataTable<TData extends RowData>({
   });
 
   return (
-    <div>
+    <div data-testid={testId}>
       <Table>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (

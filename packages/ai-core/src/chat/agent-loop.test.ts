@@ -1333,5 +1333,54 @@ describe('agent-loop', () => {
         }),
       );
     });
+
+    it('sums prompt-cache tokens across model usages', async () => {
+      const cachedUsage: TokenUsage = { ...usage, cachedPromptTokens: 4, cacheWriteTokens: 2 };
+      const onComplete = vi.fn();
+
+      mockGenerateAgenticStreamWithBilling.mockImplementation(async function* (
+        _selection: unknown,
+        _messages: unknown,
+        _apiKeyId: unknown,
+        onModelComplete: (result: unknown) => Promise<void>,
+      ) {
+        yield { type: 'text', delta: 'Done.' } satisfies StreamEvent;
+        await onModelComplete({
+          usage: cachedUsage,
+          priceInCents: 1,
+          modelId: 'test-model',
+          provider: 'bifrost',
+          modelName: 'test',
+        });
+        await onModelComplete({
+          usage: cachedUsage,
+          priceInCents: 1,
+          modelId: 'test-model',
+          provider: 'bifrost',
+          modelName: 'test',
+        });
+        yield { type: 'finish', usage: cachedUsage } satisfies StreamEvent;
+      });
+
+      runAgentLoop({
+        modelSelection: { modelIds: ['test-model'], modelName: 'Test Model' },
+        apiKeyId: 'test-key',
+        messages: [{ role: 'user', content: 'Test query' }],
+        agentName: 'Test Agent',
+        onTextChunk: vi.fn(),
+        onComplete,
+        onError: vi.fn(),
+      });
+
+      await vi.waitFor(() => {
+        expect(onComplete).toHaveBeenCalled();
+      });
+
+      expect(onComplete).toHaveBeenCalledWith(
+        expect.objectContaining({
+          usage: expect.objectContaining({ cachedPromptTokens: 8, cacheWriteTokens: 4 }),
+        }),
+      );
+    });
   });
 });

@@ -29,8 +29,7 @@ test('should copy response to clipboard', async ({ page }) => {
 
   await assistantMessage.getByTestId('copy-to-clipboard').click();
   const text = (await assistantMessage.innerText()).trim();
-  const clipboardContent = await page.evaluate(() => navigator.clipboard.readText());
-  expect(clipboardContent).toBe(text);
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(text);
 });
 
 test('should successfully delete the current chat', async ({ page }) => {
