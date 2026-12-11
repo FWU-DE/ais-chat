@@ -58,3 +58,9 @@ never carry the flag and keep their plain URLs.
 - If the upload or the file insert fails after the provider succeeded, nothing rolls back.
 - Shared chats return file lists without `metadata`, so generated images there get no marker in
   downloads.
+- Copy prepares the rich clipboard content (scaling, baking the AI marker, encoding) inside the
+  click handler before `clipboard.write`. Browsers that need transient user activation, such as
+  Firefox and Safari, may reject the write when preparation takes long, and the user then gets the
+  copy error toast. Plain-text copy is unaffected. Accepted for now; the follow-up is to pre-bake
+  the image when the message renders, so the click does no asynchronous work
+  (`utils/files/chat-clipboard.ts`, `components/common/clipboard-button.tsx`).
