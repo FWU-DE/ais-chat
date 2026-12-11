@@ -136,10 +136,6 @@ export async function dbGetAllApiKeys() {
     .orderBy(projectTable.name, apiKeyTable.name);
 }
 
-export async function dbGetApiKeysAndUsageByProjectId({ projectId }: { projectId: string }) {
-  return await db.select().from(apiKeyTable).where(eq(apiKeyTable.projectId, projectId));
-}
-
 type ApiKeyParts = {
   keyId: string;
   secretKey: string;
