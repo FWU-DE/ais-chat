@@ -36,7 +36,7 @@ export function MessageActions({
 }: {
   message: UIMessage;
   plainText: string;
-  getHtml: () => string | undefined;
+  getHtml: () => string | undefined | Promise<string | undefined>;
   status: ChatStatus;
   conversationId?: string;
   characterName?: string;

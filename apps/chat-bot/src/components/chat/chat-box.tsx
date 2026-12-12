@@ -10,6 +10,7 @@ import { replacePlotBlocks } from '@/utils/code-blocks';
 import type { SharedChatDocumentContext } from '@/utils/document-generation';
 import { getChatReplyHtml } from '@/utils/files/chat-clipboard';
 import { isImageFile } from '@/utils/files/generic';
+import { replaceGeneratedImages } from '@/utils/generated-image-text';
 import { cn } from '@/utils/tailwind';
 
 import useBreakpoints from '../hooks/use-breakpoints';
@@ -95,14 +96,14 @@ export function ChatBox({
   const messageFiles = messageFileMapping?.get(message.id);
   // Prefer persisted files, overlaying an existing preview URL when available.
   // Fall back to message-associated files when no persisted entry exists.
-  const allFiles = withoutAnswerImages(
-    message.role,
+  const allFiles =
     dbFiles?.map((file) => {
       const localUrl = messageFiles?.find((messageFile) => messageFile.id === file.id)?.localUrl;
       return localUrl === undefined ? file : { ...file, localUrl };
-    }) ?? messageFiles,
-  );
-  const hasFiles = allFiles !== undefined && allFiles.length > 0;
+    }) ?? messageFiles;
+  // Images of an answer are already shown in its text, so only attachments are listed.
+  const attachedFiles = withoutAnswerImages(message.role, allFiles);
+  const hasFiles = attachedFiles !== undefined && attachedFiles.length > 0;
 
   const parsedUrls =
     message.role === 'user' ? (utils.url.parseHyperlinks(message.content) ?? []) : [];
@@ -116,8 +117,8 @@ export function ChatBox({
   }
 
   // Separate image files from non-image files
-  const imageFiles = allFiles?.filter((file) => isImageFile(file.name)) ?? [];
-  const nonImageFiles = allFiles?.filter((file) => !isImageFile(file.name)) ?? [];
+  const imageFiles = attachedFiles?.filter((file) => isImageFile(file.name)) ?? [];
+  const nonImageFiles = attachedFiles?.filter((file) => !isImageFile(file.name)) ?? [];
 
   const maybeFileAttachment =
     hasFiles && message.role === 'user' ? (
@@ -174,15 +175,23 @@ export function ChatBox({
     ) : null;
 
   const margin =
-    allFiles !== undefined || userWebSources.length > 0 || AiActivity !== null ? 'm-0 mt-4' : 'm-4';
+    attachedFiles !== undefined || userWebSources.length > 0 || AiActivity !== null
+      ? 'm-0 mt-4'
+      : 'm-4';
 
   // Short description instead of the raw plot JSON for copy, read-aloud and audio.
-  const plainText = useMemo(
+  const plotText = useMemo(
     () =>
       replacePlotBlocks(message.content, (title) =>
         title ? tCommon('plot.description', { title }) : tCommon('plot.label'),
       ),
     [message.content, tCommon],
+  );
+  // Copy text has no image reference; read-aloud says where the generated image is.
+  const plainText = useMemo(() => replaceGeneratedImages(plotText, ''), [plotText]);
+  const speechText = useMemo(
+    () => replaceGeneratedImages(plotText, tCommon('generated-image-alt')),
+    [plotText, tCommon],
   );
 
   const isAssistantSpeechOnly = message.role === 'assistant' && speechOnly;
@@ -248,7 +257,7 @@ export function ChatBox({
       <AudioPlayer
         key={speechVoice ?? ''}
         isSpeechModelEnabled={isSpeechModelEnabled}
-        text={plainText}
+        text={speechText}
         isInitialMessage={isInitialMessage}
         isGenerating={isLastNonUser && status === 'streaming'}
         generateSpeechStreamFn={generateSpeechStreamFn}

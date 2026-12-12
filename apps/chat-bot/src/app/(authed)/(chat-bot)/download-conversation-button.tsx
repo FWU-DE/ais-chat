@@ -13,9 +13,11 @@ import { useToast } from '@/components/common/toast';
 import Spinner from '@/components/icons/spinner';
 import {
   createConversationExportMessages,
+  defaultConversationImageUrl,
   formatConversationExport,
 } from '@/utils/document-generation/conversation-export/conversation-export';
 import { downloadFileFromBlob } from '@/utils/files/blob-download';
+import { createGeneratedImageReferences } from '@/utils/files/generated-image-references';
 import { cn } from '@/utils/tailwind';
 
 type DownloadConversationButtonProps = {
@@ -43,6 +45,11 @@ export async function fetchConversationDownload({
   modelName,
 }: DownloadConversationParams) {
   const exportMessages = createConversationExportMessages({ messages, fileMapping });
+  const imageReferences = await createGeneratedImageReferences({
+    messages,
+    fileMapping,
+    imageUrl: defaultConversationImageUrl,
+  });
   const createdAtISOString = createdAt.toISOString();
   const gptName = characterName ?? 'AIS.chat';
   const conversationName = conversationTitle ?? 'Konversation';
@@ -55,6 +62,7 @@ export async function fetchConversationDownload({
         modelName: modelName ?? 'AIS.chat',
         conversationTitle,
       }),
+      { imageReferences },
     ),
     fileName: `${createdAtISOString.slice(0, 10)} ${gptName} Gespräch über ${conversationName}.docx`,
   };

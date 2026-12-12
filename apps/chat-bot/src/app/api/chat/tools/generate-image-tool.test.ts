@@ -94,6 +94,9 @@ describe('generate image tool', () => {
       { size: '1024x1024', inputImages: [] },
     );
     expect(generatedFileIds).toEqual([(result as { fileId: string }).fileId]);
+    expect(mocks.persistGeneratedImageMock).toHaveBeenCalledWith(
+      expect.objectContaining({ metadata: { generatedImage: true } }),
+    );
   });
 
   it('reports usage with zero tokens only after the file is stored', async () => {

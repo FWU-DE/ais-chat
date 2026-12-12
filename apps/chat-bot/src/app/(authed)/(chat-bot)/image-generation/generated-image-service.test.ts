@@ -45,6 +45,14 @@ describe('persistGeneratedImage', () => {
     expect(mocks.deleteFileFromS3Mock).not.toHaveBeenCalled();
   });
 
+  it('stores the metadata with the file record', async () => {
+    await persistGeneratedImage({ ...args, metadata: { generatedImage: true } });
+
+    expect(mocks.dbInsertFileMock).toHaveBeenCalledWith(
+      expect.objectContaining({ metadata: { generatedImage: true } }),
+    );
+  });
+
   it('deletes the uploaded object and rethrows when the file row cannot be written', async () => {
     const insertError = new Error('db down');
     mocks.dbInsertFileMock.mockRejectedValue(insertError);

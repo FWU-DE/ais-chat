@@ -166,6 +166,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - Copy uses the existing rich-text copy, including the generated image with the AI marker baked in. Read aloud says "Generiertes Bild" at the image position.
 - The message download, the conversation download and generated documents embed the generated image with the AI marker baked in.
 - Failures are explained by the LLM in the answer, not shown as a general chat error.
+- Generated images are marked with a flag in their file metadata; the flag decides the AI marker in exports (replaces the message-text rule).
 
 ## Plan
 
@@ -241,7 +242,7 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
   - Covers: AC-25.
   - Verify: manually regenerate an answer with an image and confirm the new image is charged again and the old one disappears. Add a unit test only if a code change is needed.
 
-- [ ] T6 — Copy and read aloud.
+- [x] T6 — Copy and read aloud.
   - Depends on: T4.
   - Touches:
     - `apps/chat-bot/src/utils/files/chat-clipboard.ts`: keep generated images in the copied HTML (today all `img` are removed). Embed them as data URLs with the marker baked in by `bakeAiBadge`, so the paste target doesn't need a session.
@@ -252,7 +253,7 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
     - Unit tests for the HTML (image kept, marker baked in) and for the plain text of both cases.
     - Manually paste into Word and into a plain-text editor, in Chrome and Firefox.
 
-- [ ] T7 — Message download and conversation download.
+- [x] T7 — Message download and conversation download.
   - Depends on: T4.
   - Touches:
     - `apps/chat-bot/src/utils/files/conversation-export.ts`: images linked to assistant messages are not added again at the end of the answer. They are already in the content.
@@ -297,7 +298,7 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
   - Covers: AC-1, AC-3, AC-5, AC-6, AC-9, AC-10, AC-14, AC-15, AC-16, AC-18, AC-19 (one case each, not every combination).
   - Verify: `cd apps/chat-bot && pnpm e2e generic-chat/generate-image.test.ts` against the Sandbox stack with the mock LLM.
 
-- [ ] T11 — E2E tests for the message actions (PR 2, TD-1834).
+- [x] T11 — E2E tests for the message actions (PR 2, TD-1834). Written with T10 in `generate-image.test.ts` on this branch, because the mock change and both test sets share one file. Check T10 in PR 1 and this together in GitHub CI.
   - Depends on: T7, T10.
   - Touches: `apps/chat-bot/e2e/tests/generic-chat/generate-image.test.ts`.
   - Details:
@@ -358,4 +359,42 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
 - `apps/chat-bot`: `pnpm lint`: Passed (exit 0)
 - Prettier `--list-different` on all changed and new files in `apps/chat-bot`: Passed (exit 0)
 - Manual check (image with text before and after, reload, uploaded and generated reference): Not run locally
+- E2E: Not run locally; GitHub CI
+
+### T6 (TD-1834)
+
+- `apps/chat-bot`: `npx vitest run` on `generated-image-text.test.ts`, `chat-clipboard.test.ts`, `clipboard-button.test.tsx`, `generated-image.test.tsx`: Passed (exit 0; 4 files, 31 tests)
+- `apps/chat-bot`: `npx vitest run` (full unit suite): Passed (exit 0; 80 files, 776 tests, 1 skipped)
+- `apps/chat-bot`: `pnpm check-types`: Passed (exit 0)
+- `apps/chat-bot`: `pnpm lint`: Passed (exit 0; one import-order fix in `chat-box.tsx` by `eslint --fix`)
+- Prettier `--list-different` on all changed and new files in `apps/chat-bot`: Passed (exit 0)
+- Manual paste into Word and a plain-text editor, Chrome and Firefox: Not run locally
+- E2E: Not run locally; GitHub CI
+
+### T7 (TD-1834)
+
+- `apps/chat-bot`: `npx vitest run` on `conversation-export.test.ts`, `generated-image-references.test.ts`, `markdown-docx.test.ts`, `document-images.test.ts`: Passed (exit 0; 4 files, 29 tests)
+- `apps/chat-bot`: `npx vitest run` (full unit suite): Passed (exit 0; 82 files, 782 tests, 1 skipped)
+- `apps/chat-bot`: `pnpm check-types`: Passed (exit 0)
+- `apps/chat-bot`: `pnpm lint`: Passed (exit 0; Prettier issues fixed with `prettier --write`, no import-order fixes)
+- Prettier `--list-different` on all changed and new files: Passed (exit 0)
+- Manually open both Word files: Not run locally
+- E2E: Not run locally; GitHub CI
+
+### T10 and T11 (e2e, written on TD-1834)
+
+- `apps/chat-bot`: `playwright test ... --list`: Passed (exit 0; 3 tests listed in `generic-chat/generate-image.test.ts`)
+- `apps/chat-bot`: `pnpm check-types`: Passed (exit 0)
+- `apps/chat-bot`: `pnpm lint`: Passed (exit 0)
+- `services/mock-llm/server.mjs`: `node --check`: Passed; the image answer helper was checked against success, error and plain-text outputs.
+- E2E run of the three tests: Not run locally; GitHub CI only.
+
+### Generated flag (TD-1834)
+
+- `apps/chat-bot`: `npx vitest run` (full unit suite): Passed (exit 0)
+- `apps/chat-bot`: `npx vitest run` on `generated-image-references.test.ts`, `generated-image-service.test.ts`, `generate-image-tool.test.ts`: Passed (exit 0; 3 files, 15 tests)
+- `apps/chat-bot`: `pnpm check-types`: Passed (exit 0)
+- `apps/chat-bot`: `pnpm lint`: Passed (exit 0; one import-order fix in `generated-image-service.ts` by `eslint --fix`)
+- Prettier `--list-different` on all changed and new files: Passed (exit 0)
+- Manual check (open a DOCX with a generated image): Not run locally
 - E2E: Not run locally; GitHub CI
