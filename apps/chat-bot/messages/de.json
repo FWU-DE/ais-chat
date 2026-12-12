@@ -90,6 +90,7 @@
     "audio-playback-position": "Audio-Wiedergabeposition",
     "audio-waveform-loading": "Waveform wird geladen...",
     "image-load-failed": "Bild konnte nicht geladen werden",
+    "generated-image-alt": "Generiertes Bild",
     "rate-limit-error": "Das bereitgestellte Tokenvolumen wurde aufgebraucht.",
     "api-key-quota-error": "Das bereitgestellte Kontingent des Bundeslandes wurde aufgebraucht.",
     "api-key-unusable-error": "Der API-Schlüssel des Bundeslandes ist nicht nutzbar.",
@@ -264,7 +265,8 @@
       "math_calculate": "Berechnung durchgeführt",
       "create_plot": "Grafik erstellt",
       "generate_document": "Datei erstellt",
-      "list_models": "KI-Modelle abgerufen"
+      "list_models": "KI-Modelle abgerufen",
+      "generate_image": "Bild generiert"
     }
   },
   "file-interaction": {

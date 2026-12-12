@@ -100,7 +100,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 ## Requirements and impact
 
 - **Non-functional requirements:**
-  - Generated images have no alt text written by the LLM. In the chat, the generated image gets the fixed accessible label "Generiertes Bild".
+  - The LLM writes a short alt text in the Markdown reference of a generated image. The chat uses it when it is non-empty (trimmed, at most 200 characters); otherwise the fixed label "Generiertes Bild" applies.
   - The AI marker is decorative and is not announced on its own.
   - Generated images are reachable only through short-lived signed URLs or app routes that check ownership. They are never public.
 - **Data model:**
@@ -154,7 +154,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - The default image model is chosen with the same logic as on the image generation page. That logic is reused or made reusable, not duplicated. There is no model choice in the chat.
 - The LLM picks the aspect ratio from the user's request: square, landscape or portrait, as on the image generation page. The default is square.
 - The file ID is the single identifier for images everywhere. The plan reuses the existing `attachment://<fileId>` reference if it works for this purpose.
-- The tool call has no alt text. The fixed label "Generiertes Bild" is used for accessibility and read-aloud.
+- The tool call has no alt text. The LLM writes the alt text in the Markdown reference of the answer, based on the prompt, without inventing details. The fixed label "Generiertes Bild" is the fallback and is used for read-aloud.
 - Any image of the conversation can be a reference image, with at most 4 per call (not just the last 4).
 - The LLM is instructed to always show the generated image. There is no fallback if it doesn't.
 - The AI activity step appears only once the tool has finished, like all other tools. The answer shows no text or placeholder while the image is being generated.
@@ -189,39 +189,38 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
     - `pnpm --filter @ais-chat/shared test` and `pnpm --filter ais-chat-app test`. The existing image generation service tests pass unchanged.
     - Manually generate and edit an image on the image generation page.
 
-- [ ] T2 — Add the image generation tool and its gate (PR 1, TD-1833).
+- [x] T2 — Add the image generation tool, its gate and its AI activity step (PR 1, TD-1833).
   - Depends on: T1.
   - Touches:
     - `apps/chat-bot/src/types/tool-names.ts`, `apps/chat-bot/src/types/ai-activity.ts`
-    - new `apps/chat-bot/src/app/api/chat/tools/generate-image-tool.ts`
+    - new `apps/chat-bot/src/app/api/chat/tools/generate-image-tool.ts` (tool and `generateImageActivity`)
     - `apps/chat-bot/src/app/api/chat/build-tools.ts`, `apps/chat-bot/src/app/api/chat/chat-service.ts`
+    - `apps/chat-bot/messages/de.json` (`ai-activity` label "Bild generiert")
   - Details:
     - Arguments: `prompt`, optional `aspectRatio` (`quadratic`, `landscape`, `portrait`), optional `referenceFileIds` (at most 4).
     - Success result: `{ fileId }`.
     - The handler checks each reference file ID against the image files of this conversation from `relatedFileEntities`. If the default image model has no `supportedImageFormats`, a call with references fails.
     - The handler keeps a "called" flag per agent loop, so a second call fails without generating (AC-13).
-    - Usage is reported with the existing `reportUsage`, so it lands in the conversation usage like other model usages. `billImageGenerationUsageToApiKey` writes it to the API DB. Failures return a `ToolErrorResult` and are not charged.
+    - The tool calls `generateImageWithBilling` from `@ais-chat/ai-core` directly, not the shared helper, because the helper writes the usage row itself and the chat would then charge twice. It reports the cost through `reportUsage` with zero tokens, as the jsxgraph tool does. `billImageGenerationUsageToApiKey` writes the API DB record. Failures return a `ToolErrorResult` and are not charged.
+    - Activity: `generateImageActivity` builds the step with the prompt as detail below the title and the label "Bild generiert". It follows `list-models-tool.ts` and is registered in `toolActivityRegistry`, because `AI_ACTIVITY_TOOL_NAMES` requires it.
     - The generated file is linked to the answer in `persistAssistantMessage`, using the existing `assistantMessageId`.
     - Gate: `buildTools` receives the default image model only for a normal chat (no `characterId`, `learningScenarioId` or `assistantId`) with `isImageGenerationEnabled`. It builds the tool only when that model exists. The chat service resolves the model once.
-  - Covers: AC-1 to AC-5, AC-11 to AC-17, AC-20 to AC-22.
+  - Covers: AC-1 to AC-5, AC-11 to AC-22.
   - Verify: unit tests for
     - `build-tools.test.ts`: flag, chat type, no image model.
     - The tool: one-call limit after a success and after a failure; more than 4 references, a foreign file ID, a model without input images; no billing on a provider error or timeout; aspect ratio mapping and the square default.
+    - The activity step: `createStep` with the prompt, `applyResult` on success, and a failed call.
 
-- [ ] T3 — Show the step in AI activity.
+- [x] T3 — Check the AI activity step behavior.
   - Depends on: T2.
-  - Touches:
-    - `generateImageActivity` in the tool file
-    - `toolActivityRegistry` in `build-tools.ts`
-    - `apps/chat-bot/src/components/chat/activity/ai-activity.tsx` (icon)
-    - `apps/chat-bot/messages/de.json` (`ai-activity` label "Bild generiert")
-  - Details: the step shows the prompt below the title (`detailPlacement: 'below'`). `parsePersistedResult` tolerates unknown shapes. It is checked that the existing collector publishes the step only once the result is known, as for the other tools.
+  - Touches: `apps/chat-bot/src/app/api/chat/ai-activity-stream.ts` tests only, if needed. The step itself is part of T2.
+  - Details: the step is shown only once the result is known, as for the other tools, and it survives a reload through `parsePersistedResult`.
   - Covers: AC-18, AC-19.
   - Verify:
-    - Unit tests for `createStep`, `applyResult` and `parsePersistedResult`, including a failed call.
+    - `parsePersistedResult` tolerates unknown shapes and stored failures.
     - `ai-activity-stream.test.ts`: no publish before the result.
 
-- [ ] T4 — Show the generated image in the answer.
+- [x] T4 — Show the generated image in the answer.
   - Depends on: T2.
   - Touches:
     - `apps/chat-bot/src/app/api/utils/system-prompt.ts`: tool guidelines that tell the LLM to always show the generated image once, using `![](attachment://<fileId>)` at the intended position.
@@ -340,3 +339,23 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
 - Prettier check on changed files: Passed (exit 0)
 - Manual check (generate and edit an image on the image generation page): Not run; no running stack was started for this subagent task.
 - E2E: Not run locally; GitHub CI.
+
+### T2 (TD-1833)
+
+- `apps/chat-bot`: `npx vitest run` (full unit suite): Passed (exit 0; 77 files, 745 tests, 1 skipped)
+- `apps/chat-bot`: `pnpm check-types`: Passed (exit 0)
+- `apps/chat-bot`: `pnpm lint`: Passed (exit 0)
+- Prettier on all changed and new files in `apps/chat-bot`: Passed (exit 0)
+- New unit tests `generate-image-tool.test.ts` (10 tests) cover one call per answer, a failed call counting as the one call, no charge on provider failure, usage only after storing, aspect ratio and square default, the reference limit, foreign and non-image references, models without input images, and the activity step. A mutation that reported usage before the upload failed the order test, and the restored file passes.
+- Manual check (generate an image in a normal chat): Not run locally.
+- E2E: Not run locally; GitHub CI.
+
+### T3 and T4 (TD-1833)
+
+- `apps/chat-bot`: `npx vitest run` on `generated-image.test.tsx`, `utils.test.ts`, `system-prompt.test.ts`, `ai-activity-stream.test.ts`, `generate-image-tool.test.ts`: Passed (exit 0; 5 files, 59 tests)
+- `apps/chat-bot`: `npx vitest run` (full unit suite): Passed (exit 0; 78 files, 765 tests, 1 skipped)
+- `apps/chat-bot`: `pnpm check-types`: Passed (exit 0)
+- `apps/chat-bot`: `pnpm lint`: Passed (exit 0)
+- Prettier `--list-different` on all changed and new files in `apps/chat-bot`: Passed (exit 0)
+- Manual check (image with text before and after, reload, uploaded and generated reference): Not run locally
+- E2E: Not run locally; GitHub CI

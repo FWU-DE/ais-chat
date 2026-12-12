@@ -12,6 +12,7 @@ import {
   GlobeSimpleIcon,
   GraphIcon,
   type Icon,
+  ImageSquareIcon,
   MagnifyingGlassIcon,
   SparkleIcon,
   XCircleIcon,
@@ -44,6 +45,7 @@ const TOOL_ICONS: Record<AiActivityToolName, Icon> = {
   create_plot: ChartLineIcon,
   generate_document: FileArrowDownIcon,
   list_models: GraphIcon,
+  generate_image: ImageSquareIcon,
 };
 
 type Translator = ReturnType<typeof useTranslations>;

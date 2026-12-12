@@ -17,6 +17,7 @@ export const AI_ACTIVITY_TOOL_NAMES = [
   TOOL_NAMES.createPlot,
   TOOL_NAMES.generateDocument,
   TOOL_NAMES.listModels,
+  TOOL_NAMES.generateImage,
 ] as const;
 
 export type AiActivityToolName = (typeof AI_ACTIVITY_TOOL_NAMES)[number];
