@@ -1,5 +1,6 @@
 'use client';
 
+import type { ProjectModel } from '@ais-chat/api-database';
 import { Button } from '@ui/components/button';
 import {
   Card,
@@ -22,13 +23,12 @@ import { toast } from 'sonner';
 
 import { ClickableTableRow } from '@/components/common/ClickableTableRow';
 import { ROUTES } from '@/consts/routes';
-import { Project } from '@/types/project';
 
 import { getProjectsAction } from './actions';
 import { CreateProjectModal } from './CreateProjectModal';
 
 export function ProjectListView() {
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projects, setProjects] = useState<ProjectModel[]>([]);
   const [isPending, startTransition] = useTransition();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,7 +97,7 @@ export function ProjectListView() {
                 <ClickableTableRow key={project.id} href={ROUTES.api.projectDetails(project.id)}>
                   <TableCell>{project.id}</TableCell>
                   <TableCell>{project.name}</TableCell>
-                  <TableCell>{new Date(project.createdAt).toLocaleString()}</TableCell>
+                  <TableCell>{project.createdAt.toLocaleString()}</TableCell>
                 </ClickableTableRow>
               ))}
             </TableBody>

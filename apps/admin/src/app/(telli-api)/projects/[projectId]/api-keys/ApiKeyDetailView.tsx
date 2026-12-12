@@ -1,5 +1,6 @@
 'use client';
 
+import type { ApiKey } from '@ais-chat/api-database';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { TrashSimpleIcon } from '@phosphor-icons/react';
 import { logError } from '@shared/logging';
@@ -25,7 +26,6 @@ import { z } from 'zod';
 
 import { FormErrorDisplay } from '@/components/FormErrorDisplay';
 import { ROUTES } from '@/consts/routes';
-import { ApiKey } from '@/types/api-key';
 
 import { createApiKeyAction, deleteApiKeyAction, updateApiKeyAction } from './actions';
 
@@ -114,7 +114,7 @@ export function ApiKeyDetailView({ projectId, apiKey, mode }: ApiKeyDetailViewPr
 
         // Show the plainKey to the user - this is critical as it can't be retrieved later
         setCreatedApiKey({
-          plainKey: result.plainKey, // The API returns plainKey on creation
+          plainKey: result.plainKey,
           name: result.name,
         });
 
@@ -124,7 +124,7 @@ export function ApiKeyDetailView({ projectId, apiKey, mode }: ApiKeyDetailViewPr
           name: data.name.trim(),
           state: data.state,
           limitInCent: data.limitInCent,
-          expiresAt: data.expiresAt ?? undefined,
+          expiresAt: data.expiresAt ?? null,
         });
         toast.success('API-Schlüssel erfolgreich aktualisiert');
       }

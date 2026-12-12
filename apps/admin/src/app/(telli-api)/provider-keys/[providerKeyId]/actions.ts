@@ -6,9 +6,9 @@ import { requireAdminAuth } from '@/auth/requireAdminAuth';
 import {
   createProviderKey,
   deleteProviderKey,
+  type SaveProviderKey,
   updateProviderKey,
 } from '@/services/provider-key-service';
-import type { SaveProviderKey } from '@/types/provider-key';
 
 export async function createProviderKeyAction(data: SaveProviderKey) {
   await requireAdminAuth();

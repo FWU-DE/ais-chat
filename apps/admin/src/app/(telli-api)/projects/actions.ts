@@ -1,4 +1,5 @@
 'use server';
+import type { ApiKey, ProjectModel } from '@ais-chat/api-database';
 import { runServerAction } from '@shared/actions/run-server-action';
 
 import { requireAdminAuth } from '@/auth/requireAdminAuth';
@@ -9,8 +10,6 @@ import {
   getProjects,
   getSingleProject,
 } from '@/services/project-service';
-import { ApiKey } from '@/types/api-key';
-import { Project } from '@/types/project';
 
 export async function getProjectsAction() {
   await requireAdminAuth();
@@ -24,7 +23,7 @@ export async function getProjectByIdAction(projectId: string) {
   return getSingleProject(projectId);
 }
 
-export async function createProjectAction(id: string, name: string): Promise<Project> {
+export async function createProjectAction(id: string, name: string): Promise<ProjectModel> {
   await requireAdminAuth();
 
   if (!id.trim()) {

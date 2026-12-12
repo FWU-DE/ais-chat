@@ -1,5 +1,6 @@
 'use client';
 
+import type { ApiKey, ProjectModel } from '@ais-chat/api-database';
 import { TrashSimpleIcon } from '@phosphor-icons/react';
 import { ConfirmAlertDialog, useConfirmAlertDialog } from '@ui/components/alert-dialog';
 import { Button } from '@ui/components/button';
@@ -18,8 +19,6 @@ import { startTransition, useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import { ROUTES } from '@/consts/routes';
-import { ApiKey } from '@/types/api-key';
-import { Project } from '@/types/project';
 
 import { deleteProjectAction, getApiKeysAction, getProjectByIdAction } from '../actions';
 
@@ -31,7 +30,7 @@ export default function ProjectDetailView(props: ProjectDetailViewProps) {
   const { projectId } = props;
   const router = useRouter();
   const { dialogProps: deleteDialogProps, confirm: confirmDelete } = useConfirmAlertDialog();
-  const [project, setProject] = useState<Project | null>(null);
+  const [project, setProject] = useState<ProjectModel | null>(null);
   const [apiKeys, setApiKeys] = useState<ApiKey[]>([]);
   const [loading, setLoading] = useState(true);
   const [apiKeysLoading, setApiKeysLoading] = useState(true);
@@ -151,7 +150,7 @@ export default function ProjectDetailView(props: ProjectDetailViewProps) {
             </div>
             <div>
               <span className="font-semibold">Erstellt am:</span>{' '}
-              {new Date(project.createdAt).toLocaleString()}
+              {project.createdAt.toLocaleString()}
             </div>
           </div>
         </CardContent>
@@ -197,9 +196,9 @@ export default function ProjectDetailView(props: ProjectDetailViewProps) {
                     <TableCell>{apiKey.name}</TableCell>
                     <TableCell>{apiKey.limitInCent}</TableCell>
                     <TableCell>{apiKey.state}</TableCell>
-                    <TableCell>{new Date(apiKey.createdAt).toLocaleString()}</TableCell>
+                    <TableCell>{apiKey.createdAt.toLocaleString()}</TableCell>
                     <TableCell>
-                      {apiKey.expiresAt ? new Date(apiKey.expiresAt).toLocaleString() : '-'}
+                      {apiKey.expiresAt ? apiKey.expiresAt.toLocaleString() : '-'}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center space-x-2">

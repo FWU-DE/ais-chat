@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ApiKeyModel } from '../schema';
+import type { ApiKeyWithSecrets } from '../schema';
 import { checkApiKeyUsable } from './api-key-validation';
 
 const baseKey = {
   id: 'key-1',
   state: 'active',
   expiresAt: null,
-} as unknown as ApiKeyModel;
+} as unknown as ApiKeyWithSecrets;
 
 const HOUR = 60 * 60 * 1000;
 
@@ -34,12 +34,12 @@ describe('checkApiKeyUsable', () => {
   });
 
   it('rejects an inactive key', () => {
-    const apiKey = { ...baseKey, state: 'inactive' } as ApiKeyModel;
+    const apiKey = { ...baseKey, state: 'inactive' } as ApiKeyWithSecrets;
     expect(checkApiKeyUsable(apiKey)).toEqual({ valid: false, reason: 'Api key is inactive' });
   });
 
   it('rejects a deleted key', () => {
-    const apiKey = { ...baseKey, state: 'deleted' } as ApiKeyModel;
+    const apiKey = { ...baseKey, state: 'deleted' } as ApiKeyWithSecrets;
     expect(checkApiKeyUsable(apiKey)).toEqual({ valid: false, reason: 'Api key was deleted' });
   });
 
@@ -48,7 +48,7 @@ describe('checkApiKeyUsable', () => {
       ...baseKey,
       state: 'inactive',
       expiresAt: new Date(Date.now() - HOUR),
-    } as ApiKeyModel;
+    } as ApiKeyWithSecrets;
     expect(checkApiKeyUsable(apiKey)).toEqual({ valid: false, reason: 'Api key is expired' });
   });
 });

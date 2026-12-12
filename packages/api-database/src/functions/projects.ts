@@ -1,7 +1,7 @@
 import { eq, inArray } from 'drizzle-orm';
 
 import { db } from '../db';
-import type { ApiKeyModel, ProjectInsertModel, ProjectModel } from '../schema';
+import type { ApiKeyWithSecrets, ProjectInsertModel, ProjectModel } from '../schema';
 import { apiKeyTable, llmModelApiKeyMappingTable, projectTable } from '../schema';
 
 export async function dbGetAllProjects() {
@@ -25,14 +25,14 @@ export async function dbGetProjectsWithApiKeys() {
 function organizeProjectsWithApiKeys(
   rows: {
     project: ProjectModel;
-    api_key: ApiKeyModel;
+    api_key: ApiKeyWithSecrets;
   }[],
 ) {
   const projectMap = new Map<
     string,
     {
       project: ProjectModel;
-      apiKeys: ApiKeyModel[];
+      apiKeys: ApiKeyWithSecrets[];
     }
   >();
 
