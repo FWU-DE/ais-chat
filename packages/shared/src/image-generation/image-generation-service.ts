@@ -31,8 +31,22 @@ export async function getDefaultImageModel({
   imageModels: LlmModel[];
   federalStateId: string;
 }): Promise<LlmModel | undefined> {
-  return (
-    (await findStaticModelByRoleAndFederalStateId({ role: 'default-image', federalStateId })) ??
-    imageModels[0]
-  );
+  const configuredModel = await findStaticModelByRoleAndFederalStateId({
+    role: 'default-image',
+    federalStateId,
+  });
+  return imageModels.find((model) => model.id === configuredModel?.id) ?? imageModels[0];
+}
+
+/**
+ * Returns the image generation model that is preselected for the federal state,
+ * or undefined if the federal state has no image generation model.
+ */
+export async function getDefaultImageModelForFederalState({
+  federalStateId,
+}: {
+  federalStateId: string;
+}): Promise<LlmModel | undefined> {
+  const imageModels = await getAvailableImageModelsForFederalState({ federalStateId });
+  return getDefaultImageModel({ imageModels, federalStateId });
 }
