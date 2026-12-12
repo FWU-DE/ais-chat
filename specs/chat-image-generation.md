@@ -158,7 +158,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - Any image of the conversation can be a reference image, with at most 4 per call (not just the last 4).
 - The LLM is instructed to always show the generated image. There is no fallback if it doesn't.
 - The AI activity step appears only once the tool has finished, like all other tools. The answer shows no text or placeholder while the image is being generated.
-- The AI marker works as on the image generation page, and that implementation is reused where possible.
+- The AI marker works as on the image generation page, and that implementation is reused where possible. It is baked into the image on display too, so the copied image matches what is shown.
 - The stored generated image has no AI marker. This keeps the marker from being copied into new images that use it as a reference image. It also leaves room to make the marker optional later.
 - The LLM can call the image generation tool once per answer, whether the call succeeds or fails. This is simpler than counting only successful calls, and rules out repeated charges. The cost is that a fixable error, such as a wrong file ID, ends the attempt for that answer.
 - The safety model is out of scope. The image generation tool doesn't run a safety check.
@@ -264,7 +264,7 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
     - Unit tests for the export Markdown (image at its position, not duplicated) and for the reference resolution with the marker.
     - Manually open both Word files.
 
-- [ ] T8 — Generated documents.
+- [x] T8 — Generated documents.
   - Depends on: T7.
   - Touches:
     - `apps/chat-bot/src/app/api/chat/tools/generate-document-description.ts`: the image hint names generated images too.
@@ -275,7 +275,7 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
     - Unit tests for the reference map with the marker.
     - Manually create a DOCX, PDF, PPTX and HTML document with a generated image.
 
-- [ ] T9 — Documentation.
+- [x] T9 — Documentation.
   - Depends on: T2–T8.
   - Touches:
     - new `docs/concepts/chat-image-generation.md` (flow, file-ID rule, one-call limit, marker only on display and export), linked in `docs/concepts/README.md`
@@ -308,7 +308,7 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
   - Covers: AC-23, AC-24, AC-27.
   - Verify: as in T10.
 
-- [ ] T12 — E2E test for generated documents (PR 3, TD-1835).
+- [x] T12 — E2E test for generated documents (PR 3, TD-1835). Written in `generate-image.test.ts`; run in GitHub CI.
   - Depends on: T8, T10.
   - Touches: `apps/chat-bot/e2e/tests/generic-chat/generate-image.test.ts`.
   - Details: after a generated image, `generate_document` is called with `![](attachment://<fileId>)` in the content. The downloaded DOCX contains an embedded image. One format is enough, because all formats share the same image references.
@@ -389,6 +389,16 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
 - `services/mock-llm/server.mjs`: `node --check`: Passed; the image answer helper was checked against success, error and plain-text outputs.
 - E2E run of the three tests: Not run locally; GitHub CI only.
 
+### T8 (TD-1835)
+
+- `apps/chat-bot`: `npx vitest run` (full unit suite): Passed (exit 0)
+- `apps/chat-bot`: `npx vitest run` on `generated-document-attachment.test.ts`, `generated-image-references.test.ts`, `system-prompt.test.ts`: Passed (exit 0; 3 files, 22 tests)
+- `apps/chat-bot`: `pnpm check-types`: Passed (exit 0)
+- `apps/chat-bot`: `pnpm lint`: Passed (exit 0)
+- Prettier `--list-different` on all changed and new files: Passed (exit 0)
+- Manual check (DOCX, PDF, PPTX, HTML with a generated image): Not run locally
+- E2E: Not run locally; GitHub CI
+
 ### Generated flag (TD-1834)
 
 - `apps/chat-bot`: `npx vitest run` (full unit suite): Passed (exit 0)
@@ -398,3 +408,9 @@ PR 0 is split out so PR 1 stays under the 1,000-line limit. PR 1 can't be split 
 - Prettier `--list-different` on all changed and new files: Passed (exit 0)
 - Manual check (open a DOCX with a generated image): Not run locally
 - E2E: Not run locally; GitHub CI
+
+### T9 and T12 (TD-1835)
+
+- T9 docs: `docs/concepts/chat-image-generation.md` added and linked from `docs/concepts/README.md`; `docs/concepts/file-generation.md` and `docs/06-runtime-view.md` updated; the existing ADR link in both concept files fixed to `adr-011-file-generation.md`. Glossary left unchanged (optional in the plan). Prettier `--check` on the four docs: Passed (exit 0). Internal links checked by script: resolve.
+- T12 e2e: `apps/chat-bot`: `pnpm check-types`: Passed (exit 0); `pnpm lint`: Passed (exit 0); `playwright test ... --list`: Passed (exit 0; 4 tests in `generic-chat/generate-image.test.ts`).
+- E2E run of the document test: Not run locally; GitHub CI only.

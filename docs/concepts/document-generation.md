@@ -137,6 +137,7 @@ unified → remark-parse → remark-math-extended → remark-gfm → remark-docx
 
 - `docx-builder.ts` is also used by the conversation export (`formatConversationExport`), that way
   styling stays the same for both.
+- Generated images (file metadata `generatedImage: true`, see [chat-image-generation.md](chat-image-generation.md)) are embedded with the AI marker baked in, through `bakeGeneratedImageDataUrl`. Other images are not changed.
 - Images go through `loadDocumentImage` (at most 240 px, converted to PNG if needed). Unresolved
   image targets are fetched directly, including external URLs.
 

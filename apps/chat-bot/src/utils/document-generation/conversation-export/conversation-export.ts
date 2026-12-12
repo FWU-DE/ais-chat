@@ -1,6 +1,7 @@
 import { getDocumentAttachmentReference } from '@shared/document-generation/document-images';
 
 import type { ConversationDownloadFile } from '@/components/chat/conversation-download-context';
+import { isGeneratedImageFile } from '@/utils/files/generated-image-references';
 import { isImageFile } from '@/utils/files/generic';
 
 export const PARAGRAPH_SPACER = '\u200B';
@@ -46,7 +47,10 @@ export function createConversationExportMessages({
     role,
     content,
     images: (fileMapping.get(id) ?? [])
-      .filter((file) => isImageFile(file.name) && !isImageInContent(file, content))
+      .filter(
+        (file) =>
+          isImageFile(file.name) && !isGeneratedImageFile(file) && !isImageInContent(file, content),
+      )
       .map((file) => ({
         alt: file.name,
         url: imageUrl(file),
