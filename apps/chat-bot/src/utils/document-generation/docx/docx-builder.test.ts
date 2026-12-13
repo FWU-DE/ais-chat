@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ConversationExport } from './conversation-export';
+import type { ConversationExport } from '../conversation-export/conversation-export';
 
 const { renderPlotImageMock, waitForPlotActivationMock, activateLivePlotsMock, restoreMock } =
   vi.hoisted(() => ({

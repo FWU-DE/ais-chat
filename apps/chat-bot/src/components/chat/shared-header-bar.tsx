@@ -12,8 +12,8 @@ import DownloadSharedConversationButton, {
 } from '@/app/(unauth)/ua/download-shared-conversation-button';
 import { useToast } from '@/components/common/toast';
 import { type ChatMessage as Message } from '@/types/chat';
+import type { ConversationExportExercise } from '@/utils/document-generation/conversation-export/conversation-export';
 import { downloadFileFromBlob } from '@/utils/files/blob-download';
-import type { ConversationExportExercise } from '@/utils/files/conversation-export';
 import { cn } from '@/utils/tailwind';
 import { reductionBreakpoint } from '@/utils/tailwind/layout';
 

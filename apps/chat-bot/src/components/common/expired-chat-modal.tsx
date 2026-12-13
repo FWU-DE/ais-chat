@@ -16,7 +16,7 @@ import DownloadSharedConversationButton from '@/app/(unauth)/ua/download-shared-
 import type { ConversationDownloadFile } from '@/components/chat/conversation-download-context';
 import StopWatchDoneIcon from '@/components/icons/stopwatch-done';
 import { type ChatMessage as Message } from '@/types/chat';
-import type { ConversationExportExercise } from '@/utils/files/conversation-export';
+import type { ConversationExportExercise } from '@/utils/document-generation/conversation-export/conversation-export';
 
 type ExpiredChatModalProps = {
   conversationMessages: Message[];

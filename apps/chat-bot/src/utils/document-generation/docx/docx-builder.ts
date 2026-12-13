@@ -131,15 +131,11 @@ function isHighlightedBlock(node: Blockquote) {
   return (node.data as Record<string, unknown> | undefined)?.[HIGHLIGHTED_BLOCK_DATA_KEY] === true;
 }
 
-// Overrides rendering of all blockquotes: only marked ones become shaded boxes,
-// all others are rendered like remark-docx's default quotes.
+// Renders marked blockquotes as shaded boxes; returning null falls back to remark-docx's default quote.
 const highlightedBlockPlugin: RemarkDocxPlugin = async () => ({
   blockquote: (node, context) => {
     if (!isHighlightedBlock(node)) {
-      return context.render(node.children, {
-        ...context,
-        quote: context.quote === undefined ? 0 : context.quote + 1,
-      });
+      return null;
     }
 
     const cellChildren = context
