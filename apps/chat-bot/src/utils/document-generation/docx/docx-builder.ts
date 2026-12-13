@@ -17,7 +17,7 @@ import {
   TextRun,
   WidthType,
 } from 'docx';
-import type { Root } from 'mdast';
+import type { Blockquote, Root, RootContent } from 'mdast';
 import type { DocxOptions, RemarkDocxPlugin } from 'remark-docx';
 import remarkDocx from 'remark-docx';
 import { htmlPlugin } from 'remark-docx/plugins/html';
@@ -43,6 +43,9 @@ const CODE_BLOCK_VERTICAL_PADDING = 120;
 const CODE_BLOCK_BACKGROUND = '011627';
 const CODE_BLOCK_HEADER_BACKGROUND = 'F1F5F9';
 const CODE_BLOCK_HEADER_TEXT_COLOR = '000000';
+const HIGHLIGHTED_BLOCK_BACKGROUND = 'E3EEFB';
+const HIGHLIGHTED_BLOCK_PADDING = 160;
+const HIGHLIGHTED_BLOCK_DATA_KEY = 'aisHighlighted';
 const TABLE_BORDER = {
   color: 'B7B7B7',
   size: 4,
@@ -123,6 +126,54 @@ const paddedCodeBlockPlugin: RemarkDocxPlugin = (() => {
     };
   };
 })();
+
+function isHighlightedBlock(node: Blockquote) {
+  return (node.data as Record<string, unknown> | undefined)?.[HIGHLIGHTED_BLOCK_DATA_KEY] === true;
+}
+
+// Renders marked blockquotes as shaded boxes; returning null falls back to remark-docx's default quote.
+const highlightedBlockPlugin: RemarkDocxPlugin = async () => ({
+  blockquote: (node, context) => {
+    if (!isHighlightedBlock(node)) {
+      return null;
+    }
+
+    const cellChildren = context
+      .render(node.children, context)
+      .filter(
+        (child): child is Paragraph | Table => child instanceof Paragraph || child instanceof Table,
+      );
+    // Word requires every table cell to end with a paragraph, e.g. when the block ends with a code block.
+    if (!(cellChildren.at(-1) instanceof Paragraph)) {
+      cellChildren.push(new Paragraph({}));
+    }
+
+    return new Table({
+      rows: [
+        new TableRow({
+          children: [
+            new TableCell({
+              children: cellChildren,
+              margins: {
+                top: HIGHLIGHTED_BLOCK_PADDING,
+                bottom: HIGHLIGHTED_BLOCK_PADDING,
+                left: HIGHLIGHTED_BLOCK_PADDING,
+                right: HIGHLIGHTED_BLOCK_PADDING,
+              },
+              shading: {
+                type: ShadingType.CLEAR,
+                color: 'auto',
+                fill: HIGHLIGHTED_BLOCK_BACKGROUND,
+              },
+            }),
+          ],
+        }),
+      ],
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      borders: TableBorders.NONE,
+    });
+  },
+});
 
 const styledBlocksPlugin: RemarkDocxPlugin = async () => ({
   thematicBreak: () =>
@@ -214,6 +265,7 @@ function createDocxOptions(imageReferences: DocumentImageReferences): DocxOption
       imagePlugin({ load: loadImage }),
       paddedCodeBlockPlugin,
       styledBlocksPlugin,
+      highlightedBlockPlugin,
     ],
     spacing: 80,
     thematicBreak: 'line',
@@ -271,7 +323,17 @@ export async function markdownToDocxBlob(
   );
   const combinedRoot: Root = {
     type: 'root',
-    children: processedRoots.flatMap((root) => root.children),
+    children: processedRoots.flatMap((root, index): RootContent[] => {
+      if (!exportDocument.markdownBlocks[index]?.highlighted) {
+        return root.children;
+      }
+      const highlightedBlock: Blockquote = {
+        type: 'blockquote',
+        children: root.children as Blockquote['children'],
+        data: { [HIGHLIGHTED_BLOCK_DATA_KEY]: true } as Blockquote['data'],
+      };
+      return [highlightedBlock];
+    }),
   };
   // Word needs a paragraph after a trailing table, otherwise it reports unreadable content.
   if (combinedRoot.children.at(-1)?.type === 'table') {

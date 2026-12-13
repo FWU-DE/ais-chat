@@ -11,6 +11,7 @@ import { useToast } from '@/components/common/toast';
 import Spinner from '@/components/icons/spinner';
 import { type ChatMessage as Message } from '@/types/chat';
 import {
+  type ConversationExportExercise,
   createConversationExportMessages,
   formatConversationExport,
 } from '@/utils/document-generation/conversation-export/conversation-export';
@@ -23,6 +24,7 @@ type DownloadConversationButtonProps = {
   primaryButton?: boolean;
   sharedConversationName?: string;
   characterName?: string;
+  exercise?: ConversationExportExercise;
   showText?: boolean;
   fileMapping: ReadonlyMap<string, ConversationDownloadFile[]>;
   imageUrl: (file: ConversationDownloadFile) => string;
@@ -32,6 +34,7 @@ type DownloadSharedConversationParams = {
   conversationMessages: Message[];
   sharedConversationName?: string;
   characterName?: string;
+  exercise?: ConversationExportExercise;
   fileMapping: ReadonlyMap<string, ConversationDownloadFile[]>;
   imageUrl: (file: ConversationDownloadFile) => string;
 };
@@ -40,6 +43,7 @@ export async function fetchSharedConversationDownload({
   conversationMessages,
   sharedConversationName,
   characterName,
+  exercise,
   fileMapping,
   imageUrl,
 }: DownloadSharedConversationParams) {
@@ -63,6 +67,7 @@ export async function fetchSharedConversationDownload({
         createdAt: new Date().toISOString(),
         modelName: 'AIS.chat',
         conversationTitle: sharedConversationName ?? characterName,
+        exercise,
       }),
     ),
     fileName,
@@ -75,6 +80,7 @@ export default function DownloadSharedConversationButton({
   primaryButton,
   sharedConversationName,
   characterName,
+  exercise,
   showText = true,
   fileMapping,
   imageUrl,
@@ -107,6 +113,7 @@ export default function DownloadSharedConversationButton({
         conversationMessages,
         sharedConversationName,
         characterName,
+        exercise,
         fileMapping,
         imageUrl,
       });
