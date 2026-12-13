@@ -1,5 +1,5 @@
-import type { DocumentImageReferences } from './document-images';
-import type { GeneratedDocumentFormat } from './generated-document-format';
+import type { GeneratedDocumentFormat } from '@shared/document-generation/constants';
+import type { DocumentImageReferences } from '@shared/document-generation/document-images';
 
 export type SharedChatDocumentContext = {
   inviteCode: string;
@@ -21,20 +21,20 @@ export async function createGeneratedDocumentBlob(
 ): Promise<Blob> {
   // Loaded on demand so the document libraries are not part of every chat page.
   if (format === 'pdf') {
-    const { markdownToPdfBlob } = await import('./markdown-pdf');
+    const { markdownToPdfBlob } = await import('./pdf/pdf-builder');
     return markdownToPdfBlob(content, pdfDocument, imageReferences);
   }
 
   if (format === 'html') {
-    const { htmlToBlob } = await import('./html-document');
+    const { htmlToBlob } = await import('@shared/document-generation/html/html-builder');
     return htmlToBlob(content, imageReferences);
   }
 
   if (format === 'pptx') {
-    const { markdownToPptxBlob } = await import('./pptx/markdown-pptx');
+    const { markdownToPptxBlob } = await import('./pptx/pptx-builder');
     return markdownToPptxBlob(content, imageReferences, title);
   }
 
-  const { markdownToDocxBlob } = await import('./markdown-docx');
+  const { markdownToDocxBlob } = await import('./docx/docx-builder');
   return markdownToDocxBlob({ markdownBlocks: [{ markdown: content }] }, { imageReferences });
 }

@@ -1,5 +1,5 @@
-import type { DocumentImageReferences } from './document-images';
-import { arrayBufferToBase64, loadDocumentImage } from './document-images';
+import type { DocumentImageReferences } from '../document-images';
+import { arrayBufferToBase64, loadDocumentImage } from '../document-images';
 
 async function prepareInteractiveHtml(
   source: string,

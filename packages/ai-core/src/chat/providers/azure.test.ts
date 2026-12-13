@@ -54,8 +54,8 @@ function createAzureModel(
     reasoning,
     priceMetadata: {
       type: 'text',
-      completionTokenPrice: 1,
-      promptTokenPrice: 1,
+      completionTokenPriceInCentPer1MillionTokens: 1,
+      promptTokenPriceInCentPer1MillionTokens: 1,
     },
   } as AiModel;
 }

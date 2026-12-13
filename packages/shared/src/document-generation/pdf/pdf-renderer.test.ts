@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/env', () => ({ env: { gotenbergUrl: 'http://gotenberg:8002/' } }));
+vi.mock('../env', () => ({ env: { gotenbergUrl: 'http://gotenberg:8002/' } }));
 
-import { generatePdfFromMarkdown, pdfAssetsSchema } from './pdf-service';
+import { generatePdfFromMarkdown, pdfAssetsSchema } from './pdf-renderer';
 
 const PNG_BASE64 = 'iVBORw0KGgo=';
 const PNG_DATA_URL = `data:image/png;base64,${PNG_BASE64}`;

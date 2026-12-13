@@ -1,7 +1,7 @@
+import { getCodeTitle } from '@shared/plot/code-block-meta';
 import React from 'react';
 import { type ExtraProps } from 'react-markdown';
 
-import { getCodeTitle } from '@/utils/code-blocks';
 import { cn } from '@/utils/tailwind';
 
 import CopyToClipboardButton from '../common/clipboard-button';

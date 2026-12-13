@@ -1,8 +1,8 @@
-# File Generation
+# Document Generation
 
-The `generate_document` tool lets the assistant offer DOCX, PDF, HTML and PPTX files, for example
-worksheets, summaries or teaching material. The file appears below the assistant answer with download button.
-Why it is built this way and which alternatives were rejected is in [the ADR](../adrs/adr-file-generation.md).
+The `generate_document` tool lets the assistant offer DOCX, PDF, HTML and PPTX documents, for example
+worksheets, summaries or teaching material. The document appears below the assistant answer with download button.
+Why it is built this way and which alternatives were rejected is in [the ADR](../adrs/adr-011-document-generation.md).
 
 ## Flow
 
@@ -11,7 +11,7 @@ User request
 → top-level LLM calls generate_document with generated content
 → tool call holds format, title and content
 → AI Activity stores the document data
-→ client shows the file attachment
+→ client shows the document attachment
 → on click: client builds DOCX, HTML or PPTX itself; for PDF it sends the tool call ID plus images
   and plots to the server
 → download
@@ -24,11 +24,11 @@ The diagram shows what happens on click per format. DOCX, HTML and PPTX are buil
 flowchart LR
     subgraph client["Client (browser)"]
         start["Download click"]
-        generated["generated-document.ts<br/>createGeneratedDocumentBlob"]
-        docx["markdown-docx.ts<br/>via remark-docx"]
-        html["html-document.ts"]
-        pptx["markdown-pptx.ts<br/>via PptxGenJs"]
-        pdf["markdown-pdf.ts"]
+        generated["document-generation/index.ts<br/>createGeneratedDocumentBlob"]
+        docx["docx-builder.ts<br/>via remark-docx"]
+        html["html-builder.ts"]
+        pptx["pptx-builder.ts<br/>via PptxGenJs"]
+        pdf["pdf-builder.ts"]
         blob["Blob"]
         download["Download"]
         start --> generated
@@ -45,7 +45,7 @@ flowchart LR
     subgraph server["Server"]
         api["/api/generate-document/pdf"]
         sharedApi["/api/v1/shared-chat"]
-        render["pdf-service.ts"]
+        render["pdf-renderer.ts"]
         gotenberg["Gotenberg"]
         api <--> render
         sharedApi <--> render
@@ -84,14 +84,14 @@ sequenceDiagram
         Chat-->>Client: Tool result (status, fileName, format) and AI Activity step
         Chat->>DB: Save conversation with tool call
         Chat-->>Client: Stream finished
-        Client->>User: Show file attachment with download button
+        Client->>User: Show document attachment with download button
     end
 
     rect rgba(34, 197, 94, 0.15)
         Note over User,Gotenberg: 2. Download on click
         User->>Client: Click download
         alt DOCX, HTML or PPTX: built in the browser
-            Client->>Client: Build file from the content of the step
+            Client->>Client: Build document from the content of the step
         else PDF: rendered on the server
             rect rgba(249, 115, 22, 0.2)
                 Client->>Pdf: toolCallId, { conversation - regular chat / session - shared chat } , images, plots
@@ -109,11 +109,11 @@ sequenceDiagram
 - The LLM writes the content. The handler only validates the arguments with Zod and returns metadata (`{ status: 'created', fileName, format }`).
 - The content lives in the tool call and the AI Activity step because the client needs it later. The
   tool result holds only `status`, `fileName` and `format`, so the content is not stored twice.
-- Generated files are not stored in S3. After a reload the file is built again.
+- Generated documents are not stored in S3. After a reload the document is built again.
 
 ## Client generation
 
-- `createGeneratedDocumentBlob` in `generated-document.ts` is the entry point for the download and passes
+- `createGeneratedDocumentBlob` in `document-generation/index.ts` is the entry point for the download and passes
   the content to the correct format renderer.
 - The download button appears only after the message stream has finished (the conversation is saved
   at the end of the stream and both PDF routes read it from the database).
@@ -124,7 +124,7 @@ sequenceDiagram
   the system prompt.
 - The system prompt keeps two rules in
   `apps/chat-bot/src/app/api/utils/system-prompt.ts`: ask for the format if it was not named before
-  generating content and the behaviour after creating the file.
+  generating content and the behaviour after creating the document.
 - `NO_HORIZONTAL_RULES_IN_PDF` stands at the start of the tool description because otherwise the models
   follow the general format rule. In PPTX `---` is a wanted slide break, so the ban is PDF only.
 
@@ -135,43 +135,44 @@ unified → remark-parse → remark-math-extended → remark-gfm → remark-docx
   plugins: html, latex, image, plot, paddedCodeBlock (Shiki), styledBlocks, symbolFont
 ```
 
-- `markdown-docx.ts` is also used by the conversation export (`formatConversationExport`), that way
+- `docx-builder.ts` is also used by the conversation export (`formatConversationExport`), that way
   styling stays the same for both.
 - Images go through `loadDocumentImage` (at most 240 px, converted to PNG if needed). Unresolved
   image targets are fetched directly, including external URLs.
 
 ## HTML
 
-- `html-document.ts` (`htmlToBlob`) outputs the full HTML document from the LLM as a blob.
+- `html-builder.ts` (`htmlToBlob`) outputs the full HTML document from the LLM as a blob.
   The content is always finished HTML, never Markdown.
 - `<img src="attachment://...">` is loaded during the download and replaced by embedded Base64 data so
-  images stay visible when the saved file is opened.
+  images stay visible when the saved document is opened.
 
 ## PDF
 
 ```text
-Click → client (markdown-pdf.ts) → POST /api/generate-document/pdf (signed in) or /api/v1/shared-chat/generate-document/pdf
+Click → client (pdf-builder.ts) → POST /api/generate-document/pdf (signed in) or /api/v1/shared-chat/generate-document/pdf
 → route loads Markdown and title from the stored tool call
-→ pdf-service.ts (Markdown → sanitized HTML) → Gotenberg (Chromium) → PDF blob → download
+→ pdf-renderer.ts (Markdown → sanitized HTML) → Gotenberg (Chromium) → PDF blob → download
 ```
 
-**Client (`markdown-pdf.ts`)**
+**Client (`pdf-builder.ts`)**
 
 - The Markdown is parsed once with `remark-parse`; image targets and plot blocks are read from the tree
   and images are loaded and sent as Base64.
 - The client never sends Markdown or title, only the `toolCallId` of the document (the activity step
   ID) plus `images` and `plots`. Signed in it adds the `conversationId`; in a shared chat it adds
-  invite code, entity and session (`DocumentSource` in `generated-document.ts`).
+  invite code, entity and session (`DocumentSource` in `document-generation/index.ts`).
 
-**Server (`pdf-service.ts`, `route.ts`, `pdf-response.ts`)**
+**Server (`route.ts`, `pdf-renderer.ts`, `generate-document-tool-call-helper.ts`)**
 
-- `createPdfResponse` is shared by both routes. It picks the `generate_document` call with the
-  `toolCallId` from the loaded tool calls (`getGeneratedDocumentData`), requires format `pdf` and
-  renders it. `pdfAssetsSchema` validates `images` and `plots`.
+- Both routes call `getGeneratedDocument` with the loaded tool calls. It picks the
+  `generate_document` call with the `toolCallId`, requires format `pdf` and returns title and
+  content; the route renders it and builds the response. `pdfAssetsSchema` validates `images` and
+  `plots`.
 - Markdown is turned into HTML with remark/rehype. Two own plugins (`resolveImageReferences`,
   `embedPlots`) swap in the data URLs and plot images sent by the client; unknown images are dropped.
 - `rehype-sanitize` allows only `data:` for `src`, so external image URLs never reach the PDF.
-- The HTML goes to Gotenberg (`/forms/chromium/convert/html`) with options set in `pdf-service.ts`.
+- The HTML goes to Gotenberg (`/forms/chromium/convert/html`) with options set in `pdf-renderer.ts`.
 
 **Document lookup**
 
@@ -197,18 +198,18 @@ Click → client (markdown-pdf.ts) → POST /api/generate-document/pdf (signed i
 - Gotenberg has no authentication of its own and must only be reachable inside the internal network.
 - Start options disable JavaScript and all network access
   (`--chromium-disable-javascript=true`, `--chromium-deny-private-ips=true`,
-  `--chromium-deny-public-ips=true`); local files except `/tmp` are blocked by default.
+  `--chromium-deny-public-ips=true`); local documents except `/tmp` are blocked by default.
 
 ## PPTX
 
 ```text
-Click → markdown-pptx.ts
+Click → pptx-builder.ts
 → remark-parse → remark-math-extended → remark-gfm (MDAST)
 → split into slides → blocks become units with estimated height → paginate → PptxGenJS
 → only with formulas: open ZIP (JSZip), replace markers with OMML → PPTX blob
 ```
 
-The presentation is built in the browser like DOCX. Code is in `apps/chat-bot/src/utils/files/pptx/`.
+The presentation is built in the browser like DOCX. Code is in `apps/chat-bot/src/utils/document-generation/pptx/` and `packages/shared/src/document-generation/pptx/`.
 
 **Slide structure**
 
@@ -232,10 +233,10 @@ The presentation is built in the browser like DOCX. Code is in `apps/chat-bot/sr
 **Formulas**
 
 - PptxGenJS writes no Office math (OMML). Each formula becomes a marker run (`@@MATH<n>@@`) that is
-  replaced in the slide XML after `pptx.write()` (`pptx-math.ts`). Without formulas the file is not
+  replaced in the slide XML after `pptx.write()` (`pptx-math.ts`). Without formulas the document is not
   reopened as ZIP.
 - The conversion chain is the same as in the DOCX export: LaTeX → MathML (KaTeX) → OMML
   (`mathml2omml`). If a formula cannot be converted it stays as LaTeX text.
 - `pptx-math.ts` corrects output of `mathml2omml` that PowerPoint rejects or renders wrongly (for
-  example the Word-only `<w:rPr/>` and unescaped `<` and `&`, which make PowerPoint report the file as
+  example the Word-only `<w:rPr/>` and unescaped `<` and `&`, which make PowerPoint report the document as
   damaged). The comments there explain each correction.

@@ -3,13 +3,17 @@ import { describe, expect, it } from 'vitest';
 
 import { getCostFactor } from './cost-factor';
 
-const model = (completionTokenPrice: number): LlmModel => ({
-  id: String(completionTokenPrice),
+const model = (completionTokenPriceInCentPer1MillionTokens: number): LlmModel => ({
+  id: String(completionTokenPriceInCentPer1MillionTokens),
   provider: 'test',
   name: 'test',
   displayName: 'test',
   description: '',
-  priceMetadata: { type: 'text', completionTokenPrice, promptTokenPrice: 0 },
+  priceMetadata: {
+    type: 'text',
+    completionTokenPriceInCentPer1MillionTokens,
+    promptTokenPriceInCentPer1MillionTokens: 0,
+  },
   createdAt: new Date(),
   supportedImageFormats: [],
   imageGenerationConfig: null,

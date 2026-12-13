@@ -1,3 +1,8 @@
+import {
+  type DocumentImageReferences,
+  loadDocumentImage,
+} from '@shared/document-generation/document-images';
+import { getCodeTitle } from '@shared/plot/code-block-meta';
 import type { ParagraphChild } from 'docx';
 import {
   AlignmentType,
@@ -24,11 +29,11 @@ import RemarkMathPlugin from 'remark-math-extended';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 
-import { getCodeTitle } from '@/utils/code-blocks';
-import { type DocumentImageReferences, loadDocumentImage } from '@/utils/files/document-images';
-
-import { type ConversationExport, PARAGRAPH_SPACER } from './conversation-export';
-import { remarkPlotImages } from './remark-plot-images';
+import {
+  type ConversationExport,
+  PARAGRAPH_SPACER,
+} from '../conversation-export/conversation-export';
+import { remarkPlotImages } from '../document-plots/plot-image-plugin';
 
 // Preinstalled on Windows, macOS and iPadOS, and the font of the PDF export.
 const DOCUMENT_FONT = 'Arial';

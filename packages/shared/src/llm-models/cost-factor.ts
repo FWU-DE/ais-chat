@@ -1,7 +1,9 @@
 import type { LlmModel } from '@ais-chat/api-database';
 
 function getCompletionTokenPrice(model: LlmModel | undefined): number {
-  return model?.priceMetadata.type === 'text' ? model.priceMetadata.completionTokenPrice : 0;
+  return model?.priceMetadata.type === 'text'
+    ? model.priceMetadata.completionTokenPriceInCentPer1MillionTokens
+    : 0;
 }
 
 /**

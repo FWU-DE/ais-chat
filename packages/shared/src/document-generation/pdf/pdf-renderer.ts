@@ -1,3 +1,5 @@
+import { PDF_STYLES } from '@shared/document-generation/pdf/pdf-styles';
+import { replacePlotBlocksWithImages } from '@shared/plot/replace-plot-blocks';
 import type { Root } from 'mdast';
 import rehypeDocument from 'rehype-document';
 import rehypeKatex from 'rehype-katex';
@@ -11,10 +13,7 @@ import { unified } from 'unified';
 import { SKIP, visit } from 'unist-util-visit';
 import { z } from 'zod';
 
-import { env } from '@/env';
-import { replacePlotBlocksWithImages } from '@/utils/plot/replace-plot-blocks';
-
-import { PDF_STYLES } from './pdf-styles';
+import { env } from '../env';
 
 // Rendered by the browser and sent along; the Markdown itself is read from the stored tool call.
 export const pdfAssetsSchema = z.object({

@@ -69,8 +69,8 @@ function createBifrostModel(settingProvider: 'azure' | 'openai' | 'ionos' | 'goo
     isNew: false,
     priceMetadata: {
       type: 'text',
-      completionTokenPrice: 1,
-      promptTokenPrice: 1,
+      completionTokenPriceInCentPer1MillionTokens: 1,
+      promptTokenPriceInCentPer1MillionTokens: 1,
     },
     supportedImageFormats: [],
     imageGenerationConfig: null,

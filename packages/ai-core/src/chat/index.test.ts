@@ -44,8 +44,8 @@ describe('generateTextWithBilling', () => {
     provider: 'ionos',
     priceMetadata: {
       type: 'text',
-      promptTokenPrice: 100,
-      completionTokenPrice: 200,
+      promptTokenPriceInCentPer1MillionTokens: 100,
+      completionTokenPriceInCentPer1MillionTokens: 200,
     },
   } as AiModel;
 
@@ -152,8 +152,8 @@ describe('generateTextStreamWithBilling', () => {
     provider: 'ionos',
     priceMetadata: {
       type: 'text',
-      promptTokenPrice: 100,
-      completionTokenPrice: 200,
+      promptTokenPriceInCentPer1MillionTokens: 100,
+      completionTokenPriceInCentPer1MillionTokens: 200,
     },
   } as AiModel;
 

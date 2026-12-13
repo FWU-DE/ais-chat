@@ -28,7 +28,7 @@
     "@xmldom/xmldom": "0.9.12",
     "google-auth-library": "11.3.4",
     "js-tiktoken": "1.0.21",
-    "openai": "7.69.0",
+    "openai": "7.71.0",
     "openaiv4": "npm:openai@4.104.0",
     "zod": "4.6.7"
   },

@@ -1,13 +1,15 @@
 import { dbGetConversationToolCalls } from '@shared/db/functions/chat';
+import { getGeneratedDocument } from '@shared/document-generation/generate-document-tool-call-helper';
+import {
+  generatePdfFromMarkdown,
+  pdfAssetsSchema,
+} from '@shared/document-generation/pdf/pdf-renderer';
 import { requiredNonEmptyString } from '@shared/utils/zod';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { getUser } from '@/auth/utils';
 import { handleErrorInRoute } from '@/error/handle-error-in-route';
-
-import { createPdfResponse } from './pdf-response';
-import { pdfAssetsSchema } from './pdf-service';
 
 const conversationPdfRequestSchema = pdfAssetsSchema.extend({
   conversationId: z.uuid(),
@@ -29,7 +31,11 @@ export async function POST(request: Request) {
       userId: user.id,
       toolCallId,
     });
-    return await createPdfResponse({ toolCalls, toolCallId, images, plots });
+    const { title, content } = getGeneratedDocument(toolCalls, toolCallId, 'pdf');
+    const pdf = await generatePdfFromMarkdown({ markdown: content, title, images, plots });
+    return new NextResponse(new Uint8Array(pdf), {
+      headers: { 'Cache-Control': 'no-store', 'Content-Type': 'application/pdf' },
+    });
   } catch (error) {
     return handleErrorInRoute(error);
   }

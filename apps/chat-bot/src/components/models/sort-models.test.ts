@@ -7,14 +7,18 @@ import { sortModels, toggleModelSort } from './sort-models';
 const model = (
   displayName: string,
   reasoningEffort: ReasoningEffort | null = null,
-  completionTokenPrice = 0,
+  completionTokenPriceInCentPer1MillionTokens = 0,
 ): LlmModel => ({
   id: displayName,
   provider: 'test',
   name: displayName,
   displayName,
   description: '',
-  priceMetadata: { type: 'text', completionTokenPrice, promptTokenPrice: 0 },
+  priceMetadata: {
+    type: 'text',
+    completionTokenPriceInCentPer1MillionTokens,
+    promptTokenPriceInCentPer1MillionTokens: 0,
+  },
   createdAt: new Date(),
   supportedImageFormats: [],
   imageGenerationConfig: null,

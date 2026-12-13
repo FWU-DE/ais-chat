@@ -60,8 +60,8 @@ const mockLlm: LlmInsertModel = {
   },
   priceMetadata: {
     type: 'text',
-    promptTokenPrice: 0,
-    completionTokenPrice: 0,
+    promptTokenPriceInCentPer1MillionTokens: 0,
+    completionTokenPriceInCentPer1MillionTokens: 0,
   },
   supportedImageFormats: ['jpeg', 'jpg', 'png', 'webp'],
   vendor: 'openai',
@@ -132,10 +132,10 @@ const BIFROST_MODELS: LlmInsertModel[] = normalizeSeedModelsForBifrost([
     priceMetadata: {
       type: 'image',
       // The mock LLM always reports usage, so billing uses the token-based path (all zeroed).
-      inputTextTokenPrice: 0,
-      inputImageTokenPrice: 0,
-      outputTextTokenPrice: 0,
-      outputImageTokenPrice: 0,
+      inputTextTokenPriceInCentPer1MillionTokens: 0,
+      inputImageTokenPriceInCentPer1MillionTokens: 0,
+      outputTextTokenPriceInCentPer1MillionTokens: 0,
+      outputImageTokenPriceInCentPer1MillionTokens: 0,
     },
     supportedImageFormats: ['jpg', 'jpeg', 'png'],
     safetyFilterEnabled: false,
@@ -159,7 +159,7 @@ const BIFROST_MODELS: LlmInsertModel[] = normalizeSeedModelsForBifrost([
           },
           priceMetadata: {
             type: 'embedding',
-            promptTokenPrice: 0,
+            promptTokenPriceInCentPer1MillionTokens: 0,
           },
           vendor: 'baai',
         } satisfies LlmInsertModel,
@@ -177,7 +177,7 @@ const BIFROST_MODELS: LlmInsertModel[] = normalizeSeedModelsForBifrost([
     },
     priceMetadata: {
       type: 'embedding',
-      promptTokenPrice: 20, // 0.02 € per 1M tokens
+      promptTokenPriceInCentPer1MillionTokens: 2,
     },
     vendor: 'baai',
   },
@@ -195,8 +195,8 @@ const BIFROST_MODELS: LlmInsertModel[] = normalizeSeedModelsForBifrost([
     },
     priceMetadata: {
       type: 'text',
-      promptTokenPrice: 165, // 0.165 € per 1M tokens
-      completionTokenPrice: 60, // 0.060 € per 1M tokens
+      promptTokenPriceInCentPer1MillionTokens: 16.5,
+      completionTokenPriceInCentPer1MillionTokens: 6,
     },
     supportedImageFormats: ['jpg', 'jpeg', 'png', 'webp'],
   },
@@ -214,8 +214,8 @@ const BIFROST_MODELS: LlmInsertModel[] = normalizeSeedModelsForBifrost([
     },
     priceMetadata: {
       type: 'text',
-      promptTokenPrice: 44,
-      completionTokenPrice: 334,
+      promptTokenPriceInCentPer1MillionTokens: 4.4,
+      completionTokenPriceInCentPer1MillionTokens: 33.4,
     },
     reasoning: { effort: 'minimal', summary: 'auto' },
     supportedImageFormats: ['jpg', 'jpeg', 'png', 'webp'],
@@ -233,10 +233,10 @@ const BIFROST_MODELS: LlmInsertModel[] = normalizeSeedModelsForBifrost([
     },
     priceMetadata: {
       type: 'image',
-      inputTextTokenPrice: 414,
-      inputImageTokenPrice: 635,
-      outputTextTokenPrice: 828,
-      outputImageTokenPrice: 2648,
+      inputTextTokenPriceInCentPer1MillionTokens: 414,
+      inputImageTokenPriceInCentPer1MillionTokens: 635,
+      outputTextTokenPriceInCentPer1MillionTokens: 828,
+      outputImageTokenPriceInCentPer1MillionTokens: 2648,
     },
     supportedImageFormats: ['jpg', 'jpeg', 'png'],
   },
@@ -254,8 +254,8 @@ const BIFROST_MODELS: LlmInsertModel[] = normalizeSeedModelsForBifrost([
     },
     priceMetadata: {
       type: 'text',
-      promptTokenPrice: 211.2,
-      completionTokenPrice: 1672,
+      promptTokenPriceInCentPer1MillionTokens: 21.12,
+      completionTokenPriceInCentPer1MillionTokens: 167.2,
     },
     reasoning: { effort: 'low', summary: 'auto' },
     supportedImageFormats: ['jpg', 'jpeg', 'png', 'webp'],
@@ -291,7 +291,7 @@ const llamaGuardModel: LlmInsertModel | undefined =
         },
         priceMetadata: {
           type: 'safety',
-          promptTokenPrice: 0,
+          promptTokenPriceInCentPer1MillionTokens: 0,
         },
         additionalParameters: {
           endpointId: llamaGuardEndpointId,

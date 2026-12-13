@@ -12,7 +12,7 @@ vi.mock('./plot-image', () => ({
   waitForPlotActivation: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { PLOT_PLACEHOLDER, remarkPlotImages } from './remark-plot-images';
+import { PLOT_PLACEHOLDER, remarkPlotImages } from './plot-image-plugin';
 
 const PLOT = '{"elements":[["point",[0,0]]]}';
 const image = { data: new Uint8Array([4, 5, 6]).buffer, width: 10, height: 20 };

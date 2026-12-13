@@ -76,10 +76,10 @@ describe('billImageGenerationUsageToApiKey', () => {
       provider: 'azure',
       priceMetadata: {
         type: 'image',
-        inputTextTokenPrice: 1,
-        inputImageTokenPrice: 4,
-        outputTextTokenPrice: 2,
-        outputImageTokenPrice: 3,
+        inputTextTokenPriceInCentPer1MillionTokens: 1,
+        inputImageTokenPriceInCentPer1MillionTokens: 4,
+        outputTextTokenPriceInCentPer1MillionTokens: 2,
+        outputImageTokenPriceInCentPer1MillionTokens: 3,
       },
     } as AiModel;
 
@@ -159,8 +159,8 @@ describe('billTextGenerationUsageToApiKey', () => {
       id: 'text-model',
       priceMetadata: {
         type: 'text',
-        promptTokenPrice: 100,
-        completionTokenPrice: 500,
+        promptTokenPriceInCentPer1MillionTokens: 10,
+        completionTokenPriceInCentPer1MillionTokens: 50,
         ...(cachePrice === undefined
           ? {}
           : { cachedPromptTokenPriceInCentPer1MillionTokens: cachePrice }),

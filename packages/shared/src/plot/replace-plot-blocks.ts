@@ -1,7 +1,7 @@
 import type { Root } from 'mdast';
 import { visit } from 'unist-util-visit';
 
-import { getCodeTitle, PLOT_LANGUAGE } from '@/utils/code-blocks';
+import { getCodeTitle, PLOT_LANGUAGE } from './code-block-meta';
 
 // Replaces each plot block with an image paragraph; blocks without a url stay code.
 export function replacePlotBlocksWithImages(

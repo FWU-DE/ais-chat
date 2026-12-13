@@ -1,5 +1,7 @@
 import type { PhrasingContent, RootContent } from 'mdast';
 import type PptxGenJS from 'pptxgenjs';
+// Adds the `math` and `inlineMath` node types to mdast.
+import type {} from 'remark-math-extended';
 
 import type { PptxTheme } from './pptx-themes';
 

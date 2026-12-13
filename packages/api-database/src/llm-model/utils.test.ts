@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { calculatePriceInCentByTextModelAndUsage } from './utils';
 
-const priceMetadata = { promptTokenPrice: 100, completionTokenPrice: 500 };
+const priceMetadata = {
+  promptTokenPriceInCentPer1MillionTokens: 10,
+  completionTokenPriceInCentPer1MillionTokens: 50,
+};
 const usage = { promptTokens: 1_000_000, completionTokens: 100_000, totalTokens: 1_100_000 };
 
 describe('calculatePriceInCentByTextModelAndUsage', () => {

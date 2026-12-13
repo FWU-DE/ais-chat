@@ -10,7 +10,11 @@ const baseModel: LlmModelWithSecrets = {
   displayName: 'GPT-4',
   description: 'A test model',
   setting: { apiKey: 'sk-secret', baseUrl: 'https://api.openai.com/v1', provider: 'openai' },
-  priceMetadata: { type: 'text', completionTokenPrice: 1, promptTokenPrice: 1 },
+  priceMetadata: {
+    type: 'text',
+    completionTokenPriceInCentPer1MillionTokens: 1,
+    promptTokenPriceInCentPer1MillionTokens: 1,
+  },
   createdAt: new Date('2025-01-01'),
   supportedImageFormats: [],
   imageGenerationConfig: null,

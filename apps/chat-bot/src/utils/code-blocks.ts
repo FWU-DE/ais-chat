@@ -1,21 +1,12 @@
+import {
+  getFileExtension,
+  limitFileNameBytes,
+} from '@shared/document-generation/document-file-name';
+import { getCodeTitle, PLOT_LANGUAGE } from '@shared/plot/code-block-meta';
 import type { Language } from 'linguist-languages';
 import MarkdownIt from 'markdown-it';
 
-import { getFileExtension, limitFileNameBytes } from '@/utils/files/file-name';
-
-// Language of fenced code blocks that are rendered as JSXGraph plots.
-export const PLOT_LANGUAGE = 'jsxgraph-json';
-
 const md = new MarkdownIt();
-const TITLE_PATTERN = /(?:^|\s)title=(?:"([^"]*)"|'([^']*)')/;
-
-// The fence info string (`js title="Titel"`) is split by the markdown libraries,
-// only the `title="…"` attribute (the common docs convention) is read from it.
-export function getCodeTitle(meta: string | null | undefined) {
-  const match = meta ? TITLE_PATTERN.exec(meta) : null;
-  const title = (match?.[1] ?? match?.[2])?.trim();
-  return title || undefined;
-}
 
 const FALLBACK_EXTENSION = '.txt';
 const FALLBACK_FILE_NAME = 'code';

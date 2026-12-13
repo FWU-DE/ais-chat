@@ -1,10 +1,10 @@
 import { logWarning } from '@shared/logging';
+import { type BoundingBox, type PlotSpec } from '@shared/plot/plot-spec';
 import JXG from 'jsxgraph';
 
 import { createBoard } from '@/components/chat/plot/jsxgraph-board';
 import { renderPlotPng } from '@/components/chat/plot/png-export';
 import { getRenderedPlot } from '@/components/chat/plot/rendered-plots';
-import { type BoundingBox, type PlotSpec } from '@/utils/plot/plot-spec';
 
 const PLOT_IMAGE_WIDTH = 600;
 const PLOT_IMAGE_MIN_HEIGHT = 260;
