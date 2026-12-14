@@ -1,8 +1,10 @@
 import { db } from '@shared/db';
+import { dbInsertFile } from '@shared/db/functions/files';
 import {
   AssistantFileMapping,
   CharacterFileMapping,
   chunkTable,
+  type FileMetadata,
   fileTable,
   LearningScenarioFileMapping,
 } from '@shared/db/schema';
@@ -137,20 +139,39 @@ export async function linkFileToLearningScenario(
  */
 export async function uploadMessageAttachment({
   fileId,
-  fileExtension,
+  contentType,
   buffer,
 }: {
   fileId: string;
-  fileExtension: string;
+  contentType: string;
   buffer: Buffer;
 }) {
-  const bufferToUpload = buffer;
+  const key = `${MESSAGE_ATTACHMENTS_FOLDER_NAME}/${fileId}`;
+  await uploadFileToS3({ key, body: buffer, contentType });
+  return key;
+}
 
-  await uploadFileToS3({
-    key: `${MESSAGE_ATTACHMENTS_FOLDER_NAME}/${fileId}`,
-    body: bufferToUpload,
-    contentType: fileExtension,
-  });
+export async function storeImageAttachment({
+  buffer,
+  ...file
+}: {
+  buffer: Buffer;
+  name: string;
+  type: string;
+  metadata?: FileMetadata;
+  userId: string | null;
+}) {
+  const fileId = `file_${cnanoid()}`;
+  const key = await uploadMessageAttachment({ fileId, contentType: file.type, buffer });
+  try {
+    await dbInsertFile({ ...file, id: fileId, size: buffer.length });
+  } catch (error) {
+    await deleteFileFromS3({ key }).catch((cleanupError) =>
+      logError('Error deleting orphaned image attachment:', cleanupError),
+    );
+    throw error;
+  }
+  return { fileId, key };
 }
 
 /**

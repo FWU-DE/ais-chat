@@ -166,3 +166,10 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - Copy uses the existing rich-text copy, including the generated image with the AI marker baked in. Read aloud says "Generiertes Bild" at the image position.
 - The message download, the conversation download and generated documents embed the generated image with the AI marker baked in.
 - Failures are explained by the LLM in the answer, not shown as a general chat error.
+
+## Delivery and verification
+
+- [x] **TD-1832** Share default model selection, reference loading, provider generation and file persistence with the image tab. Preserve its safety check and usage reporting.
+- [ ] **TD-1833** Gate generation in normal chats, validate references, report usage through the agent loop, and render the image and activity after generation and reload.
+- [ ] **TD-1834** Copy, read aloud and export the answer or conversation. Preserve the position of each referenced image and bake the AI marker into rich output.
+- [ ] **TD-1835** Resolve generated images in DOCX, PDF, PPTX and HTML using the existing document image loader.

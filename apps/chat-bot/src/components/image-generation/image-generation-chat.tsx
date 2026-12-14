@@ -2,17 +2,15 @@
 
 import { FileModel } from '@shared/db/schema';
 import { ConversationMessageModel } from '@shared/db/types';
-import { logError } from '@shared/logging';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 
-import aiBadge from '@/assets/ai-badge.png';
 import { IMAGE_GENERATION_INPUT_LIMIT } from '@/configuration-text-inputs/const';
-import { bakeAiBadge } from '@/utils/images/bake-ai-badge';
 
 import { ImageAttachment } from '../chat/message-image-attachment';
 import { defaultUploadFile, LocalFileState } from '../file-upload/upload-file';
+import { useBadgedImage } from '../hooks/use-badged-image';
 import { useImageModels } from '../providers/image-model-provider';
 import { useImageStyle } from '../providers/image-style-provider';
 import { ImageActionButtons } from './image-action-buttons';
@@ -49,39 +47,9 @@ export default function ImageGenerationChat({
   const imageRef = useRef<HTMLImageElement>(null);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [showAiBadge, setShowAiBadge] = useState(true);
-  const [bakedEntry, setBakedEntry] = useState<{
-    sourceUrl: string;
-    objectUrl: string;
-  } | null>(null);
-
-  const sourceUrl = selectedVersion?.imageUrl ?? null;
-
-  useEffect(() => {
-    if (!showAiBadge || sourceUrl === null) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const blob = await bakeAiBadge(sourceUrl, aiBadge.src);
-        if (cancelled) return;
-        setBakedEntry({ sourceUrl, objectUrl: URL.createObjectURL(blob) });
-      } catch (error) {
-        if (!cancelled) logError('Failed to bake AI badge into image', error);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [showAiBadge, sourceUrl]);
-
-  useEffect(() => {
-    if (bakedEntry === null) return;
-    return () => URL.revokeObjectURL(bakedEntry.objectUrl);
-  }, [bakedEntry]);
-
-  const displaySrc =
-    showAiBadge && bakedEntry !== null && bakedEntry.sourceUrl === sourceUrl
-      ? bakedEntry.objectUrl
-      : (sourceUrl ?? '');
+  const sourceUrl = selectedVersion?.imageUrl;
+  const markedUrl = useBadgedImage(showAiBadge ? sourceUrl : undefined);
+  const displaySrc = markedUrl ?? sourceUrl ?? '';
 
   // The displayed image's src can change after it has already loaded (e.g. once
   // the baked-AI-badge version becomes available), which resets img.complete.

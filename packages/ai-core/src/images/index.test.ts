@@ -26,19 +26,9 @@ vi.mock('../models', () => ({
   getImageModelById: vi.fn(),
 }));
 
-vi.mock('../safety', () => ({
+vi.mock('../safety', async () => ({
+  ...(await import('../safety/image')),
   checkInputSafety: vi.fn(),
-  buildImageSafetyMessages: vi.fn((prompt: string, inputImages = []) => [
-    {
-      role: 'user',
-      content: prompt,
-      images: inputImages.map((image: { mimeType: string; data: Buffer }) => ({
-        type: 'image' as const,
-        contentType: image.mimeType,
-        url: `data:${image.mimeType};base64,${image.data.toString('base64')}`,
-      })),
-    },
-  ]),
 }));
 
 import { assertApiKeyCanUseModel } from '../api-keys/access';
@@ -101,6 +91,33 @@ describe('generateImageWithBilling', () => {
       modelName: mockModel.name,
       priceInCents: 50,
     });
+  });
+
+  it('does not bill a result arriving after the request was cancelled', async () => {
+    const controller = new AbortController();
+    mockGetImageModelById.mockResolvedValue(mockModel);
+    mockGenerateImage.mockImplementationOnce(async () => {
+      controller.abort(new Error('Chat timed out'));
+      return mockImageResponse;
+    });
+
+    await expect(
+      generateImageWithBilling('model-123', 'draw', 'api-key-123', {
+        size: 'auto',
+        signal: controller.signal,
+      }),
+    ).rejects.toThrow('Chat timed out');
+    expect(mockBillImageGenerationUsageToApiKey).not.toHaveBeenCalled();
+  });
+
+  it('does not bill a provider response with no image data', async () => {
+    mockGetImageModelById.mockResolvedValue(mockModel);
+    mockGenerateImage.mockResolvedValueOnce({ data: [] });
+
+    await expect(generateImageWithBilling('model-123', 'draw', 'api-key-123')).rejects.toThrow(
+      'No image data',
+    );
+    expect(mockBillImageGenerationUsageToApiKey).not.toHaveBeenCalled();
   });
 
   it('checks the prompt and input images before generation', async () => {

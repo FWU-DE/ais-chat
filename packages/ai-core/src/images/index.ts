@@ -34,25 +34,25 @@ export async function generateImageWithBilling(
 
   try {
     if (safetyModelName && model.safetyFilterEnabled) {
-      const safetyImages = (options?.inputImages ?? []).map((image) => ({
-        type: 'image' as const,
-        contentType: image.mimeType,
-        url: `data:${image.mimeType};base64,${image.data.toString('base64')}`,
-      }));
-
-      if (safetyImages.some((image) => image.url.length > MAX_SAFETY_IMAGE_URL_LENGTH)) {
+      const messages = buildImageSafetyMessages(prompt, options?.inputImages);
+      if (
+        messages.some(({ images }) =>
+          images?.some((image) => image.url.length > MAX_SAFETY_IMAGE_URL_LENGTH),
+        )
+      ) {
         throw new ResponsibleAIError('Input image is too large for the safety model');
       }
 
-      await checkInputSafety(
-        safetyModelName,
-        buildImageSafetyMessages(prompt, options?.inputImages),
-        apiKeyId,
-      );
+      await checkInputSafety(safetyModelName, messages, apiKeyId);
     }
 
+    options?.signal?.throwIfAborted();
     const imageResponse = await generateImage(model, prompt, options);
+    options?.signal?.throwIfAborted();
 
+    if (!imageResponse.data[0]) {
+      throw new Error('No image data received from provider');
+    }
     const priceInCents = await billImageGenerationUsageToApiKey(
       apiKeyId,
       model,

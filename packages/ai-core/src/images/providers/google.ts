@@ -85,7 +85,7 @@ export function constructGoogleImageGenerationFn(model: AiModel): ImageGeneratio
           const result: GenerateImagesResponse = await clientConfig.client.models.generateImages({
             model: model.name,
             prompt: params.prompt,
-            config,
+            config: { ...config, abortSignal: params.options?.signal },
           });
 
           const generatedImage = result.generatedImages?.[0];

@@ -1,9 +1,6 @@
 import { dbGetConversationAndMessages } from '@shared/db/functions/chat';
 import { dbGetRelatedFiles } from '@shared/db/functions/files';
-import {
-  getAvailableImageModelsForFederalState,
-  getDefaultImageModel,
-} from '@shared/image-generation/image-generation-service';
+import { getImageModelsWithDefault } from '@shared/image-generation/image-generation-service';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
@@ -50,20 +47,15 @@ export default async function Page(props: PageProps) {
   // Get file mappings for the conversation
   const fileMapping = await dbGetRelatedFiles(conversationId);
 
-  // Get available image models
-  const imageModels = await getAvailableImageModelsForFederalState({
-    federalStateId: federalState.id,
-  });
+  const { imageModels, defaultImageModel } = await getImageModelsWithDefault(federalState.id);
 
   const reversedMessages = messages.slice().reverse();
 
-  // Find the last used model or use the first available image model
   const lastUsedModelInChat = reversedMessages.find(
     (msg) => msg.modelName !== undefined,
   )?.modelName;
   const selectedModel =
-    imageModels.find((model) => model.name === lastUsedModelInChat) ??
-    (await getDefaultImageModel({ imageModels, federalStateId: federalState.id }));
+    imageModels.find((model) => model.name === lastUsedModelInChat) ?? defaultImageModel;
   const lastUsedStyleInChat = reversedMessages.find(
     (msg) => msg.parameters?.imageStyle !== undefined,
   )?.parameters?.imageStyle;

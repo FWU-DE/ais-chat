@@ -2,6 +2,7 @@
 
 import { CopyIcon, DownloadSimpleIcon } from '@phosphor-icons/react';
 import { logError } from '@shared/logging';
+import { canvasToBlob, drawImageToCanvas } from '@shared/utils/canvas';
 import { Button } from '@ui/components/button';
 import { Switch } from '@ui/components/switch';
 import { useTranslations } from 'next-intl';
@@ -36,36 +37,9 @@ export function ImageActionButtons({
         throw new Error('Image not loaded');
       }
 
-      // construct ClipboardItem with a Promise for Safari compatibility
-      const blobPromise = new Promise<Blob>((resolve, reject) => {
-        // Create a canvas in memory without adding it to the DOM
-        const canvas = document.createElement('canvas');
-        canvas.width = img.naturalWidth;
-        canvas.height = img.naturalHeight;
-
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('Could not get canvas context'));
-          return;
-        }
-
-        try {
-          ctx.drawImage(img, 0, 0);
-        } catch (drawError) {
-          reject(drawError);
-          return;
-        }
-
-        canvas.toBlob((blob) => {
-          if (blob) {
-            resolve(blob);
-          } else {
-            reject(new Error('Failed to create image blob'));
-          }
-        }, 'image/png');
-      });
-
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobPromise })]);
+      // Start the write within the click for Safari, while the canvas encodes the PNG.
+      const png = canvasToBlob(drawImageToCanvas(img).canvas);
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
       toast.success(t('copy-image-success'));
     } catch (error) {
       logError('Failed to copy image to clipboard', error);
@@ -85,8 +59,9 @@ export function ImageActionButtons({
         throw new Error('Failed to fetch image for download');
       }
       const blob = await response.blob();
-
-      downloadFileFromBlob(blob, `AIS.chat-Bild-${fileId}.png`);
+      // The marked copy is PNG. With the badge off, the provider may return JPEG or WebP.
+      const extension = ['jpeg', 'webp'].find((format) => blob.type === `image/${format}`) ?? 'png';
+      downloadFileFromBlob(blob, `AIS.chat-Bild-${fileId}.${extension}`);
     } catch (error) {
       logError('Failed to download image', error);
       toast.error(t('download-image-error'));

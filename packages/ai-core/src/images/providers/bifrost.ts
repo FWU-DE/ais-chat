@@ -68,7 +68,14 @@ export function constructBifrostImageGenerationFn(model: AiModel): ImageGenerati
   const { client, modelName } = createBifrostClient(model);
 
   return async function getBifrostImageGeneration({ prompt, options }) {
-    const size = options?.size ?? 'auto';
+    const requestOptions = { signal: options?.signal };
+    const request = {
+      model: modelName,
+      prompt,
+      n: 1,
+      size: options?.size ?? 'auto',
+      quality: 'medium',
+    } as const;
     const inputImages = options?.inputImages ?? [];
 
     if (inputImages.length > 0) {
@@ -76,27 +83,14 @@ export function constructBifrostImageGenerationFn(model: AiModel): ImageGenerati
         inputImages.map((img) => toFile(img.data, img.filename, { type: img.mimeType })),
       );
       const { data: editResult, response: httpResponse } = await client.images
-        .edit({
-          model: modelName,
-          prompt,
-          n: 1,
-          size,
-          quality: 'medium',
-          image: uploadables,
-        })
+        .edit({ ...request, image: uploadables }, requestOptions)
         .withResponse();
 
       return mapBifrostResult(editResult, httpResponse.headers);
     }
 
     const { data: result, response: httpResponse } = await client.images
-      .generate({
-        model: modelName,
-        prompt,
-        n: 1,
-        size,
-        quality: 'medium',
-      })
+      .generate(request, requestOptions)
       .withResponse();
     return mapBifrostResult(result, httpResponse.headers);
   };

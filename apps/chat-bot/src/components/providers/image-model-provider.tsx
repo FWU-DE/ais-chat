@@ -17,18 +17,12 @@ type ImageModelsContextProps = {
 
 const ImageModelsContext = React.createContext<ImageModelsContextProps | undefined>(undefined);
 
-function getFirstImageModel(models: LlmModel[]): LlmModel | undefined {
-  return models.find((model) => model.priceMetadata.type === 'image');
-}
-
 export function ImageModelsProvider({
   models,
   children,
   defaultImageModel,
 }: ImageModelsProviderProps) {
-  const [selectedModel, setSelectedModel] = React.useState<LlmModel | undefined>(
-    defaultImageModel ?? getFirstImageModel(models),
-  );
+  const [selectedModel, setSelectedModel] = React.useState(defaultImageModel);
 
   return (
     <ImageModelsContext value={{ models, selectedModel, setSelectedModel }}>
