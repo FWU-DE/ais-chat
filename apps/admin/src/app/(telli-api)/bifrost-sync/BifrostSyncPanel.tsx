@@ -4,11 +4,12 @@ import { Alert, AlertDescription } from '@ui/components/alert';
 import { ConfirmAlertDialog } from '@ui/components/alert-dialog';
 import { Button } from '@ui/components/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@ui/components/card';
-import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState, useTransition } from 'react';
 
 import type { BifrostSyncConfirmation, BifrostSyncStatus } from '@/services/bifrost-sync-service';
 
-import { getBifrostSyncStatusAction, startBifrostSyncAction } from './actions';
+import { startBifrostSyncAction } from './actions';
 
 const text = {
   title: 'Bifrost-Synchronisierung',
@@ -17,18 +18,22 @@ const text = {
   refresh: 'Status aktualisieren',
   cancel: 'Abbrechen',
   status: {
-    loading: 'Status wird geladen …',
-    unavailable: 'Der Sync-Status konnte nicht geladen werden.',
-    unknown: 'Sync-Stand unbekannt.',
+    label: { phase: 'Status:', configuration: 'Sync-Stand:', lastRun: 'Letzter Lauf:' },
+    unavailable: 'Nicht verfügbar',
+    configuration: {
+      unknown: 'Unbekannt',
+      synced: 'Mit Bifrost synchronisiert',
+      'needs-sync': 'Bifrost-Synchronisierung erforderlich',
+    },
     phase: {
-      idle: 'Status: Bereit.',
-      syncing: 'Status: Konfiguration wird übertragen.',
-      restarting: 'Status: Bifrost wird neu gestartet.',
-      failed: 'Status: Synchronisierung fehlgeschlagen.',
+      idle: 'Bereit',
+      syncing: 'Konfiguration wird übertragen',
+      restarting: 'Bifrost wird neu gestartet',
+      failed: 'Synchronisierung fehlgeschlagen',
     },
     lastRun: {
-      ok: 'Letzter Lauf erfolgreich.',
-      failed: 'Letzter Lauf fehlgeschlagen.',
+      ok: 'Erfolgreich',
+      failed: 'Fehlgeschlagen',
     },
     partialFailure: 'Ein Teil der Änderungen kann bereits in Bifrost angekommen sein.',
     restartWarning:
@@ -68,54 +73,32 @@ const text = {
   },
 } as const;
 
-const isRunning = (status: BifrostSyncStatus | null | undefined) =>
+const isRunning = (status: BifrostSyncStatus | null) =>
   status?.phase === 'syncing' || status?.phase === 'restarting';
-
-async function readStatus() {
-  const result = await getBifrostSyncStatusAction().catch(() => null);
-  return result?.success ? result.value : null;
-}
 
 type PendingConfirmation = {
   kind: 'confirm-empty' | 'confirm-restart';
   flags: BifrostSyncConfirmation;
 };
 
-export function BifrostSyncPanel() {
-  const [status, setStatus] = useState<BifrostSyncStatus | null>();
+export function BifrostSyncPanel({ status }: { status: BifrostSyncStatus | null }) {
+  const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
   const [pending, setPending] = useState(false);
   const [startResult, setStartResult] = useState<keyof typeof text.startResult>();
   const [confirmation, setConfirmation] = useState<PendingConfirmation>();
 
-  const loading = status === undefined;
   const running = isRunning(status);
-  const showStartResult = startResult && (startResult !== 'started' || !status || running);
+  const showStartResult =
+    startResult && (startResult !== 'started' || !status || running || refreshing);
   useEffect(() => {
-    if (!loading && !running) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout>;
+    if (!running || refreshing) return;
+    const timer = setTimeout(() => startRefresh(() => router.refresh()), 4_000);
+    return () => clearTimeout(timer);
+  }, [refreshing, router, running]);
 
-    async function pollStatus() {
-      const next = await readStatus();
-      if (cancelled) return;
-      setStatus(next);
-      if (isRunning(next)) timer = setTimeout(pollStatus, 4_000);
-    }
-
-    timer = setTimeout(pollStatus, loading ? 0 : 4_000);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [loading, running]);
-
-  async function refreshStatus() {
-    setPending(true);
-    try {
-      setStatus(await readStatus());
-    } finally {
-      setPending(false);
-    }
+  function refreshStatus() {
+    startRefresh(() => router.refresh());
   }
 
   async function startSync(flags: BifrostSyncConfirmation = {}) {
@@ -134,7 +117,7 @@ export function BifrostSyncPanel() {
         });
       } else {
         setStartResult(outcome.kind);
-        setStatus(await readStatus());
+        refreshStatus();
       }
     } finally {
       setPending(false);
@@ -144,7 +127,9 @@ export function BifrostSyncPanel() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{text.title}</CardTitle>
+        <CardTitle>
+          <h1>{text.title}</h1>
+        </CardTitle>
         <CardDescription>{text.description}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
@@ -153,16 +138,19 @@ export function BifrostSyncPanel() {
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
-            disabled={!status || running || pending || !!confirmation}
+            disabled={!status || running || pending || refreshing || !!confirmation}
             onClick={() => void startSync()}
           >
             {text.start}
           </Button>
-          {status === null && (
-            <Button type="button" variant="outline" disabled={pending} onClick={refreshStatus}>
-              {text.refresh}
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={running || pending || refreshing || !!confirmation}
+            onClick={refreshStatus}
+          >
+            {text.refresh}
+          </Button>
         </div>
       </CardContent>
       {confirmation && (
@@ -178,21 +166,27 @@ export function BifrostSyncPanel() {
   );
 }
 
-function getStatusText(status: BifrostSyncStatus | null | undefined) {
-  if (status === undefined) return text.status.loading;
-  if (status === null) return text.status.unavailable;
-
-  const phase = text.status.phase[status.phase];
-  if (status.lastRun) return `${phase} ${text.status.lastRun[status.lastRun.result]}`;
-  if (status.phase === 'idle') return `${phase} ${text.status.unknown}`;
-  return phase;
-}
-
-function SyncStatus({ status }: { status: BifrostSyncStatus | null | undefined }) {
+function SyncStatus({ status }: { status: BifrostSyncStatus | null }) {
   const lastRun = status?.lastRun;
   return (
     <>
-      <p role="status">{getStatusText(status)}</p>
+      <div role="status" className="flex flex-col gap-1">
+        <p>
+          <strong>{text.status.label.phase}</strong>{' '}
+          {status ? text.status.phase[status.phase] : text.status.unavailable}
+        </p>
+        {status && !isRunning(status) && (
+          <p>
+            <strong>{text.status.label.configuration}</strong>{' '}
+            {text.status.configuration[status.configuration]}
+          </p>
+        )}
+        {lastRun && (
+          <p>
+            <strong>{text.status.label.lastRun}</strong> {text.status.lastRun[lastRun.result]}
+          </p>
+        )}
+      </div>
       {lastRun?.result === 'failed' && (
         <div>
           <p>{text.status.partialFailure}</p>

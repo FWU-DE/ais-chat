@@ -6,6 +6,8 @@ import {
   type SyncStatus,
   syncStatusSchema,
 } from '@ais-chat/api-database/bifrost-provider-sync/contract';
+import { hashProviderConfigs } from '@ais-chat/api-database/bifrost-provider-sync/core';
+import { cache } from 'react';
 
 import { env } from '@/consts/env';
 
@@ -13,6 +15,7 @@ type LastRun = NonNullable<SyncStatus['lastRun']>;
 
 export type BifrostSyncStatus = {
   phase: SyncStatus['phase'];
+  configuration: 'unknown' | 'synced' | 'needs-sync';
   lastRun?: {
     result: LastRun['result'];
     errors: Pick<LastRun['errors'][number], 'provider' | 'step'>[];
@@ -60,37 +63,65 @@ async function requestSyncService(path: string, body?: string) {
   }
 }
 
-export async function getBifrostSyncStatus(): Promise<BifrostSyncStatus | null> {
+async function readSyncStatus(): Promise<SyncStatus | null> {
   const response = await requestSyncService('/v1/status');
   if (response?.status !== 200) return null;
   const parsed = syncStatusSchema.safeParse(await response.json().catch(() => null));
-  if (!parsed.success) return null;
+  return parsed.success ? parsed.data : null;
+}
 
-  const { phase, lastRun } = parsed.data;
+function getRolloutFailureRunId(status: SyncStatus) {
+  return status.lastRun?.note?.startsWith('rollout:') ? status.lastRun.id : undefined;
+}
+
+const loadDesiredProviders = async () =>
+  buildBifrostProviderConfigs(await dbGetAllProviderKeysWithModels());
+
+export const getBifrostSyncStatus = cache(async (): Promise<BifrostSyncStatus | null> => {
+  const status = await readSyncStatus();
+  if (!status) return null;
+
+  const { phase, lastRun, lastSyncedHash } = status;
+  let configuration: BifrostSyncStatus['configuration'] = 'unknown';
+  if (phase === 'failed') {
+    // A failed sync can have partially written a different configuration.
+    configuration = 'needs-sync';
+  } else if (phase === 'idle' && lastSyncedHash !== undefined) {
+    try {
+      configuration =
+        hashProviderConfigs(await loadDesiredProviders()) === lastSyncedHash
+          ? 'synced'
+          : 'needs-sync';
+    } catch {
+      // Query errors can include provider-key data. Keep the status unavailable.
+      return null;
+    }
+  }
+
   return {
     phase,
+    configuration,
     lastRun: lastRun && {
       result: lastRun.result,
       errors: lastRun.errors.map(({ provider, step }) => ({ provider, step })),
     },
-    rolloutFailureRunId: lastRun?.note?.startsWith('rollout:') ? lastRun.id : undefined,
+    rolloutFailureRunId: getRolloutFailureRunId(status),
   };
-}
+});
 
 export async function startBifrostSync(
   confirmation: BifrostSyncConfirmation,
 ): Promise<StartResult> {
-  const status = await getBifrostSyncStatus();
+  const status = await readSyncStatus();
   if (!status) return { kind: 'unavailable' };
   if (status.phase === 'syncing' || status.phase === 'restarting') return { kind: 'conflict' };
-  if (
-    status.rolloutFailureRunId &&
-    confirmation.restartedAfterRunId !== status.rolloutFailureRunId
-  ) {
-    return { kind: 'confirm-restart', runId: status.rolloutFailureRunId };
+  const rolloutFailureRunId = getRolloutFailureRunId(status);
+  if (rolloutFailureRunId && confirmation.restartedAfterRunId !== rolloutFailureRunId) {
+    return { kind: 'confirm-restart', runId: rolloutFailureRunId };
   }
 
-  const providers = buildBifrostProviderConfigs(await dbGetAllProviderKeysWithModels());
+  const providers = await loadDesiredProviders().catch(() => null);
+  if (!providers) return { kind: 'unavailable' };
   if (providers.length === 0 && confirmation.emptyProviders !== true) {
     return { kind: 'confirm-empty' };
   }

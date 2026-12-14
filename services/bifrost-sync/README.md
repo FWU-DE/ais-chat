@@ -21,7 +21,7 @@ On SIGTERM or SIGINT, the service closes the HTTP server and waits for the activ
 Calls except `/healthz` require `Authorization: Bearer <BIFROST_SYNC_TOKEN>`. Bodies contain clear-text provider keys and are not logged.
 
 - `POST /v1/syncs`: `{ providers, restartedAfterRunId? }`. Returns `202 { runId }`, `200 { unchanged: true }`, `409` for unmet preconditions or `422` for invalid data. If the previous rollout failed, `409` includes `rolloutFailureRunId`; send it as `restartedAfterRunId` only after manually restarting Bifrost and waiting for the rollout. An empty list removes all providers from Bifrost; the admin app requires confirmation before sending one.
-- `GET /v1/status`: `phase`, `run`, `lastRun`, `lastSyncedHash`. The admin app polls while a run is active to show its progress and result.
+- `GET /v1/status`: `phase`, `run`, `lastRun`, `lastSyncedHash`. The **Bifrost-Synchronisierung** page uses this status to show progress and compare the desired configuration with the last successful sync. The admin server keeps the hash out of the browser.
 - `GET /healthz`: process health, no token.
 - `GET /metrics`: in-memory phase and last-success timestamp for operational checks. No Prometheus scraper is configured. Revisit access before enabling scraping: use a dedicated metrics port restricted by NetworkPolicy so the scraper does not need the sync API token.
 

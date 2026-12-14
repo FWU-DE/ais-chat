@@ -6,9 +6,9 @@ import type {
   SyncRequest,
   SyncStatus,
 } from '@ais-chat/api-database/bifrost-provider-sync/contract';
+import { hashProviderConfigs } from '@ais-chat/api-database/bifrost-provider-sync/core';
 
 import { syncAll } from './bifrost-sync-core';
-import { hashProviderConfigs } from './hash-provider-configs';
 import { KubeError } from './kube-client';
 import { type Restarter, sleep } from './restarter';
 import { ConflictError, type Instance, type State } from './types';

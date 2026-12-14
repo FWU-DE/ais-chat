@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import type { BifrostProviderConfig } from '@ais-chat/api-database/bifrost-provider-sync/core';
+import type { BifrostProviderConfig } from './types';
 
 function compare(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;

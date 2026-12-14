@@ -14,19 +14,24 @@ import {
   saveApiKeysForModel,
 } from '@/services/model-api-key-mapping-service';
 
+import { refreshAfterBifrostConfigSave } from '../../bifrost-sync/refresh-after-save';
+
 export async function createLLMAction(data: LlmModelInput) {
   await requireAdminAuth();
-  return runServerAction('createLLMAction', createLargeLanguageModel)(data);
+  const result = await runServerAction('createLLMAction', createLargeLanguageModel)(data);
+  return refreshAfterBifrostConfigSave(result);
 }
 
 export async function updateLLMAction(llmId: string, data: LlmModelInput) {
   await requireAdminAuth();
-  return runServerAction('updateLLMAction', updateLargeLanguageModel)(llmId, data);
+  const result = await runServerAction('updateLLMAction', updateLargeLanguageModel)(llmId, data);
+  return refreshAfterBifrostConfigSave(result);
 }
 
 export async function deleteLLMAction(modelId: string) {
   await requireAdminAuth();
-  return runServerAction('deleteLLMAction', deleteLargeLanguageModel)(modelId);
+  const result = await runServerAction('deleteLLMAction', deleteLargeLanguageModel)(modelId);
+  return refreshAfterBifrostConfigSave(result);
 }
 
 export async function getLlmApiKeyAssignmentsDataAction(modelId: string) {
