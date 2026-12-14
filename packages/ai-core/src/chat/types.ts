@@ -79,6 +79,8 @@ export type ToolHandler<TResult extends ToolResult = ToolResult, TError extends 
 
 export type ToolRegistryEntry<TResult extends ToolResult = ToolResult> = {
   definition: ToolDefinition;
+  /** Only the first call in an agent run may execute, even when its arguments are invalid. */
+  oncePerRun?: boolean;
   handler: ToolHandler<TResult>;
 };
 

@@ -3,6 +3,7 @@ import { FileModel } from '@shared/db/schema';
 import Image from 'next/image';
 import React from 'react';
 
+import { getScaledImageUrl } from '@/utils/files/scaled-image';
 import { cn } from '@/utils/tailwind';
 
 // Minimal type required to render an image attachment chip
@@ -43,7 +44,7 @@ export default function MessageImageAttachment({
     );
   }
 
-  const imageUrl = localUrl ?? `/api/files/${file.id}/scaled-image?width=${width}&height=${height}`;
+  const imageUrl = localUrl ?? getScaledImageUrl(file.id, width, height);
 
   return (
     <Image

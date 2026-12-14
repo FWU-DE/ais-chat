@@ -29,6 +29,8 @@ export const DOCUMENT_RESULT_RULE =
   TOOL_NAMES.generateDocument +
   '`: Der Download-Button wird in der Oberfläche automatisch direkt unter deiner Antwort angezeigt. Erzeuge daher KEINEN Download-Link und keinen Platzhalter-Link in deiner Antwort; verweise höchstens kurz auf die bereitgestellte Datei unter Nennung des Dateinamens aus dem Tool-Ergebnis. Weise bei HTML-Dateien immer kurz darauf hin, dass HTML-Dateien mit JavaScript schädlichen Code enthalten können und nur mit Vorsicht geöffnet werden sollten. Schlägt der Aufruf fehl, korrigiere die Eingabe oder erkläre kurz, was nicht geklappt hat. Erwähne die Technik dahinter niemals.';
 
+export const IMAGE_RESULT_RULE = `- Wenn die Nutzerin oder der Nutzer ein Bild erstellen oder bearbeiten lassen möchte, rufe \`${TOOL_NAMES.generateImage}\` ohne einleitenden Text auf. Zeige das erzeugte Bild danach genau einmal an der passenden Stelle mit ![<kurze Beschreibung>](attachment://<fileId>). Verwende die fileId aus dem Tool-Ergebnis. Du kannst auch mehrere hochgeladene oder bereits erzeugte Bilder aus diesem Chat so anzeigen, etwa für einen Vergleich. Zum erneuten Anzeigen rufe kein Tool auf. Beschreibe jedes Bild kurz in der Antwortsprache, ohne unbekannte Details zu erfinden. Erkläre bei einem Fehler kurz, weshalb kein Bild erstellt werden konnte.`;
+
 export function constructToolGuidelines(activeTools: ToolDefinition[]) {
   const sections = ['\n## Fähigkeiten und Einschränkungen'];
 
@@ -92,6 +94,10 @@ export function constructToolGuidelines(activeTools: ToolDefinition[]) {
 
   if (hasTool(activeTools, TOOL_NAMES.generateDocument)) {
     sections.push(DOCUMENT_FORMAT_RULE, DOCUMENT_RESULT_RULE);
+  }
+
+  if (hasTool(activeTools, TOOL_NAMES.generateImage)) {
+    sections.push(IMAGE_RESULT_RULE);
   }
 
   if (activeTools.length > 0) {

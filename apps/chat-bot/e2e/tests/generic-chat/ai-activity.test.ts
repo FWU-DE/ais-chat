@@ -49,6 +49,10 @@ const TOOLS: Record<AiActivityToolName, { args: unknown; prompt: string }> = {
     prompt:
       'Welche KI-Modelle gibt es und welches passt am besten zum Erstellen von Arbeitsblättern?',
   },
+  generate_image: {
+    args: { prompt: 'Ein herbstlicher Wald' },
+    prompt: 'Erstelle ein Bild eines herbstlichen Waldes.',
+  },
 };
 
 // These tools look up an uploaded file in the conversation.

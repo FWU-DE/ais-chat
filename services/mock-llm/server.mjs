@@ -65,8 +65,19 @@ function getTextFromContent(content) {
   return '';
 }
 
-function extractLastFunctionOutput(input) {
-  return input.findLast((item) => item.type === 'function_call_output')?.output ?? '';
+function answerForToolOutput(input, { call_id, output }) {
+  const call = input.findLast((item) => item.type === 'function_call' && item.call_id === call_id);
+  if (call?.name === 'generate_image') {
+    try {
+      const { fileId } = JSON.parse(output);
+      if (typeof fileId === 'string') {
+        return `Hier ist das Bild.\n\n![Generiertes Bild](attachment://${encodeURIComponent(fileId)})\n\nSoll ich etwas ändern?`;
+      }
+    } catch {
+      // Tool errors can be plain text.
+    }
+  }
+  return output;
 }
 
 function extractLastFunctionCall(input) {
@@ -214,13 +225,14 @@ async function handleResponses(req, res) {
   const id = `resp_mock_${Date.now()}`;
   const systemPrompt = extractResponsesSystemPrompt(input);
   const lastUserMessage = extractLastResponsesUserMessage(input);
-  const lastToolOutput = extractLastFunctionOutput(input);
+  const lastItem = input.at(-1);
   const lastToolCall = extractLastFunctionCall(input);
   const toolCall = resolveMockToolCall({ lastUserMessage });
 
-  if (lastToolOutput) {
+  if (lastItem?.type === 'function_call_output') {
+    const responseText = answerForToolOutput(input, lastItem);
     if (!isStream) {
-      writeResponsesJson({ res, id, model, input, responseText: lastToolOutput });
+      writeResponsesJson({ res, id, model, input, responseText });
       return;
     }
 
@@ -230,12 +242,13 @@ async function handleResponses(req, res) {
       id,
       model,
       input,
-      responseText: lastToolOutput,
+      responseText,
     });
     return;
   }
 
-  if (toolCall) {
+  // Title generation reuses the user's message but expects a non-streaming JSON response.
+  if (isStream && toolCall) {
     writeResponsesHeaders(res);
     await streamResponsesToolCall({ res, id, model, input, toolCall });
     return;

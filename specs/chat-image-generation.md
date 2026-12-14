@@ -32,7 +32,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - Out of scope:
   - Custom chats and shared chats.
   - A safety check of the image prompt or the reference images. The safety model is not called by the image generation tool.
-  - Alt text written by the LLM.
+  - Alt text as an input to the image generation tool (the LLM writes alt text in its answer, see Requirements).
   - Choosing a model or style in the chat.
   - More than one image generation per answer.
   - Translations beyond `de.json`.
@@ -100,14 +100,14 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 ## Requirements and impact
 
 - **Non-functional requirements:**
-  - Generated images have no alt text written by the LLM. In the chat, the generated image gets the fixed accessible label "Generiertes Bild".
+  - The LLM writes a short alt text in the Markdown reference of a generated image. The chat uses it when it is non-empty (trimmed, at most 200 characters); otherwise the fixed label "Generiertes Bild" applies.
   - The AI marker is decorative and is not announced on its own.
   - Generated images are reachable only through short-lived signed URLs or app routes that check ownership. They are never public.
 - **Data model:**
   - Generated images are stored like other conversation files: in S3, with a file record linked to the answer in the **App DB**.
   - The stored generated image has no AI marker, so it can be used as a reference image without copying the marker. The marker is added on display and baked in on export.
   - Usage goes to the existing conversation usage table (App DB) and the existing image usage tracking table (**API DB**).
-  - No new tables are expected. The plan confirms whether a column is needed.
+  - The existing file metadata and conversation file mappings hold the provenance and message association.
   - Deleting the conversation deletes its generated images, as with uploaded files.
   - Tool arguments and results are stored and must stay parseable (see `docs/concepts/ai-activity.md`).
 - **Identifiers:**
@@ -122,7 +122,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - No public API changes.
   - Errors don't break the answer: see AC-13, AC-14, AC-16, AC-17, AC-19 and AC-21.
 - **Access control:**
-  - Who may use the image generation tool is decided only by the feature toggle and the chat type (AC-1 to AC-3). These are the same users who can use the image generation page, including students when student access is on.
+  - Chat type, the feature toggle and an available image model determine whether the tool is offered (AC-1 to AC-4). These are the same users who can use the image generation page, including students when student access is on.
   - Only images of the current conversation can be reference images (AC-16). Users can never reference another user's file.
   - The gate is decided once, when the tool list is built. Nothing else checks it again.
 - **Side effects:**
@@ -154,11 +154,11 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - The default image model is chosen with the same logic as on the image generation page. That logic is reused or made reusable, not duplicated. There is no model choice in the chat.
 - The LLM picks the aspect ratio from the user's request: square, landscape or portrait, as on the image generation page. The default is square.
 - The file ID is the single identifier for images everywhere. The plan reuses the existing `attachment://<fileId>` reference if it works for this purpose.
-- The tool call has no alt text. The fixed label "Generiertes Bild" is used for accessibility and read-aloud.
+- The tool call has no alt text. The LLM writes the alt text in the Markdown reference of the answer, based on the prompt, without inventing details. The fixed label "Generiertes Bild" is the fallback and is used for read-aloud.
 - Any image of the conversation can be a reference image, with at most 4 per call (not just the last 4).
 - The LLM is instructed to always show the generated image. There is no fallback if it doesn't.
 - The AI activity step appears only once the tool has finished, like all other tools. The answer shows no text or placeholder while the image is being generated.
-- The AI marker works as on the image generation page, and that implementation is reused where possible.
+- The AI marker works as on the image generation page, and that implementation is reused where possible. It is baked into the image on display too, so the copied image matches what is shown.
 - The stored generated image has no AI marker. This keeps the marker from being copied into new images that use it as a reference image. It also leaves room to make the marker optional later.
 - The LLM can call the image generation tool once per answer, whether the call succeeds or fails. This is simpler than counting only successful calls, and rules out repeated charges. The cost is that a fixable error, such as a wrong file ID, ends the attempt for that answer.
 - The safety model is out of scope. The image generation tool doesn't run a safety check.
@@ -166,10 +166,11 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - Copy uses the existing rich-text copy, including the generated image with the AI marker baked in. Read aloud says "Generiertes Bild" at the image position.
 - The message download, the conversation download and generated documents embed the generated image with the AI marker baked in.
 - Failures are explained by the LLM in the answer, not shown as a general chat error.
+- Chat-generated files carry `metadata.generatedImage: true` from creation. Downloads use that flag to distinguish generated images from uploads.
 
 ## Delivery and verification
 
 - [x] **TD-1832** Share default model selection, reference loading, provider generation and file persistence with the image tab. Preserve its safety check and usage reporting.
-- [ ] **TD-1833** Gate generation in normal chats, validate references, report usage through the agent loop, and render the image and activity after generation and reload.
+- [x] **TD-1833** Gate generation in normal chats, validate references, report usage through the agent loop, and render the image and activity after generation and reload.
 - [ ] **TD-1834** Copy, read aloud and export the answer or conversation. Preserve the position of each referenced image and bake the AI marker into rich output.
 - [ ] **TD-1835** Resolve generated images in DOCX, PDF, PPTX and HTML using the existing document image loader.

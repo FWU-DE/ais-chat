@@ -119,6 +119,7 @@ export function runAgentLoop({
     let lastModelId = modelSelection.modelIds[0];
     const modelUsages: ModelUsage[] = [];
     const loopMessages = [...messages];
+    const firstCallByTool = new Map<string, ToolCall>();
     const tools = toolRegistry ? Object.values(toolRegistry).map((entry) => entry.definition) : [];
     const rssBefore = process.memoryUsage().rss;
 
@@ -220,6 +221,11 @@ export function runAgentLoop({
                     ...event.call,
                     arguments: unwrapTypedArguments(event.call.arguments),
                   };
+                  // Reserve the first call in stream order. Handlers run in parallel, and even
+                  // malformed arguments consume the tool's one attempt for this run.
+                  if (toolRegistry?.[call.name]?.oncePerRun && !firstCallByTool.has(call.name)) {
+                    firstCallByTool.set(call.name, call);
+                  }
                   if (pendingToolCalls.length < MAX_TOOL_CALLS_PER_ITERATION) {
                     // On last iteration, tools are disabled but model might still emit tool calls
                     if (!isLastIteration) {
@@ -287,7 +293,16 @@ export function runAgentLoop({
                     let serializedResult: string;
 
                     try {
-                      if (registryEntry) {
+                      if (
+                        registryEntry?.oncePerRun &&
+                        firstCallByTool.get(toolCall.name) !== toolCall
+                      ) {
+                        result = {
+                          error: `Tool "${toolCall.name}" may be called only once per run.`,
+                        };
+                        status = 'error';
+                        toolSpan.setStatus({ code: 2, message: result.error });
+                      } else if (registryEntry) {
                         // Some providers (e.g. Anthropic) send an empty string for tools called without parameters.
                         const args = JSON.parse(toolCall.arguments || '{}') as Record<
                           string,

@@ -21,6 +21,7 @@ import {
   ChunkInsertModel,
   chunkTable,
   ConversationMessageFileMappingTable,
+  conversationMessageTable,
   conversationTable,
   federalStateTable,
   FileInsertModel,
@@ -422,16 +423,24 @@ export async function dbGetAllFileIdByConversationId(
   conversationId?: string,
 ): Promise<(FileModel & { conversationMessageId?: string })[]> {
   if (conversationId === undefined) return [];
-  const fileMappings = await db
-    .select()
+  return db
+    .select({
+      ...getTableColumns(fileTable),
+      conversationMessageId: ConversationMessageFileMappingTable.conversationMessageId,
+    })
     .from(ConversationMessageFileMappingTable)
-    .where(eq(ConversationMessageFileMappingTable.conversationId, conversationId))
     .innerJoin(fileTable, eq(ConversationMessageFileMappingTable.fileId, fileTable.id))
+    .innerJoin(
+      conversationMessageTable,
+      eq(ConversationMessageFileMappingTable.conversationMessageId, conversationMessageTable.id),
+    )
+    .where(
+      and(
+        eq(ConversationMessageFileMappingTable.conversationId, conversationId),
+        isNull(conversationMessageTable.deletedAt),
+      ),
+    )
     .orderBy(ConversationMessageFileMappingTable.createdAt);
-  return fileMappings.map((row) => ({
-    ...row.file_table,
-    conversationMessageId: row.conversation_message_file_mapping.conversationMessageId,
-  }));
 }
 
 export async function dbGetDanglingConversationFileIds(): Promise<string[]> {

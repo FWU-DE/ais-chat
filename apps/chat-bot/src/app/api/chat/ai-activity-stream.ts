@@ -13,9 +13,13 @@ export function createAiActivityStream(
   options?: AiActivityOptions,
 ) {
   const collector = createAiActivityCollector(options);
+  const completedToolCallIds = new Set<string>();
 
   function publish() {
-    update(encodeChatStreamEvent({ type: 'ai_activity', steps: collector.getSteps() }));
+    const steps = collector
+      .getSteps()
+      .filter((step) => step.kind !== 'tool' || completedToolCallIds.has(step.id));
+    update(encodeChatStreamEvent({ type: 'ai_activity', steps }));
   }
 
   return {
@@ -33,6 +37,7 @@ export function createAiActivityStream(
       result: ToolResult | ToolErrorResult;
     }) => {
       if (collector.addToolResult(toolCallId, result)) {
+        completedToolCallIds.add(toolCallId);
         publish();
       }
     },
@@ -42,6 +47,5 @@ export function createAiActivityStream(
       }
     },
     getReasoningSummary: collector.getReasoningSummary,
-    getSteps: () => collector.getSteps(),
   };
 }

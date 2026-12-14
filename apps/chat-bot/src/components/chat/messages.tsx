@@ -4,8 +4,10 @@ import { WebSource } from '@shared/db/types';
 import type { AiActivityStep } from '@/types/ai-activity';
 import { type ChatStatus, type UIMessage } from '@/types/chat';
 import type { SharedChatDocumentContext } from '@/utils/document-generation';
+import { getConversationImages } from '@/utils/images/conversation-images';
 
 import { ChatBox, type MessageFileModel } from './chat-box';
+import { ConversationImagesContext } from './chat-image';
 import LoadingAnimation from './loading-animation';
 import { AudioPlaybackCoordinatorProvider } from './speech/audio-playback-coordinator';
 import { GenerateSpeechStreamFn } from './speech/types';
@@ -52,6 +54,7 @@ export function Messages({
   speechOnly,
   sharedChat,
 }: MessagesProps): React.JSX.Element {
+  const images = getConversationImages({ messages, fileMapping, previews: messageFileMapping });
   const canRegenerateMessage = messages.some((message) => message.role === 'user');
   const lastMessage = messages[messages.length - 1];
   // Keep the loading animation visible until the assistant actually starts emitting text,
@@ -60,7 +63,7 @@ export function Messages({
     isLoading ||
     (status === 'streaming' && lastMessage?.role === 'assistant' && lastMessage.content === '');
 
-  return (
+  const messageList = (
     <div className={containerClassName}>
       <AudioPlaybackCoordinatorProvider>
         {messages.map((message, index) => (
@@ -90,4 +93,5 @@ export function Messages({
       {showLoadingAnimation && <LoadingAnimation activitySteps={activitySteps} />}
     </div>
   );
+  return <ConversationImagesContext value={images}>{messageList}</ConversationImagesContext>;
 }

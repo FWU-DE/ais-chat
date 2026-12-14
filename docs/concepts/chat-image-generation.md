@@ -1,0 +1,18 @@
+# Chat image generation
+
+Teachers and students with product access can request an image in a normal chat when the state
+enables image generation and has an image model. Chat uses the same default model as the image tab.
+The normal chat input checks still apply. The tool skips the image tab's additional safety check
+on the generated prompt and reference images, as specified in the [scope](../../specs/chat-image-generation.md#scope).
+
+## From tool call to answer
+
+1. The model gets one attempt per reply and can select up to four images from this conversation by file ID.
+2. Both entry points call `generateAndStoreImage`. After the API key is charged, the service reports the
+   cost before saving the file. The image tab records it immediately. Chat records the agent loop's
+   usage even if saving the reply or linking the file fails.
+3. The tool returns `{ fileId }`. Chat links that file to the assistant message and shows the tool result
+   in AI activity. The model places the image using `![description](attachment://<fileId>)`.
+4. A reply can show several uploads and generated images from the conversation, even without a new
+   tool call. Chat resolves only image IDs linked to current messages, including live tool results.
+   Generated images get an AI marker on display. Uploads and stored originals stay unmarked.
