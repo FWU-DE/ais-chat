@@ -16,3 +16,9 @@ on the generated prompt and reference images, as specified in the [scope](../../
 4. A reply can show several uploads and generated images from the conversation, even without a new
    tool call. Chat resolves only image IDs linked to current messages, including live tool results.
    Generated images get an AI marker on display. Uploads and stored originals stay unmarked.
+
+## Copy and read-aloud
+
+Rich copy includes each displayed image, even in speech-only mode. Plain text keeps the surrounding
+text. Read-aloud speaks each description in order. Missing descriptions default to “Generiertes Bild”
+for generated images and the filename for uploads.

@@ -19,10 +19,16 @@ import CopyToClipboardButton from './clipboard-button';
 class MockClipboardItem {
   static supports = vi.fn(() => true);
 
-  constructor(readonly items: Record<string, Blob>) {}
+  constructor(readonly items: Record<string, Blob | Promise<Blob>>) {}
 }
 
-function mountButton({ text, getHtml }: { text: string; getHtml?: () => string }) {
+function mountButton({
+  text,
+  getHtml,
+}: {
+  text: string;
+  getHtml?: () => string | Promise<string>;
+}) {
   const container = document.createElement('div');
   document.body.append(container);
   let root: Root;
@@ -63,17 +69,25 @@ describe('CopyToClipboardButton rich clipboard', () => {
     const write = vi.fn().mockResolvedValue(undefined);
     setClipboard({ write, writeText: vi.fn() });
     vi.stubGlobal('ClipboardItem', MockClipboardItem);
-    const getHtml = vi.fn(() => '<p><strong>formatted</strong></p>');
+    let resolveHtml!: (html: string) => void;
+    const getHtml = vi.fn(
+      () =>
+        new Promise<string>((resolve) => {
+          resolveHtml = resolve;
+        }),
+    );
     const harness = mountButton({ text: 'plain text', getHtml });
     mounted.push(harness.unmount);
 
-    await act(async () => harness.button.click());
+    act(() => harness.button.click());
+    expect(write).toHaveBeenCalledOnce(); // The click still has user activation.
+    await act(async () => resolveHtml('<p><strong>formatted</strong></p>'));
 
     expect(getHtml).toHaveBeenCalledOnce();
     expect(write).toHaveBeenCalledOnce();
     const [item] = write.mock.calls[0]![0] as [MockClipboardItem];
-    expect(await item.items['text/html']!.text()).toBe('<p><strong>formatted</strong></p>');
-    expect(await item.items['text/plain']!.text()).toBe('plain text');
+    expect(await (await item.items['text/html']!).text()).toBe('<p><strong>formatted</strong></p>');
+    expect(await (await item.items['text/plain']!).text()).toBe('plain text');
     expect(mocks.success).toHaveBeenCalledWith('copy-clipboard-success');
     expect(mocks.error).not.toHaveBeenCalled();
   });
@@ -124,6 +138,22 @@ describe('CopyToClipboardButton rich clipboard', () => {
     expect(writeText).toHaveBeenCalledWith('plain fallback');
     expect(mocks.success).toHaveBeenCalledWith('copy-clipboard-success');
   });
+
+  it.each(['', '\n\n'])(
+    'keeps the clipboard untouched when the plain fallback is %j',
+    async (text) => {
+      const writeText = vi.fn();
+      setClipboard({ writeText });
+      const harness = mountButton({ text, getHtml: () => '<img alt="Wald">' });
+      mounted.push(harness.unmount);
+
+      await act(async () => harness.button.click());
+
+      expect(writeText).not.toHaveBeenCalled();
+      expect(mocks.success).not.toHaveBeenCalled();
+      expect(mocks.error).not.toHaveBeenCalled();
+    },
+  );
 
   it('reports clipboard permission failures', async () => {
     const write = vi

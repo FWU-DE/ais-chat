@@ -57,3 +57,32 @@ test(
     await deleteChat(page, conversationId);
   },
 );
+
+test(
+  'copies the image as HTML and only the surrounding text as plain text',
+  { tag: '@smoke' },
+  async ({ page, context, browserName }) => {
+    test.skip(browserName === 'firefox', 'Playwright cannot grant clipboard-read in Firefox');
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const answer = await generateImageInChat(page);
+
+    await answer.getByTestId('copy-to-clipboard').click();
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const [item] = await navigator.clipboard.read();
+          if (!item?.types.includes('text/html')) return null;
+          const html = await (await item.getType('text/html')).text();
+          const plain = await (await item.getType('text/plain')).text();
+          const document = new DOMParser().parseFromString(html, 'text/html');
+          return {
+            embeddedImages: document.querySelectorAll('img[src^="data:image/png;base64,"]').length,
+            plain: plain.replace(/\s+/g, ' ').trim(),
+          };
+        }),
+      )
+      .toEqual({ embeddedImages: 1, plain: 'Hier ist das Bild. Soll ich etwas ändern?' });
+
+    await deleteChat(page, path.basename(page.url()));
+  },
+);

@@ -2,19 +2,19 @@ import { FileModel } from '@shared/db/schema';
 import { WebSource } from '@shared/db/types';
 import { utils } from '@shared/utils';
 import { useTranslations } from 'next-intl';
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { type ChatStatus, type UIMessage } from '@/types/chat';
 import { TOOL_NAMES } from '@/types/tool-names';
-import { replacePlotBlocks } from '@/utils/code-blocks';
 import type { SharedChatDocumentContext } from '@/utils/document-generation';
 import { getChatReplyHtml } from '@/utils/files/chat-clipboard';
 import { isImageFile } from '@/utils/files/generic';
+import { getMessageActionText, parseMessageActionParts } from '@/utils/message-action-text';
 import { cn } from '@/utils/tailwind';
 
 import useBreakpoints from '../hooks/use-breakpoints';
 import { AiActivityPanel } from './activity/ai-activity';
-import { ChatImage } from './chat-image';
+import { ChatImage, ConversationImagesContext } from './chat-image';
 import DisplayFileAttachment from './display-file-attachment';
 import { GeneratedDocumentAttachment } from './document/generated-document-attachment';
 import MarkdownDisplay from './markdown-display';
@@ -174,13 +174,19 @@ export function ChatBox({
   const margin =
     allFiles !== undefined || userWebSources.length > 0 || AiActivity !== null ? 'm-0 mt-4' : 'm-4';
 
-  // Short description instead of the raw plot JSON for copy, read-aloud and audio.
-  const plainText = useMemo(
+  const images = useContext(ConversationImagesContext);
+  const hasImages = message.role === 'assistant' && message.content.includes('attachment://');
+  // Image metadata can arrive after the text. Keep it out of the Markdown parse.
+  const actionParts = useMemo(
     () =>
-      replacePlotBlocks(message.content, (title) =>
+      parseMessageActionParts(message.content, hasImages, (title) =>
         title ? tCommon('plot.description', { title }) : tCommon('plot.label'),
       ),
-    [message.content, tCommon],
+    [message.content, hasImages, tCommon],
+  );
+  const { copy: plainText, speech: speechText } = getMessageActionText(
+    actionParts,
+    hasImages ? { images, generatedAlt: tCommon('generated-image-alt') } : undefined,
   );
 
   const isAssistantSpeechOnly = message.role === 'assistant' && speechOnly;
@@ -220,7 +226,7 @@ export function ChatBox({
           return undefined;
         }
 
-        return getChatReplyHtml(content);
+        return getChatReplyHtml(content, plainText);
       }}
       status={status}
       conversationId={conversationId}
@@ -246,7 +252,7 @@ export function ChatBox({
       <AudioPlayer
         key={speechVoice ?? ''}
         isSpeechModelEnabled={isSpeechModelEnabled}
-        text={plainText}
+        text={speechText}
         isInitialMessage={isInitialMessage}
         isGenerating={isLastNonUser && status === 'streaming'}
         generateSpeechStreamFn={generateSpeechStreamFn}
@@ -257,6 +263,8 @@ export function ChatBox({
     ) : null;
 
   const showMessageText = !isAssistantSpeechOnly || isTextVisible;
+  // Rich copy needs the rendered image even when speech-only mode hides the answer.
+  const keepImageForCopy = actionsVisible && hasImages;
 
   const messageContent = (
     <PlotStreamingContext.Provider value={status === 'streaming' && isLastNonUser}>
@@ -313,7 +321,9 @@ export function ChatBox({
                 message.role === 'assistant' && 'w-full min-w-0',
               )}
             >
-              {showMessageText && messageContent}
+              {showMessageText
+                ? messageContent
+                : keepImageForCopy && <div hidden>{messageContent}</div>}
               {maybeGeneratedDocuments}
               {maybeAudioPlayer}
               {maybeShowMessageIcons}

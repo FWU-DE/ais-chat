@@ -32,12 +32,13 @@ function AttachmentImage({ reference, alt }: { reference: string; alt?: string }
   const url = image.generated ? markedUrl : source;
   const description = getChatImageAlt(alt, image, t('generated-image-alt'));
   return (
-    <span>
+    <span data-chat-image-source={source} data-chat-image-alt={description}>
       {url === null && description}
       {url && (
         <Image
           src={url}
           alt={description}
+          data-chat-image=""
           width={MAX_SCALED_IMAGE_DIMENSION}
           height={MAX_SCALED_IMAGE_DIMENSION}
           className="my-4 block h-auto w-[270px] max-w-full rounded-enterprise-md"
