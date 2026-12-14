@@ -34,6 +34,13 @@ async function expectOfficialCardCount(page: Page, name: string, count: number) 
   }).toPass({ timeout: 15_000 });
 }
 
+async function expectOfficialCardVisible(page: Page, name: string) {
+  await expect(async () => {
+    const card = (await officialCards(page, name)).first();
+    await expect(card).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
+}
+
 async function openTemplateInAdmin(adminPage: Page, ownerId: string, name: string) {
   await adminPage.goto(`/ais-chat-app/templates?userId=${ownerId}`);
   await waitForDataTable(adminPage, 'template-list-table');
@@ -88,7 +95,7 @@ test(
       await page.waitForLoadState('networkidle');
 
       // Other teacher of the federal state sees the official template
-      await expect((await officialCards(otherPage, name)).first()).toBeVisible({ timeout: 15000 });
+      await expectOfficialCardVisible(otherPage, name);
 
       // Admin: template is listed for the owner with one assigned federal state
       const row = await openTemplateInAdmin(adminPage, ownerId, name);
@@ -103,7 +110,7 @@ test(
 
       // Admin: assigning it again makes it visible again
       await setAdminMapping(adminPage, true);
-      await expect((await officialCards(otherPage, name)).first()).toBeVisible({ timeout: 15000 });
+      await expectOfficialCardVisible(otherPage, name);
 
       // Author: unpublishing removes it from the admin list and from the other teacher
       await page.goto(editorUrl);
