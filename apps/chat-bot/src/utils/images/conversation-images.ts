@@ -14,10 +14,12 @@ export function getConversationImages({
   messages,
   fileMapping,
   previews,
+  imageUrl,
 }: {
   messages: Pick<ChatMessage, 'id' | 'role' | 'activitySteps'>[];
   fileMapping?: FileMapping;
   previews?: FileMapping;
+  imageUrl?: (file: ConversationDownloadFile) => string;
 }): ConversationImages {
   const images = new Map<string, ConversationImage>();
   for (const { id, role, activitySteps } of messages) {
@@ -35,7 +37,7 @@ export function getConversationImages({
       if (!file.id || !isImageFile(file.name)) continue;
       const key = getDocumentAttachmentReference(file.id);
       const previous = images.get(key);
-      const localUrl = file.localUrl ?? previous?.localUrl;
+      const localUrl = imageUrl?.(file) ?? file.localUrl ?? previous?.localUrl;
       // Anonymous chats need a scoped URL or local preview.
       if (!fileMapping && !localUrl) continue;
       images.set(key, {

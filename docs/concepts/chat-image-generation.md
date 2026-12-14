@@ -22,3 +22,9 @@ on the generated prompt and reference images, as specified in the [scope](../../
 Rich copy includes each displayed image, even in speech-only mode. Plain text keeps the surrounding
 text. Read-aloud speaks each description in order. Missing descriptions default to “Generiertes Bild”
 for generated images and the filename for uploads.
+
+## Word downloads
+
+Message and conversation downloads embed the same images in the same order as the answer.
+A comparison can show an earlier image alongside an edit. Using an image as input alone does
+not add it to the answer.

@@ -1,7 +1,10 @@
 import JSZip from 'jszip';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ConversationExport } from '../conversation-export/conversation-export';
+import {
+  type ConversationExport,
+  formatConversationExport,
+} from '../conversation-export/conversation-export';
 
 const { renderPlotImageMock, waitForPlotActivationMock, activateLivePlotsMock, restoreMock } =
   vi.hoisted(() => ({
@@ -22,6 +25,8 @@ vi.mock('@shared/document-generation/document-images', async (importOriginal) =>
   ...(await importOriginal<typeof import('@shared/document-generation/document-images')>()),
   loadDocumentImage: vi.fn(),
 }));
+
+import { loadDocumentImage } from '@shared/document-generation/document-images';
 
 const { markdownToDocxBlob } = await import('./docx-builder');
 
@@ -132,5 +137,110 @@ describe('markdownToDocxBlob', () => {
 
     expect(xml).not.toContain('w:fill="E3EEFB"');
     expect(xml).toMatch(/<w:ind w:left="\d+"/);
+  });
+
+  function mockDocumentImage() {
+    const pngBytes = Uint8Array.from(
+      atob(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+      ),
+      (char) => char.charCodeAt(0),
+    );
+    vi.mocked(loadDocumentImage).mockResolvedValue({
+      data: pngBytes.buffer,
+      mimeType: 'image/png',
+      width: 1,
+      height: 1,
+    });
+  }
+
+  it('loads only the marked image referenced in the answer', async () => {
+    mockDocumentImage();
+    const markedImage = vi.fn();
+    const unusedImage = vi.fn();
+    const imageReferences = new Map([
+      ['attachment://file_abc', markedImage],
+      ['attachment://unused', unusedImage],
+    ]);
+
+    const blob = await markdownToDocxBlob({
+      markdownBlocks: [{ markdown: '![](attachment://file_abc)', imageReferences }],
+    });
+
+    expect(blob.size).toBeGreaterThan(0);
+    expect(loadDocumentImage).toHaveBeenCalledExactlyOnceWith(markedImage);
+  });
+
+  it('keeps uploads under user messages and resolves conversation images inline only in answers', async () => {
+    mockDocumentImage();
+    const { markdownBlocks } = formatConversationExport({
+      createdAt: '2026-01-01',
+      modelName: 'Modell',
+      messages: [
+        { id: 'user', role: 'user', content: '![hidden](attachment://photo)' },
+        { id: 'one', role: 'assistant', content: '![A](attachment://a)' },
+        {
+          id: 'two',
+          role: 'assistant',
+          content:
+            '![old][previous]![B](attachment://b)![upload](attachment://photo)' +
+            '![external](https://example.com/image.png)' +
+            '![invalid](attachment://notes)![missing](attachment://unknown)\n\n[previous]: attachment://a',
+        },
+      ],
+      fileMapping: new Map([
+        [
+          'user',
+          [
+            { id: 'photo', name: 'Foto.png' },
+            { id: 'notes', name: 'Notes.pdf' },
+          ],
+        ],
+        ['one', [{ id: 'a', name: 'A.png', metadata: { generatedImage: true } }]],
+        ['two', [{ id: 'b', name: 'B.png', metadata: { generatedImage: true } }]],
+      ]),
+    });
+    const xml = await convertToDocumentXml(markdownBlocks);
+    expect(xml.match(/descr="[^"]+"/g)).toEqual([
+      'descr="Foto.png"',
+      'descr="A"',
+      'descr="old"',
+      'descr="B"',
+      'descr="upload"',
+      'descr="external"',
+    ]);
+    expect(loadDocumentImage).toHaveBeenCalledWith('https://example.com/image.png');
+  });
+
+  it('resolves reused image and link labels within each message', async () => {
+    const summerPng =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQ2SIJAAHBAOItTYOYAAAAAElFTkSuQmCC';
+    const autumnPng =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN4NlEZAAP7AZv9Zw/QAAAAAElFTkSuQmCC';
+    const { bytes } = await convert([
+      `![Sommer][bild] [Quelle][seite]\n\n[bild]: data:image/png;base64,${summerPng}\n[seite]: https://example.org/summer`,
+      `![Herbst][bild] [Quelle][seite]\n\n[bild]: data:image/png;base64,${autumnPng}\n[seite]: https://example.org/autumn`,
+    ]);
+
+    const archive = await JSZip.loadAsync(bytes);
+    const images = await Promise.all(
+      archive.file(/^word\/media\/.+\.png$/).map((file) => file.async('base64')),
+    );
+    expect(images.sort()).toEqual([summerPng, autumnPng].sort());
+    const links = await archive.file('word/_rels/document.xml.rels')!.async('string');
+    expect(links).toContain('https://example.org/summer');
+    expect(links).toContain('https://example.org/autumn');
+  });
+
+  it('keeps text and other images when a generated image fails to load', async () => {
+    mockDocumentImage();
+    vi.mocked(loadDocumentImage).mockRejectedValueOnce(new Error('Failed to stamp image'));
+    const imageReferences = new Map([['attachment://picture', vi.fn()]]);
+    const xml = await convertToDocumentXml([
+      { markdown: 'Wald ![Baum](attachment://picture) ![See](/lake.png)', imageReferences },
+    ]);
+
+    expect(xml).toContain('Wald');
+    expect(xml.match(/descr="[^"]+"/g)).toEqual(['descr="See"']);
   });
 });

@@ -1,165 +1,84 @@
+// @vitest-environment jsdom
+
 import { describe, expect, it } from 'vitest';
 
-import { createConversationExportMessages, formatConversationExport } from './conversation-export';
+import { TOOL_NAMES } from '@/types/tool-names';
+
+import { formatConversationExport } from './conversation-export';
+
+const header = {
+  createdAt: '2026-11-19T10:00:00.000Z',
+  modelName: 'Modell',
+  conversationTitle: 'Meine Konversation',
+};
 
 describe('formatConversationExport', () => {
-  it('uses the image URL as the Markdown destination', () => {
+  it('preserves the title, message order, text and uploaded images', () => {
     const { markdownBlocks } = formatConversationExport({
+      ...header,
       messages: [
-        {
-          id: '1',
-          role: 'user',
-          content: 'Hallo',
-          images: [{ alt: 'Mein Foto.PNG', url: 'https://example.com/image.png' }],
-        },
+        { id: 'q', role: 'user', content: 'Mein Bild ist eine Datei.' },
+        { id: 'a', role: 'assistant', content: 'Antwort' },
       ],
-      createdAt: '2026-11-19T10:00:00.000Z',
-      modelName: 'Modell',
-    });
-
-    expect(markdownBlocks.map(({ markdown }) => markdown)).toContain(
-      '![Mein Foto.PNG](https://example.com/image.png)',
-    );
-  });
-
-  it('encodes parentheses in image destinations', () => {
-    const { markdownBlocks } = formatConversationExport({
-      messages: [
-        {
-          id: '1',
-          role: 'user',
-          content: 'Hallo',
-          images: [{ alt: 'images (1).jpg', url: 'https://example.com/images (1).jpg' }],
-        },
-      ],
-      createdAt: '2026-11-19T10:00:00.000Z',
-      modelName: 'Modell',
-    });
-
-    expect(markdownBlocks.map(({ markdown }) => markdown)).toContain(
-      '![images (1).jpg](https://example.com/images%20%281%29.jpg)',
-    );
-  });
-
-  it('formats the conversation title and assistant heading', () => {
-    const { markdownBlocks } = formatConversationExport({
-      messages: [{ id: '1', role: 'assistant', content: 'Antwort', images: [] }],
-      createdAt: '2026-11-19T10:00:00.000Z',
-      modelName: 'Modell',
-      conversationTitle: 'Meine Konversation',
-    });
-
-    expect(markdownBlocks.map(({ markdown }) => markdown)).toContain(
-      '# Konversation: Meine Konversation',
-    );
-    expect(markdownBlocks.map(({ markdown }) => markdown)).toContain('### AIS.chat:');
-  });
-});
-
-describe('createConversationExportMessages', () => {
-  it('maps uploaded images and excludes non-image files', () => {
-    const messages = createConversationExportMessages({
-      messages: [{ id: 'message-1', role: 'user', content: 'Hallo' }],
       fileMapping: new Map([
         [
-          'message-1',
+          'q',
           [
-            { id: 'image-1', name: 'Foto.png' },
-            { id: 'file-1', name: 'Notizen.pdf' },
+            { id: 'photo', name: 'Foto (1).PNG' },
+            { id: 'notes', name: 'Notizen.pdf' },
           ],
         ],
       ]),
-      imageUrl: (file) => `/preview/${file.id}`,
+      imageUrl: (file) => `/preview/${file.name}`,
     });
-
-    expect(messages).toEqual([
-      {
-        id: 'message-1',
-        role: 'user',
-        content: 'Hallo',
-        images: [{ alt: 'Foto.png', url: '/preview/image-1' }],
-      },
+    const blocks = markdownBlocks.map(({ markdown }) => markdown);
+    expect(blocks).toContain('# Konversation: Meine Konversation');
+    expect(blocks).toContain('### AIS.chat:');
+    expect(
+      blocks.slice(blocks.indexOf('### Nutzer/in:'), blocks.indexOf('### Nutzer/in:') + 3),
+    ).toEqual([
+      '### Nutzer/in:',
+      'Mein Bild ist eine Datei.',
+      '![Foto (1).PNG](/preview/Foto%20%281%29.PNG)',
     ]);
+    expect(blocks.at(-1)).toContain('Modell');
   });
-});
 
-describe('formatConversationExport', () => {
-  it('encodes parentheses in uploaded image destinations', () => {
+  it('resolves earlier images when downloading a single answer', () => {
+    const content = 'Vorher\n\n![](attachment://picture)\n\nNachher';
     const { markdownBlocks } = formatConversationExport({
+      ...header,
+      messages: [{ id: 'a', role: 'assistant', content }],
+      images: new Map([['attachment://picture', { id: 'picture', generated: true }]]),
+    });
+    const blocks = markdownBlocks.map(({ markdown }) => markdown);
+    expect(blocks.filter((block) => block.includes('attachment://'))).toEqual([content]);
+    expect(blocks.join('\n')).not.toContain('scaled-image');
+    const answer = markdownBlocks.find((block) => block.markdown === content);
+    expect(answer?.imageReferences?.get('attachment://picture')).toBeTypeOf('function');
+  });
+
+  it('resolves an image immediately after generation, before file metadata arrives', () => {
+    const content = '![](attachment://picture)';
+    const { markdownBlocks } = formatConversationExport({
+      ...header,
       messages: [
         {
-          id: '1',
-          role: 'user',
-          content: 'Hallo',
-          images: [{ alt: 'Mein Foto.PNG', url: 'https://example.com/image.png' }],
-        },
-      ],
-      createdAt: '2026-11-19T10:00:00.000Z',
-      modelName: 'Modell',
-    });
-
-    expect(markdownBlocks.map(({ markdown }) => markdown)).toContain(
-      '![Mein Foto.PNG](https://example.com/image.png)',
-    );
-  });
-
-  it('encodes parentheses in image destinations', () => {
-    const { markdownBlocks } = formatConversationExport({
-      messages: [
-        {
-          id: '1',
-          role: 'user',
-          content: 'Hallo',
-          images: [{ alt: 'images (1).jpg', url: 'https://example.com/images (1).jpg' }],
-        },
-      ],
-      createdAt: '2026-11-19T10:00:00.000Z',
-      modelName: 'Modell',
-    });
-
-    expect(markdownBlocks.map(({ markdown }) => markdown)).toContain(
-      '![images (1).jpg](https://example.com/images%20%281%29.jpg)',
-    );
-  });
-
-  it('formats the conversation title and assistant heading', () => {
-    const { markdownBlocks } = formatConversationExport({
-      messages: [{ id: '1', role: 'assistant', content: 'Antwort', images: [] }],
-      createdAt: '2026-11-19T10:00:00.000Z',
-      modelName: 'Modell',
-      conversationTitle: 'Meine Konversation',
-    });
-
-    expect(markdownBlocks.map(({ markdown }) => markdown)).toContain(
-      '# Konversation: Meine Konversation',
-    );
-    expect(markdownBlocks.map(({ markdown }) => markdown)).toContain('### AIS.chat:');
-  });
-});
-
-describe('createConversationExportMessages', () => {
-  it('maps uploaded images and excludes non-image files', () => {
-    const messages = createConversationExportMessages({
-      messages: [{ id: 'message-1', role: 'user', content: 'Hallo' }],
-      fileMapping: new Map([
-        [
-          'message-1',
-          [
-            { id: 'image-1', name: 'Foto.png' },
-            { id: 'file-1', name: 'Notizen.pdf' },
+          id: 'a',
+          role: 'assistant',
+          content,
+          activitySteps: [
+            {
+              kind: 'tool',
+              id: 'tool',
+              tool: TOOL_NAMES.generateImage,
+              generatedImageId: 'picture',
+            },
           ],
-        ],
-      ]),
-      imageUrl: (file) => `/preview/${file.id}`,
+        },
+      ],
     });
-
-    expect(messages).toEqual([
-      {
-        id: 'message-1',
-        role: 'user',
-        content: 'Hallo',
-        images: [{ alt: 'Foto.png', url: '/preview/image-1' }],
-      },
-    ]);
+    const answer = markdownBlocks.find((block) => block.markdown === content);
+    expect(answer?.imageReferences?.get('attachment://picture')).toBeTypeOf('function');
   });
 });
