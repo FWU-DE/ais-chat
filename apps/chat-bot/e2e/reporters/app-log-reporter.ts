@@ -6,12 +6,12 @@ import type { Reporter, TestCase, TestResult } from '@playwright/test/reporter';
  * Attaches server- and container-side logs to each Playwright test by time-slicing
  * timestamped log files against the test's execution window.
  *
- * The app log is prefixed with UTC ISO seconds by the CI workflow; container logs carry
+ * The app and admin logs are prefixed with UTC ISO seconds by the CI workflow; container logs carry
  * "<service> | <RFC3339Nano timestamp>" lines from `docker compose logs --timestamps`.
- * Because app timestamps are second-resolution and tests run in parallel, slices are
+ * Because app/admin timestamps are second-resolution and tests run in parallel, slices are
  * approximate: TOLERANCE_MS pads the window and adjacent/concurrent tests may share lines.
  *
- * Log file paths come from the APP_LOG_FILE / CONTAINER_LOG_FILE env vars; a source is
+ * Log file paths come from the APP_LOG_FILE / ADMIN_LOG_FILE / CONTAINER_LOG_FILE env vars; a source is
  * skipped when its var is unset (e.g. local runs), and missing files are skipped silently.
  */
 
@@ -21,12 +21,13 @@ type Source = { name: string; file: string };
 
 const SOURCES: Source[] = [
   { name: 'app-server-log', file: process.env.APP_LOG_FILE },
+  { name: 'admin-server-log', file: process.env.ADMIN_LOG_FILE },
   { name: 'container-logs', file: process.env.CONTAINER_LOG_FILE },
 ].filter((source): source is Source => source.file !== undefined);
 
 /**
  * Parses the timestamp of a log line. Handles two formats:
- *  - app log:       "<timestamp> <message>" (timestamp is the leading token)
+ *  - app/admin log: "<timestamp> <message>" (timestamp is the leading token)
  *  - container log: "<service> | <timestamp> <message>" from `docker compose logs
  *    --timestamps` (the leading token is the service name, not the timestamp)
  * Returns null when no timestamp can be parsed (e.g. a stack-trace line).

@@ -29,6 +29,7 @@ export default defineConfig({
   reporter: [
     ['html', { outputFolder: './playwright-report' }],
     ['list'],
+    ['../chat-bot/e2e/reporters/app-log-reporter.ts'],
     // For smart-reporter (see ../chat-bot/smart-report/merge.config.ts)
     ['blob', { outputDir: 'blob-report', fileName: 'admin-report.zip' }],
   ],

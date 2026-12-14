@@ -7,6 +7,7 @@
     "NODE_ENV",
     "LOG_TO_STDOUT",
     "APP_LOG_FILE",
+    "ADMIN_LOG_FILE",
     "CONTAINER_LOG_FILE",
     "DATABASE_URL",
     "OTC_BUCKET_NAME",
