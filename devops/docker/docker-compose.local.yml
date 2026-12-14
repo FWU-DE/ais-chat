@@ -276,7 +276,7 @@ services:
   # entities are deleted. API_KEY and PORT come from apps/chat-bot/.env.development, overridden by
   # .env.local, which are both loaded in full (local development only).
   scheduled-tasks:
-    image: curlimages/curl:8.23.0
+    image: curlimages/curl:8.24.0
     restart: unless-stopped
     env_file:
       - ../../apps/chat-bot/.env.development

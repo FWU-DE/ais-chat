@@ -365,7 +365,7 @@ services:
 
   # Periodic admin calls (popularity refresh, cleanup), see scheduled-tasks.sh
   scheduled-tasks:
-    image: curlimages/curl:8.23.0
+    image: curlimages/curl:8.24.0
     restart: unless-stopped
     environment:
       APP_HOSTNAME: localhost
