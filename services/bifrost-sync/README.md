@@ -1,0 +1,89 @@
+# bifrost-sync
+
+The Bifrost sync service is the intended path for applying provider configuration from the admin app in both local development and deployments. It writes through one Bifrost instance. Multi-pod deployments then restart via a rolling update; a successful sync needs no restart if the sole ready pod is still the writer and the Deployment wants one replica. Bifrost pods keep config in memory; writing through a stale pod can delete keys.
+
+## Flow
+
+1. Check the in-memory phase and compute a hash of the submitted config. A pending or active run returns `409`; an unchanged hash in `idle` returns `200 { unchanged: true }` without writes or restarts.
+2. Require a complete Deployment rollout and the desired number of Ready pods before entering `syncing`.
+3. Write providers, keys, stale-provider deletions and virtual-key access through one pod's IP.
+4. If writes succeeded and the same Ready writer is still the sole pod in a complete single-replica Deployment, skip the restart. Otherwise enter `restarting`, patch `kubectl.kubernetes.io/restartedAt` and wait for the rolling update. Local mode skips the restart.
+5. Finish as `ok` or `failed`. Update `lastSyncedHash` only after successful writes and any required rollout. A failed sync can be retried with the same hash.
+
+There is no read-back verification or rollback. Partial write failures still restart the pods so they load the same database state; the run ends `failed` and the caller can retry once the pods are ready.
+
+Replica checks are not atomic with external scaling. Coordinate scaling with config syncs; a pod created during writes may load an intermediate database state.
+
+On SIGTERM or SIGINT, the service closes the HTTP server and waits for the active sync or rollout. If the process is killed first, there is no automatic recovery. The hash, phase and last run reset on startup.
+
+## API
+
+Calls except `/healthz` require `Authorization: Bearer <BIFROST_SYNC_TOKEN>`. Bodies contain clear-text provider keys and are not logged.
+
+- `POST /v1/syncs`: `{ providers }`. Returns `202 { runId }`, `200 { unchanged: true }`, `409` for unmet preconditions or `422` for invalid data. An empty provider list removes all managed providers; the admin UI should request confirmation.
+- `GET /v1/status`: `phase`, `run`, `lastRun`, `lastSyncedHash`. Poll after a `202` to follow the run and get its result or errors; the admin app will use this in the sync UI.
+- `GET /healthz`: process health, no token.
+- `GET /metrics`: in-memory phase and last-success timestamp for operational checks. No Prometheus scraper is configured. Revisit access before enabling scraping: use a dedicated metrics port restricted by NetworkPolicy so the scraper does not need the sync API token.
+
+The service hashes the complete desired config, including credentials, so key rotation triggers a sync. It compares against the last successful sync in this process; manual Bifrost changes are not detected.
+
+The admin integration will define a shared API contract or use a generated client so the admin app can consume these types without duplicating them.
+
+## Kubernetes
+
+Run one service replica with `strategy: Recreate`: the in-memory lock does not coordinate multiple processes. The Kubernetes client loads in-cluster credentials and applies the cluster CA only to Kubernetes requests; `NODE_EXTRA_CA_CERTS` is not required.
+
+The service account needs these permissions in the Bifrost namespace:
+
+| Resource      | Verbs      | Restriction                                           |
+| ------------- | ---------- | ----------------------------------------------------- |
+| `pods`        | get, list  | selected via the Bifrost Deployment's `spec.selector` |
+| `deployments` | get, patch | Bifrost Deployment via `resourceNames`                |
+
+No pod eviction or PodDisruptionBudget is required by the service. Deployment patch permission covers the whole template; Kubernetes RBAC cannot restrict it to the restart annotation.
+
+If the rollout fails or the sync service exits mid-sync, fix the cause, run `kubectl rollout restart deployment/<bifrost> -n <namespace>`, and wait for the rollout before retrying. Ready pods may still have stale configuration; the service does not track or block them after a failed restart patch.
+
+The rollout wait ends early when Kubernetes reports `Progressing=False` with `ProgressDeadlineExceeded` for the observed Deployment generation; otherwise `ROLLOUT_TIMEOUT_MS` bounds the wait.
+
+Bifrost readiness must reflect its ability to load the config. The service trusts Kubernetes readiness and does not detect a pod that reports Ready but cannot decrypt credentials. Rolling restarts can cut requests exceeding the Deployment's termination grace period.
+
+## Configuration
+
+| Variable                                                  | Default                     | Meaning                                                                                                     |
+| --------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `BIFROST_SYNC_TOKEN`                                      | required, min. 16 chars     | Bearer token                                                                                                |
+| `BIFROST_ADMIN_USERNAME`, `BIFROST_ADMIN_PASSWORD`        | required                    | Bifrost admin credentials                                                                                   |
+| `DEPLOYMENT_NAME`                                         | required in Kubernetes mode | Bifrost Deployment; pod selection comes from its `spec.selector`                                            |
+| `POD_PORT`                                                | `8080`                      | Bifrost port on pod IPs                                                                                     |
+| `NAMESPACE`                                               | service-account namespace   | Bifrost Deployment namespace                                                                                |
+| `ROLLOUT_TIMEOUT_MS`, `POLL_MS`, `RESTART_RETRY_DELAY_MS` | `600000`, `2000`, `2000`    | Rollout deadline and retry intervals                                                                        |
+| `PORT`, `HOST`, `LOG_LEVEL`                               | `8080`, `0.0.0.0`, `info`   | HTTP and logging settings                                                                                   |
+| `SYNC_MODE`                                               | auto-detected               | `kubernetes` or `local`; Kubernetes is detected via `KUBERNETES_SERVICE_HOST` and `KUBERNETES_SERVICE_PORT` |
+| `BIFROST_ADMIN_URL`                                       | required in local mode      | Direct URL of the single Bifrost instance                                                                   |
+
+Restart patches retry up to three times on network errors, `429` and `5xx`, reusing the same annotation value. Replica count comes from the Deployment.
+
+## Local Docker setup
+
+Use Docker Compose for local development. The default stack builds and starts the service alongside Bifrost:
+
+```sh
+docker compose -f devops/docker/docker-compose.local.yml up -d --build
+```
+
+The service uses `SYNC_MODE=local`, checks Bifrost's `/health` and writes through `BIFROST_ADMIN_URL`. It never restarts containers and needs no Docker socket or state volume.
+
+The service is available at `http://127.0.0.1:8090` (`BIFROST_SYNC_HOST_PORT` overrides the port). The local bearer token defaults to `local-bifrost-sync-token` (`BIFROST_SYNC_TOKEN` overrides it). Submit `{ providers }` to `POST /v1/syncs` and poll `GET /v1/status`. Use only dummy credentials when trying the API; an empty provider list deletes managed providers.
+
+The self-hosted stack (`devops/docker/docker-compose.yml`) pulls the published image and uses the same single-instance mode. Its API is available to containers at `http://bifrost-sync:8080`.
+
+After interrupted writes, retry the desired config once Bifrost is healthy. Local mode addresses one Bifrost instance only; multiple instances outside Kubernetes are not supported.
+
+Until the admin app is wired to this API in the follow-up, existing admin actions still write directly to Bifrost.
+
+## Tests
+
+`pnpm --filter @ais-chat/bifrost-sync-service test` runs Docker-free unit tests. Orchestrator tests mock the sync boundary with Vitest; the cluster fake models pod metadata and restarts, not Bifrost's database or HTTP API.
+
+`pnpm --filter @ais-chat/bifrost-sync-service test:integration` requires Docker and starts an isolated Bifrost container through Testcontainers, using the image version and config from local Compose. It checks provider/key writes, persistence after restart, stale-provider deletion and virtual-key access; it does not exercise Kubernetes rollouts or call real LLM providers.

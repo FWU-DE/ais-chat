@@ -1,6 +1,7 @@
 node_modules/
 .next/
 .turbo/
+out/
 e2e
 docs
 devops
