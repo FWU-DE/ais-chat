@@ -189,7 +189,7 @@ services:
         condition: service_healthy
 
   bifrost:
-    image: ghcr.io/maximhq/bifrost:v2.9.0
+    image: ghcr.io/maximhq/bifrost:v2.9.1
     restart: unless-stopped
     environment:
       <<: *bifrost-admin-environment
