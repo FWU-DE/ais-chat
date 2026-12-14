@@ -1,81 +1,33 @@
 'use client';
 
-import { PPTX_IMAGE_SIZE } from '@shared/document-generation/constants';
-import {
-  type DocumentImageReferences,
-  getDocumentAttachmentReference,
-} from '@shared/document-generation/document-images';
 import { logError } from '@shared/logging/logging';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 
 import { useToast } from '@/components/common/toast';
 import type { AiActivityDocument } from '@/types/ai-activity';
 import { createGeneratedDocumentBlob, type DocumentSource } from '@/utils/document-generation';
+import { createDocumentImageReferences } from '@/utils/document-generation/document-image-references';
 import { downloadFileFromBlob } from '@/utils/files/blob-download';
-import { isImageFile } from '@/utils/files/generic';
 
+import { ConversationImagesContext } from '../chat-image';
 import DisplayFileAttachment from '../display-file-attachment';
-
-type DocumentImageFile = {
-  id: string;
-  name: string;
-  localUrl?: string;
-};
-
-const DEFAULT_IMAGE_SIZE = 240;
-
-// Blob URLs of local uploads are full size; server URLs (incl. shared chats) get the requested size.
-function withImageSize(url: string, size: number) {
-  if (!url.startsWith('/')) {
-    return url;
-  }
-  const parsed = new URL(url, window.location.origin);
-  parsed.searchParams.set('width', String(size));
-  parsed.searchParams.set('height', String(size));
-  return `${parsed.pathname}${parsed.search}`;
-}
-
-function createImageReferences(
-  size: number,
-  fileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>,
-  messageFileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>,
-): DocumentImageReferences {
-  const imageReferences = new Map<string, string>();
-  for (const files of [fileMapping?.values(), messageFileMapping?.values()]) {
-    for (const fileList of files ?? []) {
-      for (const file of fileList) {
-        if (!isImageFile(file.name)) {
-          continue;
-        }
-        imageReferences.set(
-          getDocumentAttachmentReference(file.id),
-          withImageSize(file.localUrl ?? `/api/files/${file.id}/scaled-image`, size),
-        );
-      }
-    }
-  }
-  return imageReferences;
-}
 
 export function GeneratedDocumentAttachment({
   toolCallId,
   document,
   fileName,
-  fileMapping,
-  messageFileMapping,
   documentSource,
 }: {
   toolCallId: string;
   document: AiActivityDocument;
   fileName: string;
-  fileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>;
-  messageFileMapping?: ReadonlyMap<string, readonly DocumentImageFile[]>;
   documentSource: DocumentSource;
 }) {
   const tCommon = useTranslations('common');
   const tFiles = useTranslations('file-interaction');
   const toast = useToast();
+  const images = useContext(ConversationImagesContext);
   const [isDownloading, setIsDownloading] = useState(false);
 
   async function handleDownload() {
@@ -85,11 +37,7 @@ export function GeneratedDocumentAttachment({
         await createGeneratedDocumentBlob(
           document.content,
           document.format,
-          createImageReferences(
-            document.format === 'pptx' ? PPTX_IMAGE_SIZE : DEFAULT_IMAGE_SIZE,
-            fileMapping,
-            messageFileMapping,
-          ),
+          createDocumentImageReferences(images, document.format),
           {
             title: document.title,
             pdfDocument: { ...documentSource, toolCallId },

@@ -118,6 +118,10 @@ sequenceDiagram
 - The download button appears only after the message stream has finished (the conversation is saved
   at the end of the stream and both PDF routes read it from the database).
 
+All four formats embed generated images through the same file references as uploads. The client
+uses the file's metadata to add the AI marker when a renderer loads a generated image.
+See [Chat image generation](chat-image-generation.md).
+
 ## Prompt
 
 - Format-specific guidance is part of the tool description (`buildGenerateDocumentGuidelines`), not

@@ -28,3 +28,9 @@ for generated images and the filename for uploads.
 Message and conversation downloads embed the same images in the same order as the answer.
 A comparison can show an earlier image alongside an edit. Using an image as input alone does
 not add it to the answer.
+
+## Generated documents
+
+The document tool can reference images from the whole conversation. DOCX, PDF, PPTX and HTML
+renderers load only referenced images and bake the AI marker into generated images before resizing.
+See [Document generation](document-generation.md).

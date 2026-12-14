@@ -4,12 +4,12 @@ import {
   getReferencedImageSources,
   loadDocumentImage,
 } from '@shared/document-generation/document-images';
-import type { Root } from 'mdast';
-import remarkParse from 'remark-parse';
-import { unified } from 'unified';
+import { createMarkdownProcessor } from '@shared/markdown';
 
 import type { PdfDocumentReference } from '..';
 import { MAX_PLOTS, renderDocumentPlots } from '../document-plots/render-document-plots';
+
+const parser = createMarkdownProcessor();
 
 // This is an endpoint instead of a server action, because the default limit of server actions
 // is 1 MB, which is not enough for larger documents with images/plots.
@@ -18,7 +18,7 @@ export async function markdownToPdfBlob(
   pdfDocument: PdfDocumentReference,
   imageReferences: DocumentImageReferences = new Map(),
 ): Promise<Blob> {
-  const root = unified().use(remarkParse).parse(markdown) as Root;
+  const root = parser.parse(markdown);
   const referencedSources = getReferencedImageSources(root);
   const images = await Promise.all(
     [...imageReferences.entries()]

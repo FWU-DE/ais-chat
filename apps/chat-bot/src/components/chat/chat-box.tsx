@@ -298,8 +298,6 @@ export function ChatBox({
             toolCallId={id}
             document={document}
             fileName={fileName}
-            fileMapping={fileMapping}
-            messageFileMapping={messageFileMapping}
             documentSource={documentSource}
           />
         ))}

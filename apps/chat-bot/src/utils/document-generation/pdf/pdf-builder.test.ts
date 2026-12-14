@@ -84,25 +84,35 @@ describe('markdownToPdfBlob', () => {
     expect(sentBody(fetchSpy)).toEqual({ ...sharedChat, images: [], plots: [] });
   });
 
-  it('only loads images that are referenced in the Markdown', async () => {
+  it('loads images in Markdown and footnotes and ignores image syntax inside math', async () => {
     const fetchSpy = mockFetch();
     const imageReferences = new Map([
       ['attachment://used', '/api/files/used/scaled-image'],
       ['attachment://reference', '/api/files/reference/scaled-image'],
+      ['attachment://footnote', '/api/files/footnote/scaled-image'],
       ['attachment://unused', '/api/files/unused/scaled-image'],
     ]);
 
     await markdownToPdfBlob(
-      '![Foto](attachment://used)\n\n![Bild][ref]\n\n[ref]: attachment://reference',
+      [
+        '![Foto](attachment://used)',
+        '![Bild][ref]',
+        '[ref]: attachment://reference',
+        '[REF]: attachment://unused',
+        'Siehe Fußnote[^1].',
+        '[^1]: ![Wald](attachment://footnote)',
+        '$$\n\\text{![Beispiel](attachment://unused)}\n$$',
+      ].join('\n\n'),
       CONVERSATION_DOCUMENT,
       imageReferences,
     );
 
-    expect(mocks.loadDocumentImage).toHaveBeenCalledTimes(2);
+    expect(mocks.loadDocumentImage).toHaveBeenCalledTimes(3);
     expect(mocks.loadDocumentImage).not.toHaveBeenCalledWith('/api/files/unused/scaled-image');
     expect(sentBody(fetchSpy).images).toEqual([
       { source: 'attachment://used', mimeType: 'image/png', data: 'AQID' },
       { source: 'attachment://reference', mimeType: 'image/png', data: 'AQID' },
+      { source: 'attachment://footnote', mimeType: 'image/png', data: 'AQID' },
     ]);
   });
 

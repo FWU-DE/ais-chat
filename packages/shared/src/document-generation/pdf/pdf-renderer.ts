@@ -1,15 +1,12 @@
 import { PDF_STYLES } from '@shared/document-generation/pdf/pdf-styles';
+import { createMarkdownProcessor } from '@shared/markdown';
 import { replacePlotBlocksWithImages } from '@shared/plot/replace-plot-blocks';
 import type { Root } from 'mdast';
 import rehypeDocument from 'rehype-document';
 import rehypeKatex from 'rehype-katex';
 import rehypeSanitize, { defaultSchema, type Options as SanitizeSchema } from 'rehype-sanitize';
 import rehypeStringify from 'rehype-stringify';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math-extended';
-import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
-import { unified } from 'unified';
 import { SKIP, visit } from 'unist-util-visit';
 import { z } from 'zod';
 
@@ -87,10 +84,7 @@ function embedPlots(plots: PdfAssets['plots']) {
 
 async function markdownToPdfHtml({ markdown, title, images, plots }: PdfInput) {
   const body = String(
-    await unified()
-      .use(remarkParse)
-      .use(remarkGfm)
-      .use(remarkMath)
+    await createMarkdownProcessor()
       .use(resolveImageReferences(images))
       .use(embedPlots(plots))
       .use(remarkRehype)

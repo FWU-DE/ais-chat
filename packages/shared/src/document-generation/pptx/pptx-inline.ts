@@ -1,6 +1,7 @@
 import type { PhrasingContent } from 'mdast';
 import type PptxGenJS from 'pptxgenjs';
 
+import { getMarkdownImageUrl } from '../document-images';
 import { CODE_FONT } from './pptx-layout';
 import { registerEquation } from './pptx-math';
 import type { BuildContext, Paragraph, RunStyle, TextRun } from './pptx-types';
@@ -75,10 +76,8 @@ export function collectInline(
         result.runs.push(createRun('\n', style));
         break;
       case 'image':
-        result.images.push(node.url);
-        break;
       case 'imageReference': {
-        const url = context.definitions.get(node.identifier);
+        const url = getMarkdownImageUrl(node, context.definitions);
         if (url !== undefined) result.images.push(url);
         break;
       }
