@@ -256,6 +256,16 @@ apps/<app_name>/src/components/utils/  # Custom utility functions
 - Keep state close to where it is used
 - Avoid global state unless necessary
 
+### Avoiding Hydration Errors
+
+Client components (`'use client'`) are also rendered on the server. Their first render in the browser must produce the same markup as the server, otherwise React reports a hydration error.
+
+- Never read browser-only values during render or in `useState` initializers: `sessionStorage`, `localStorage`, `window`, `navigator`, `document`, random ids (`crypto.randomUUID()`, `Math.random()`) or the current time (`Date.now()`, `new Date()`).
+- For `sessionStorage`, use `useSessionStorageState` from `apps/chat-bot/src/hooks/use-session-storage-state.ts`; it returns a server value during SSR and hydration. In `apps/chat-bot`, direct `sessionStorage` / `localStorage` access is blocked by ESLint outside a small allow-list.
+- For other browser values, use `useSyncExternalStore` with a server snapshot, and render a neutral state until the real value is known.
+- Create random ids and timestamps lazily in event handlers or effects, not during render.
+- `dynamic(..., { ssr: false })` is a last resort: it removes the server-rendered markup entirely.
+
 ### Error Handling
 
 - Use try-catch blocks to handle exceptions
