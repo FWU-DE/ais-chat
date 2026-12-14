@@ -17,10 +17,6 @@ const RESPONSE_FORMAT = 'mp3';
 const SPEECH_CLIENT_MAX_RETRIES = 5;
 
 function createBifrostClient(model: AiModel): { client: OpenAI; modelName: string } {
-  if (model.provider !== 'bifrost') {
-    throw new ProviderConfigurationError('Invalid model configuration for Bifrost');
-  }
-
   if (!env.bifrostBaseUrl) {
     throw new ProviderConfigurationError('BIFROST_BASE_URL is not configured');
   }

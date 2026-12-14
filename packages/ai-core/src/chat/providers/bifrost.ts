@@ -22,10 +22,6 @@ import { streamOpenAICompatibleAgenticResponse } from './openai-compatible';
 import { getReasoningRequestParams } from './reasoning';
 
 function createBifrostClient(model: AiModel): { client: OpenAI; modelName: string } {
-  if (model.provider !== 'bifrost') {
-    throw new ProviderConfigurationError('Invalid model configuration for Bifrost');
-  }
-
   if (!env.bifrostBaseUrl) {
     throw new ProviderConfigurationError('BIFROST_BASE_URL is not configured');
   }
@@ -42,9 +38,8 @@ function createBifrostClient(model: AiModel): { client: OpenAI; modelName: strin
   };
 }
 
-// Temporary until the other provider paths are removed and all requests use Bifrost.
 function getBifrostModelName(model: AiModel): string {
-  return model.name.replace(/^anthropic\//, '');
+  return model.name;
 }
 
 type BifrostUsageInfo = {

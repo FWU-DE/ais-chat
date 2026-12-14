@@ -22,7 +22,6 @@ export const modelRequestSwaggerSchema: FastifySchema = {
           id: { type: 'string' },
           name: { type: 'string' },
           createdAt: { type: 'string', format: 'date-time' },
-          provider: { type: 'string' },
           displayName: { type: 'string' },
           description: { type: 'string' },
           supportedImageFormats: { type: 'array', items: { type: 'string' } },

@@ -29,7 +29,6 @@ describe('generateEmbeddingsWithBilling', () => {
   const mockModel = {
     id: 'model-123',
     name: 'test-embedding-model',
-    provider: 'ionos',
     priceMetadata: {
       type: 'embedding',
       promptTokenPriceInCentPer1MillionTokens: 10,

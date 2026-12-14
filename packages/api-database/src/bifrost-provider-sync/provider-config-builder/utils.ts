@@ -21,10 +21,6 @@ export function stripTrailingV1(value: string): string {
   return value.replace(/\/v1\/?$/i, '');
 }
 
-export function getBifrostModelName(modelName: string): string {
-  return modelName.replace(/^anthropic\//, '');
-}
-
 export function buildKey(
   provider: string,
   providerKey: LlmProviderKeyWithModels,
@@ -33,9 +29,7 @@ export function buildKey(
 ): BifrostKey {
   const activeMappings = providerKey.models.filter(({ model }) => !model.isDeleted);
   const modelMappings = activeMappings.flatMap(({ model, upstreamModelName }) => {
-    const bifrostModelName = getBifrostModelName(model.name);
-    const bifrostUpstreamModelName = getBifrostModelName(upstreamModelName);
-    return [[bifrostModelName, bifrostUpstreamModelName]] as const;
+    return [[model.name, upstreamModelName]] as const;
   });
   return {
     name: providerKey.name.toLowerCase(),

@@ -4,41 +4,23 @@ import { and, eq } from 'drizzle-orm';
 
 import { syncAllBifrostProviders } from './bifrost-provider-sync';
 import { db } from './db';
-import { isLlmProvider } from './llm-model';
-import {
-  LlmInsertModel,
-  llmModelProviderKeyMappingTable,
-  LlmModelWithSecrets,
-  llmProviderKeyTable,
-} from './schema';
+import { type LlmProviderKeySettings } from './llm-model';
+import { LlmInsertModel, llmModelProviderKeyMappingTable, llmProviderKeyTable } from './schema';
 
-const BIFROST_UPSTREAM_PROVIDERS = new Set(['azure', 'openai', 'ionos', 'google']);
-
-type SeedModel = LlmInsertModel | LlmModelWithSecrets;
-
-export function normalizeSeedModelForBifrost<TModel extends SeedModel>(model: TModel): TModel {
-  if (!BIFROST_UPSTREAM_PROVIDERS.has(model.setting.provider)) return model;
-
-  return {
-    ...model,
-    provider: 'bifrost',
-  };
-}
+export type SeedProviderKey = { provider: string; settings: LlmProviderKeySettings };
+export type SeedModel = LlmInsertModel & { providerKey: SeedProviderKey };
 
 export async function seedProviderKeysForModels(models: SeedModel[]): Promise<void> {
   const groupedModels = new Map<string, SeedModel[]>();
   for (const model of models) {
-    if (!BIFROST_UPSTREAM_PROVIDERS.has(model.setting.provider)) continue;
-    const providerKeySettings = getProviderKeySettings(model);
-    const groupKey = stableStringify(providerKeySettings);
+    const groupKey = stableStringify(getProviderKeyValues(model));
     groupedModels.set(groupKey, [...(groupedModels.get(groupKey) ?? []), model]);
   }
 
   for (const providerModels of groupedModels.values()) {
     const firstModel = providerModels[0];
     if (!firstModel) continue;
-    const provider = firstModel.setting.provider;
-    const settings = getProviderKeySettings(firstModel);
+    const { provider, settings } = getProviderKeyValues(firstModel);
     const name = `${provider}-${createHash('sha256').update(stableStringify(settings)).digest('hex').slice(0, 8)}`;
     const [providerKey] = await db
       .insert(llmProviderKeyTable)
@@ -73,19 +55,16 @@ export async function seedProviderKeysForModels(models: SeedModel[]): Promise<vo
   }
 }
 
-function getProviderKeySettings(model: SeedModel): SeedModel['setting'] {
-  if (!isLlmProvider(model.setting, 'azure')) return model.setting;
-  try {
-    return { ...model.setting, baseUrl: new URL(model.setting.baseUrl).origin };
-  } catch {
-    return model.setting;
+function getProviderKeyValues(model: SeedModel): SeedProviderKey {
+  const { provider, settings } = model.providerKey;
+  if (provider !== 'azure' || !('baseUrl' in settings) || !settings.baseUrl) {
+    return { provider, settings };
   }
-}
-
-export function normalizeSeedModelsForBifrost<TModel extends SeedModel>(
-  models: TModel[],
-): TModel[] {
-  return models.map(normalizeSeedModelForBifrost);
+  try {
+    return { provider, settings: { ...settings, baseUrl: new URL(settings.baseUrl).origin } };
+  } catch {
+    return { provider, settings };
+  }
 }
 
 export async function syncSeedModelsToBifrost(): Promise<void> {
@@ -107,10 +86,12 @@ export async function syncSeedModelsToBifrost(): Promise<void> {
   });
 }
 
+// Azure deployments are addressed by the deployment name in the base URL.
 function getUpstreamModelName(model: SeedModel): string {
-  if (!isLlmProvider(model.setting, 'azure')) return model.name;
+  const { provider, settings } = model.providerKey;
+  if (provider !== 'azure' || !('baseUrl' in settings) || !settings.baseUrl) return model.name;
   try {
-    const parts = new URL(model.setting.baseUrl).pathname.split('/').filter(Boolean);
+    const parts = new URL(settings.baseUrl).pathname.split('/').filter(Boolean);
     const deploymentIndex = parts.indexOf('deployments');
     if (deploymentIndex === -1) return model.name;
     return parts[deploymentIndex + 1] ?? model.name;

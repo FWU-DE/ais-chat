@@ -10,7 +10,7 @@ import { type ModelColumn, nameColumn, typeColumn } from './model-columns';
 
 type Col = ModelColumn<LlmModelWithSecrets>;
 
-const booleanColumn = (key: 'useBifrost' | 'isNew' | 'isDeleted', label: string): Col => ({
+const booleanColumn = (key: 'isNew' | 'isDeleted', label: string): Col => ({
   accessorKey: key,
   header: sortableHeader(label),
   cell: ({ row }) => <Checkbox checked={row.original[key]} disabled />,
@@ -21,7 +21,6 @@ export function getColumns(showDeleted: boolean): Col[] {
   return [
     nameColumn(),
     typeColumn(),
-    booleanColumn('useBifrost', 'Bifrost'),
     {
       accessorKey: 'description',
       header: sortableHeader('Beschreibung'),

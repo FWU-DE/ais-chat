@@ -33,7 +33,7 @@ export const startStream = async (
     contentType: mimeType,
     costsInCent: usage.then((resolvedUsage) => calculateSpeechCostsInCent(model, resolvedUsage)),
     modelId: model.id,
-    provider: model.provider,
+    provider: 'bifrost',
     modelName: model.name,
   };
 

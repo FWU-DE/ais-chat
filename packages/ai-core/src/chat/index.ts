@@ -1,6 +1,7 @@
 import { assertApiKeyCanUseModel } from '../api-keys/access';
 import { billTextGenerationUsageToApiKey } from '../api-keys/billing';
 import { hasAccessToModel } from '../api-keys/model-access';
+import { BIFROST_FALLBACK_PROVIDER } from '../bifrost-headers';
 import { normalizeAiGenerationError } from '../errors';
 import { getTextModelById, getTextModelByName } from '../models';
 import { getUsedModelId, normalizeModelSelection } from './model-selection';
@@ -76,8 +77,8 @@ export async function generateTextWithBilling(
       ...textResponse,
       modelId: usedModelId,
       priceInCents,
-      // Falls back to the billing model's own provider/name when the provider stream didn't report them.
-      provider: textResponse.provider ?? billingModel.provider,
+      // Falls back to Bifrost and the billing model's name when the stream didn't report the routed identity.
+      provider: textResponse.provider ?? BIFROST_FALLBACK_PROVIDER,
       modelName: textResponse.modelName ?? billingModel.name,
     };
   } catch (error) {

@@ -182,9 +182,7 @@ erDiagram
     llm_model {
         uuid id PK
         text name
-        text provider "default: bifrost"
         jsonb price_metadata
-        jsonb settings
     }
     llm_provider_key {
         uuid id PK

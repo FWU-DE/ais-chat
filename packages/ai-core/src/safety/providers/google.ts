@@ -1,4 +1,3 @@
-import { isLlmProvider } from '@ais-chat/api-database/llm-model';
 import * as Sentry from '@sentry/core';
 import { z } from 'zod';
 
@@ -105,13 +104,9 @@ function getEndpoint(model: AiModel): { id: string; host: string } {
 }
 
 export function constructGoogleSafetyCheckFn(model: AiModel): SafetyCheckFn {
-  if (!isLlmProvider(model.setting, 'google')) {
-    throw new ProviderConfigurationError('Invalid model configuration for Google');
-  }
-
-  const { projectId, location } = model.setting;
+  const { projectId, location } = model.googleSettings;
   const endpoint = getEndpoint(model);
-  const auth = createGoogleAuth(model);
+  const auth = createGoogleAuth(model.googleSettings);
 
   return async function checkGoogleSafety({ messages }): Promise<SafetyResult> {
     try {

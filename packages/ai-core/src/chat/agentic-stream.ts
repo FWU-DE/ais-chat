@@ -1,6 +1,7 @@
 import { assertApiKeyCanUseModel } from '../api-keys/access';
 import { billTextGenerationUsageToApiKey } from '../api-keys/billing';
 import { hasAccessToModel } from '../api-keys/model-access';
+import { BIFROST_FALLBACK_PROVIDER } from '../bifrost-headers';
 import { normalizeAiGenerationError } from '../errors';
 import { getTextModelById } from '../models';
 import { recordEstimatedTokenUsage } from './metrics/estimated-token-usage';
@@ -30,7 +31,7 @@ export async function* generateAgenticStreamWithBilling(
     usage: TokenUsage;
     priceInCents: number;
     modelId: string;
-    /** The real upstream provider that served the request (falls back to the billing model's own provider). */
+    /** The real upstream provider that served the request (falls back to Bifrost). */
     provider: string;
     /** The real upstream model name that served the request (falls back to the billing model's own name). */
     modelName: string;
@@ -73,7 +74,7 @@ export async function* generateAgenticStreamWithBilling(
         if (event.usage.estimated) {
           recordEstimatedTokenUsage({
             modelName: billingModel.name,
-            provider: billingModel.provider,
+            provider: BIFROST_FALLBACK_PROVIDER,
           });
         }
         if (onComplete) {
@@ -81,7 +82,7 @@ export async function* generateAgenticStreamWithBilling(
             usage: event.usage,
             priceInCents,
             modelId: usedModelId,
-            provider: event.provider ?? billingModel.provider,
+            provider: event.provider ?? BIFROST_FALLBACK_PROVIDER,
             modelName: event.modelName ?? billingModel.name,
           });
         }
