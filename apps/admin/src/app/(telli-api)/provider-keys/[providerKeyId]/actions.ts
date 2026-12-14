@@ -10,17 +10,25 @@ import {
 } from '@/services/provider-key-service';
 import type { SaveProviderKey } from '@/types/provider-key';
 
+import { refreshAfterBifrostConfigSave } from '../../bifrost-sync/refresh-after-save';
+
 export async function createProviderKeyAction(data: SaveProviderKey) {
   await requireAdminAuth();
-  return runServerAction('createProviderKeyAction', createProviderKey)(data);
+  const result = await runServerAction('createProviderKeyAction', createProviderKey)(data);
+  return refreshAfterBifrostConfigSave(result);
 }
 
 export async function updateProviderKeyAction(providerKeyId: string, data: SaveProviderKey) {
   await requireAdminAuth();
-  return runServerAction('updateProviderKeyAction', updateProviderKey)(providerKeyId, data);
+  const result = await runServerAction('updateProviderKeyAction', updateProviderKey)(
+    providerKeyId,
+    data,
+  );
+  return refreshAfterBifrostConfigSave(result);
 }
 
 export async function deleteProviderKeyAction(providerKeyId: string) {
   await requireAdminAuth();
-  return runServerAction('deleteProviderKeyAction', deleteProviderKey)(providerKeyId);
+  const result = await runServerAction('deleteProviderKeyAction', deleteProviderKey)(providerKeyId);
+  return refreshAfterBifrostConfigSave(result);
 }

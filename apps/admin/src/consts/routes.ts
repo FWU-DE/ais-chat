@@ -3,6 +3,7 @@ import { TemplateTypes } from '@shared/templates/template';
 export const ROUTES = {
   home: '/',
   api: {
+    bifrostSync: '/bifrost-sync',
     apiKeyDetails: (projectId: string, apiKeyId: string) =>
       `/projects/${projectId}/api-keys/${apiKeyId}`,
     apiKeyNew: (projectId: string) => `/projects/${projectId}/api-keys/new`,

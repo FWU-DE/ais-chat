@@ -25,12 +25,16 @@ export function Sidebar({ children }: SidebarProps) {
 export type SidebarItemProps = {
   label: string;
   href: string;
+  children?: React.ReactNode;
 };
 
-export function SidebarItem({ label, href }: SidebarItemProps) {
+export function SidebarItem({ label, href, children }: SidebarItemProps) {
   return (
     <Button variant="link" className="self-start pl-0" asChild>
-      <Link href={href}>{label}</Link>
+      <Link href={href}>
+        {label}
+        {children}
+      </Link>
     </Button>
   );
 }
