@@ -3,8 +3,8 @@ import { Pool } from 'pg';
 
 import { db as localDb } from './index';
 import {
-  ApiKeyModel,
   apiKeyTable,
+  ApiKeyWithSecrets,
   LlmModelApiKeyMappingModel,
   llmModelApiKeyMappingTable,
   LlmModelProviderKeyMappingModel,
@@ -37,7 +37,7 @@ async function getProjects(): Promise<ProjectModel[]> {
   return await stageDb.select().from(projectTable);
 }
 
-async function getApiKeys(): Promise<ApiKeyModel[]> {
+async function getApiKeys(): Promise<ApiKeyWithSecrets[]> {
   return await stageDb.select().from(apiKeyTable);
 }
 

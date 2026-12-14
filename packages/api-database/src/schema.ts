@@ -148,7 +148,17 @@ export const apiKeyTable = pgTable(
   (table) => [index().on(table.projectId), index().on(table.keyId)],
 );
 export type ApiKeyInsertModel = typeof apiKeyTable.$inferInsert;
-export type ApiKeyModel = typeof apiKeyTable.$inferSelect;
+export type ApiKeyWithSecrets = typeof apiKeyTable.$inferSelect;
+export type ApiKey = Omit<ApiKeyWithSecrets, 'keyId' | 'secretHash'>;
+// plainKey is only available once, right after creation.
+export type ApiKeyWithPlainKey = ApiKey & { plainKey: string };
+export type ApiKeyCreateInput = Pick<
+  ApiKeyInsertModel,
+  'name' | 'projectId' | 'state' | 'limitInCent' | 'expiresAt'
+>;
+export type ApiKeyUpdateInput = Partial<
+  Pick<ApiKeyInsertModel, 'name' | 'state' | 'limitInCent' | 'expiresAt'>
+>;
 export const apiKeyInsertSchema = createInsertSchema(apiKeyTable);
 export const apiKeyUpdateSchema = createUpdateSchema(apiKeyTable);
 

@@ -1,4 +1,6 @@
 import {
+  type ApiKeyCreateInput,
+  type ApiKeyUpdateInput,
   dbCreateJustTheApiKey,
   dbDeleteApiKey,
   dbGetAllApiKeysByProjectId,
@@ -9,28 +11,20 @@ import { logInfo } from '@shared/logging';
 
 import { runDeleteOrThrowError } from '@/utils/run-delete-or-throw-error';
 
-import { CreateApiKey, UpdateApiKey } from '../types/api-key';
-
-function stripSensitiveFields<T extends { keyId?: string; secretHash?: string }>(
-  apiKey: T,
-): Omit<T, 'keyId' | 'secretHash'> {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { keyId, secretHash, ...rest } = apiKey;
-  return rest;
-}
-
 export async function getApiKeys(projectId: string) {
-  const apiKeys = await dbGetAllApiKeysByProjectId(projectId);
-  return apiKeys.map(stripSensitiveFields);
+  return dbGetAllApiKeysByProjectId(projectId);
 }
 
 export async function getSingleApiKey(projectId: string, apiKeyId: string) {
   const apiKey = await dbGetApiKey(projectId, apiKeyId);
   if (!apiKey) throw new Error('API key not found');
-  return stripSensitiveFields(apiKey);
+  return apiKey;
 }
 
-export async function createApiKey(projectId: string, apiKeyData: CreateApiKey) {
+export async function createApiKey(
+  projectId: string,
+  apiKeyData: Omit<ApiKeyCreateInput, 'projectId'>,
+) {
   const result = await dbCreateJustTheApiKey({
     ...apiKeyData,
     projectId,
@@ -41,7 +35,11 @@ export async function createApiKey(projectId: string, apiKeyData: CreateApiKey) 
   return result;
 }
 
-export async function updateApiKey(projectId: string, apiKeyId: string, apiKeyData: UpdateApiKey) {
+export async function updateApiKey(
+  projectId: string,
+  apiKeyId: string,
+  apiKeyData: ApiKeyUpdateInput,
+) {
   const result = await dbUpdateApiKey(projectId, apiKeyId, apiKeyData);
 
   logInfo('API Key was updated successfully', { projectId, apiKeyId, apiKeyData });

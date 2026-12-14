@@ -2,7 +2,7 @@ import { and, between, eq, sum } from 'drizzle-orm';
 
 import { errorifyAsyncFn, getEndOfCurrentMonth, getStartOfCurrentMonth } from '../api-utils';
 import { db } from '../db';
-import type { ApiKeyModel } from '../schema';
+import type { ApiKeyWithSecrets } from '../schema';
 import {
   apiKeyTable,
   completionUsageTrackingTable,
@@ -52,7 +52,7 @@ export async function getUsageInCentByApiKeyId({
   apiKeyId: string;
   startDate: Date;
   endDate: Date;
-}): Promise<{ apiKey: ApiKeyModel; actualPrice: number }> {
+}): Promise<{ apiKey: ApiKeyWithSecrets; actualPrice: number }> {
   const apiKey = await dbGetApiKeyById({ apiKeyId });
 
   if (apiKey === undefined) {

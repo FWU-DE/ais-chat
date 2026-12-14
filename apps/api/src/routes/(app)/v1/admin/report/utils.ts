@@ -1,4 +1,4 @@
-import { ApiKeyModel, getUsageInCentByApiKeyId, ProjectModel } from '@ais-chat/api-database';
+import { ApiKeyWithSecrets, getUsageInCentByApiKeyId, ProjectModel } from '@ais-chat/api-database';
 
 import { logger } from '@/logger';
 
@@ -16,7 +16,7 @@ export async function createMonthlyCostReports({
   year,
   months = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
 }: {
-  projects: { project: ProjectModel; apiKeys: ApiKeyModel[] }[];
+  projects: { project: ProjectModel; apiKeys: ApiKeyWithSecrets[] }[];
   year: number;
   months?: number[];
 }): Promise<CostReportRow[]> {

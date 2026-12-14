@@ -1,6 +1,6 @@
 'use client';
 
-import type { LlmModelWithSecrets } from '@ais-chat/api-database';
+import type { LlmModelWithSecrets, LlmProviderKeyWithModels } from '@ais-chat/api-database';
 import {
   imageGenerationConfigSchema,
   REASONING_EFFORTS,
@@ -39,7 +39,6 @@ import {
 } from '@/components/utils/json-schema';
 import { ROUTES } from '@/consts/routes';
 import type { LlmModelInput } from '@/services/llm-service';
-import type { ProviderKey } from '@/types/provider-key';
 
 import { createLLMAction, deleteLLMAction, updateLLMAction } from './actions';
 import { ImageGenerationConfigExampleDialog } from './ImageGenerationConfigExampleDialog';
@@ -110,7 +109,7 @@ function buildReasoningConfig({
 
 // `useAzureSpeechEndpoint` switches Bifrost to the Azure AI Speech route, which only exists
 // for speech models served by an Azure provider key.
-function createLlmFormSchema(providerKeys: ProviderKey[]) {
+function createLlmFormSchema(providerKeys: LlmProviderKeyWithModels[]) {
   const azureProviderKeyIds = new Set(
     providerKeys.filter(({ provider }) => provider === 'azure').map(({ id }) => id),
   );
@@ -154,7 +153,7 @@ function createLlmFormSchema(providerKeys: ProviderKey[]) {
 export type LargeLanguageModelDetailViewProps = {
   model?: LlmModelWithSecrets;
   mode: 'create' | 'edit';
-  providerKeys: ProviderKey[];
+  providerKeys: LlmProviderKeyWithModels[];
 };
 
 export function LargeLanguageModelDetailView({

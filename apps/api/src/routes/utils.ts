@@ -1,4 +1,4 @@
-import { type ApiKeyModel, dbValidateApiKey } from '@ais-chat/api-database';
+import { type ApiKeyWithSecrets, dbValidateApiKey } from '@ais-chat/api-database';
 import { errorifyAsyncFn } from '@ais-chat/api-database/utils';
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { ChatCompletionChunk } from 'openai/resources/chat/completions.js';
@@ -19,7 +19,7 @@ export const validateApiKeyWithResult = errorifyAsyncFn(validateApiKey);
 export async function validateApiKey(
   request: FastifyRequest,
   reply: FastifyReply,
-): Promise<ApiKeyModel | undefined> {
+): Promise<ApiKeyWithSecrets | undefined> {
   const authorizationHeader = getMaybeBearerToken(request.headers.authorization);
 
   if (!authorizationHeader) {

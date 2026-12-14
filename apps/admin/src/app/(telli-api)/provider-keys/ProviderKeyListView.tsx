@@ -1,3 +1,4 @@
+import type { LlmProviderKeyWithModels } from '@ais-chat/api-database';
 import { Button } from '@ui/components/button';
 import {
   Card,
@@ -20,9 +21,12 @@ import Link from 'next/link';
 
 import { ClickableTableRow } from '@/components/common/ClickableTableRow';
 import { ROUTES } from '@/consts/routes';
-import type { ProviderKey } from '@/types/provider-key';
 
-export function ProviderKeyListView({ providerKeys }: { providerKeys: ProviderKey[] }) {
+export function ProviderKeyListView({
+  providerKeys,
+}: {
+  providerKeys: LlmProviderKeyWithModels[];
+}) {
   return (
     <Card>
       <CardHeader>
@@ -59,7 +63,7 @@ export function ProviderKeyListView({ providerKeys }: { providerKeys: ProviderKe
                   <Checkbox checked={providerKey.isEnabled} disabled />
                 </TableCell>
                 <TableCell>{providerKey.models.length}</TableCell>
-                <TableCell>{new Date(providerKey.createdAt).toLocaleString()}</TableCell>
+                <TableCell>{providerKey.createdAt.toLocaleString()}</TableCell>
               </ClickableTableRow>
             ))}
           </TableBody>

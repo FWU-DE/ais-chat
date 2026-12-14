@@ -3,14 +3,21 @@ import {
   dbDeleteProviderKey,
   dbGetAllProviderKeysWithModels,
   dbUpdateProviderKey,
+  type LlmProviderKeyInsertModel,
 } from '@ais-chat/api-database';
 import { isLlmProvider, llmModelSettingsSchema } from '@ais-chat/api-database/llm-model';
 import { logInfo } from '@shared/logging';
 
-import type { SaveProviderKey } from '@/types/provider-key';
 import { runDeleteOrThrowError } from '@/utils/run-delete-or-throw-error';
 
 import { syncBifrostProvidersOrThrow } from './bifrost-provider-sync-service';
+
+// settings is the raw JSON string from the form; it is parsed and validated here.
+export type SaveProviderKey = Pick<LlmProviderKeyInsertModel, 'name' | 'provider'> & {
+  settings: string;
+  weight: number;
+  isEnabled: boolean;
+};
 
 export async function getProviderKeys() {
   return dbGetAllProviderKeysWithModels();

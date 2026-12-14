@@ -1,10 +1,10 @@
 import { isDateBefore } from '../date';
-import type { ApiKeyModel } from '../schema';
+import type { ApiKeyWithSecrets } from '../schema';
 
 export type ApiKeyValidationResult =
-  { valid: true; apiKey: ApiKeyModel } | { valid: false; reason: string };
+  { valid: true; apiKey: ApiKeyWithSecrets } | { valid: false; reason: string };
 
-export function checkApiKeyUsable(apiKey: ApiKeyModel | undefined): ApiKeyValidationResult {
+export function checkApiKeyUsable(apiKey: ApiKeyWithSecrets | undefined): ApiKeyValidationResult {
   if (apiKey === undefined) {
     return { valid: false, reason: 'Could not find the api key' };
   }

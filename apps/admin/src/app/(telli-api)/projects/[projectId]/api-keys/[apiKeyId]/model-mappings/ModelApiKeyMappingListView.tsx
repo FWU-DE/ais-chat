@@ -1,6 +1,6 @@
 'use client';
 
-import type { LlmModelWithSecrets } from '@ais-chat/api-database';
+import type { LlmModelApiKeyMappingModel, LlmModelWithSecrets } from '@ais-chat/api-database';
 import { isBifrostProviderSyncError } from '@ais-chat/api-database/bifrost-provider-sync/error';
 import { logError } from '@shared/logging';
 import { formatDateToGermanTimestamp } from '@shared/utils/date';
@@ -20,7 +20,6 @@ import { toast } from 'sonner';
 
 import { type ModelColumn, nameColumn, typeColumn } from '@/app/(telli-api)/llms/model-columns';
 import { sortableHeader } from '@/components/common/SortableHeader';
-import { ModelApiKeyMapping } from '@/types/model-mappings';
 
 import {
   getLargeLanguageModelsAction,
@@ -76,7 +75,7 @@ export function ModelApiKeyMappingListView({
   apiKeyId,
 }: ModelApiKeyMappingListViewProps) {
   const [availableModels, setAvailableModels] = useState<LlmModelWithSecrets[]>([]);
-  const [modelApiKeyMappings, setModelApiKeyMappings] = useState<ModelApiKeyMapping[]>([]);
+  const [modelApiKeyMappings, setModelApiKeyMappings] = useState<LlmModelApiKeyMappingModel[]>([]);
   const [assignedModelIds, setAssignedModelIds] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -91,9 +90,7 @@ export function ModelApiKeyMappingListView({
 
       setModelApiKeyMappings(mappings);
       setAvailableModels(models);
-      setAssignedModelIds(
-        new Set(mappings.map((mapping: ModelApiKeyMapping) => mapping.llmModelId)),
-      );
+      setAssignedModelIds(new Set(mappings.map((mapping) => mapping.llmModelId)));
     } catch (error) {
       logError('Error loading data', error);
       toast.error('Fehler beim Laden der Daten');
@@ -150,7 +147,7 @@ export function ModelApiKeyMappingListView({
 
   const rows = useMemo<ModelRow[]>(() => {
     const assignedAtByModelId = new Map(
-      modelApiKeyMappings.map((mapping) => [mapping.llmModelId, new Date(mapping.createdAt)]),
+      modelApiKeyMappings.map((mapping) => [mapping.llmModelId, mapping.createdAt]),
     );
     return availableModels.map((model) => ({
       ...model,

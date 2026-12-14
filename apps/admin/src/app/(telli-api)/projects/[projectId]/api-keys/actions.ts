@@ -1,5 +1,11 @@
 'use server';
 
+import type {
+  ApiKey,
+  ApiKeyCreateInput,
+  ApiKeyUpdateInput,
+  ApiKeyWithPlainKey,
+} from '@ais-chat/api-database';
 import { runServerAction } from '@shared/actions/run-server-action';
 
 import { requireAdminAuth } from '@/auth/requireAdminAuth';
@@ -10,7 +16,6 @@ import {
   getSingleApiKey,
   updateApiKey,
 } from '@/services/api-key-service';
-import { ApiKey, ApiKeyWithPlainKey, CreateApiKey, UpdateApiKey } from '@/types/api-key';
 
 export async function getApiKeysAction(projectId: string): Promise<ApiKey[]> {
   await requireAdminAuth();
@@ -26,7 +31,7 @@ export async function getApiKeyByIdAction(projectId: string, apiKeyId: string): 
 
 export async function createApiKeyAction(
   projectId: string,
-  data: CreateApiKey,
+  data: Omit<ApiKeyCreateInput, 'projectId'>,
 ): Promise<ApiKeyWithPlainKey> {
   await requireAdminAuth();
 
@@ -44,11 +49,11 @@ export async function createApiKeyAction(
 export async function updateApiKeyAction(
   projectId: string,
   apiKeyId: string,
-  data: UpdateApiKey,
+  data: ApiKeyUpdateInput,
 ): Promise<ApiKey> {
   await requireAdminAuth();
 
-  if (!data.name.trim()) {
+  if (data.name !== undefined && !data.name.trim()) {
     throw new Error('API-Schlüssel-Name ist erforderlich');
   }
 
