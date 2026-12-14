@@ -114,6 +114,10 @@ export type TokenUsage = {
   completionTokens: number;
   promptTokens: number;
   totalTokens: number;
+  /** Subset of `promptTokens` served from the prompt cache. */
+  cachedPromptTokens?: number;
+  /** Subset of `promptTokens` written to the prompt cache. */
+  cacheWriteTokens?: number;
   /** Set when the provider never reported usage and the numbers were derived locally. */
   estimated?: boolean;
 };

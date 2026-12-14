@@ -5,19 +5,27 @@ import { db } from '../db';
 import {
   calculatePriceInCentByEmbeddingModelAndUsage,
   calculatePriceInCentByTextModelAndUsage,
+  type TextTokenUsage,
 } from '../llm-model';
-import { CompletionUsageInsertModel, completionUsageTrackingTable, llmModelTable } from '../schema';
+import { completionUsageTrackingTable, llmModelTable } from '../schema';
 
-export async function dbCreateCompletionUsage(completionUsage: CompletionUsageInsertModel) {
+export async function dbCreateCompletionUsage({
+  apiKeyId,
+  modelId,
+  usage,
+  costsInCent: precalculatedCostsInCent,
+}: {
+  apiKeyId: string;
+  modelId: string;
+  usage: TextTokenUsage;
+  /** Only used for models that cannot be priced from token usage, such as speech. */
+  costsInCent?: number;
+}) {
   // Get the model to calculate costs
-  const model = await db
-    .select()
-    .from(llmModelTable)
-    .where(eq(llmModelTable.id, completionUsage.modelId))
-    .limit(1);
+  const model = await db.select().from(llmModelTable).where(eq(llmModelTable.id, modelId)).limit(1);
 
   if (model.length === 0) {
-    throw new Error(`Model not found: ${completionUsage.modelId}`);
+    throw new Error(`Model not found: ${modelId}`);
   }
 
   const modelData = model[0]!;
@@ -27,23 +35,26 @@ export async function dbCreateCompletionUsage(completionUsage: CompletionUsageIn
   if (modelData.priceMetadata.type === 'text') {
     costsInCent = calculatePriceInCentByTextModelAndUsage({
       priceMetadata: modelData.priceMetadata,
-      promptTokens: completionUsage.promptTokens,
-      completionTokens: completionUsage.completionTokens,
+      usage,
     });
   } else if (modelData.priceMetadata.type === 'embedding') {
     costsInCent = calculatePriceInCentByEmbeddingModelAndUsage({
       priceMetadata: modelData.priceMetadata,
-      promptTokens: completionUsage.promptTokens,
+      promptTokens: usage.promptTokens,
     });
   } else if (modelData.priceMetadata.type === 'speech') {
-    costsInCent = completionUsage.costsInCent ?? 0;
+    costsInCent = precalculatedCostsInCent ?? 0;
   }
 
   const insertedCompletionUsage = (
     await db
       .insert(completionUsageTrackingTable)
       .values({
-        ...completionUsage,
+        apiKeyId,
+        modelId,
+        promptTokens: usage.promptTokens,
+        completionTokens: usage.completionTokens,
+        totalTokens: usage.totalTokens,
         costsInCent,
       })
       .returning()

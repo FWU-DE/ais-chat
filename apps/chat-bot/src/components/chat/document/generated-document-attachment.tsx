@@ -1,18 +1,18 @@
 'use client';
 
+import { PPTX_IMAGE_SIZE } from '@shared/document-generation/constants';
+import {
+  type DocumentImageReferences,
+  getDocumentAttachmentReference,
+} from '@shared/document-generation/document-images';
 import { logError } from '@shared/logging/logging';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 import { useToast } from '@/components/common/toast';
 import type { AiActivityDocument } from '@/types/ai-activity';
+import { createGeneratedDocumentBlob, type DocumentSource } from '@/utils/document-generation';
 import { downloadFileFromBlob } from '@/utils/files/blob-download';
-import {
-  type DocumentImageReferences,
-  getDocumentAttachmentReference,
-} from '@/utils/files/document-images';
-import { createGeneratedDocumentBlob, type DocumentSource } from '@/utils/files/generated-document';
-import { PPTX_IMAGE_SIZE } from '@/utils/files/generated-document-format';
 import { isImageFile } from '@/utils/files/generic';
 
 import DisplayFileAttachment from '../display-file-attachment';

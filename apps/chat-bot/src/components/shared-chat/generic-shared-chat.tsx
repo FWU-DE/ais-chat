@@ -355,6 +355,9 @@ export default function GenericSharedChat({
       sharedSessionId,
       forExport: true,
     });
+  const exportExercise = hasExerciseDescription
+    ? { title: exerciseTitle ?? '', description: exerciseDescription ?? '' }
+    : undefined;
 
   return (
     <>
@@ -364,6 +367,7 @@ export default function GenericSharedChat({
           title={entity.name}
           imageUrl={imageUrl}
           fileMapping={messageFileMapping}
+          exercise={exportExercise}
           handleRetry={handleRetry}
         />
       )}
@@ -380,6 +384,7 @@ export default function GenericSharedChat({
           imageSource={avatarPictureUrl}
           imageUrl={imageUrl}
           fileMapping={messageFileMapping}
+          exercise={exportExercise}
         />
         <div ref={containerRef} className="relative flex min-h-0 flex-1 flex-col items-center">
           <div ref={scrollRef} className="min-h-0 w-full flex-1 max-w-5xl overflow-y-auto p-4">

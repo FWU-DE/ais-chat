@@ -28,11 +28,7 @@ _Describe what must hold true, not how to implement it. Mark inapplicable items 
 
 ## Decisions
 
-- _What was agreed and why. Omit this section if there were no decisions to record._
-
-## Open questions
-
-- _Question that needs an answer, or “None.”_
+- _What was agreed about the behavior and why. Delivery details belong in the plan. Omit this section if there were no decisions to record._
 
 <!-- Add the sections below only when planning or recording verification. -->
 

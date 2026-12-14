@@ -74,7 +74,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --prod --shamefully-hoist --prefer-offline
 
 # Distroless runtime image: no shell, package manager or busybox
-FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:856db4bb580bcae43603aeba041fb63ed778add6d65a48a09dcdf6005a271b2c AS runner
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:98f3e55809fbef854a14bbcfc7a83e70906ff818643b60ff1c997a1c9ff49ac9 AS runner
 
 # distroless has no node on PATH; keeps `node` resolvable for exec hooks like preStop
 ENV PATH=/nodejs/bin:$PATH

@@ -25,7 +25,11 @@ const baseModel: LlmModel = {
   name: 'test-model',
   displayName: 'Test Model',
   description: 'Good for everything',
-  priceMetadata: { type: 'text', completionTokenPrice: 100, promptTokenPrice: 10 },
+  priceMetadata: {
+    type: 'text',
+    completionTokenPriceInCentPer1MillionTokens: 100,
+    promptTokenPriceInCentPer1MillionTokens: 10,
+  },
   createdAt: new Date(),
   supportedImageFormats: [],
   imageGenerationConfig: null,
@@ -52,7 +56,7 @@ const modelOfType = (type: 'speech' | 'embedding' | 'safety'): LlmModel => {
   const priceMetadata =
     type === 'speech'
       ? ({ type, priceInCentPer1MillionCharacters: 1 } as const)
-      : ({ type, promptTokenPrice: 1 } as const);
+      : ({ type, promptTokenPriceInCentPer1MillionTokens: 1 } as const);
   return textModel({ id: type, priceMetadata });
 };
 
@@ -68,12 +72,20 @@ describe('toAgentModelSummaries', () => {
       isNew: true,
       reasoning: { effort: 'high' },
       supportedImageFormats: ['jpg', 'png', 'webp'],
-      priceMetadata: { type: 'text', completionTokenPrice: 200, promptTokenPrice: 0 },
+      priceMetadata: {
+        type: 'text',
+        completionTokenPriceInCentPer1MillionTokens: 200,
+        promptTokenPriceInCentPer1MillionTokens: 0,
+      },
     });
     const cheap = textModel({
       id: 'cheap',
       displayName: 'Cheap',
-      priceMetadata: { type: 'text', completionTokenPrice: 100, promptTokenPrice: 0 },
+      priceMetadata: {
+        type: 'text',
+        completionTokenPriceInCentPer1MillionTokens: 100,
+        promptTokenPriceInCentPer1MillionTokens: 0,
+      },
     });
     const image = imageModel({ supportedImageFormats: ['jpg', 'jpeg', 'png'] });
 

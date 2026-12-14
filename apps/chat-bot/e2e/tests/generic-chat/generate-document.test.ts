@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 
+import type { GeneratedDocumentFormat } from '@shared/document-generation/constants';
 import path from 'path';
-
-import type { GeneratedDocumentFormat } from '@/utils/files/generated-document-format';
 
 import { expect, test } from '../../fixtures/test';
 import { deleteChat, sendMessage } from '../../utils/chat';

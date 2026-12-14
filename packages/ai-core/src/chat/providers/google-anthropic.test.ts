@@ -77,8 +77,8 @@ function createGoogleAnthropicModel(projectId = 'test-project', location = 'us-c
     },
     priceMetadata: {
       type: 'text',
-      completionTokenPrice: 0.015,
-      promptTokenPrice: 0.003,
+      completionTokenPriceInCentPer1MillionTokens: 0.015,
+      promptTokenPriceInCentPer1MillionTokens: 0.003,
     },
   };
 }

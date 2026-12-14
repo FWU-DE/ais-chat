@@ -324,13 +324,17 @@ export function CharacterEdit({
   const showShareInfo =
     (isSchoolShared || isCommunityShared || hasLinkAccess) && !character.suspended;
 
-  const saveBeforeLeave = useCallback(async (): Promise<void> => {
+  const saveBeforeLeave = useCallback(async (): Promise<boolean> => {
     if (!isDirty) {
-      return;
+      return true;
     }
 
-    await flushAutoSave();
-  }, [flushAutoSave, isDirty]);
+    const isSaved = await flushAutoSave();
+    if (!isSaved) {
+      toast.error(t('toasts.edit-toast-error'));
+    }
+    return isSaved;
+  }, [flushAutoSave, isDirty, toast, t]);
 
   const { guardNavigation } = usePendingChangesGuard({
     hasPendingChanges: isDirty,
@@ -367,9 +371,12 @@ export function CharacterEdit({
     if (!deleteResult.success) {
       toast.error(t('toasts.delete-toast-error'));
     }
-    guardNavigation(() => {
-      router.push('/characters');
-    });
+    guardNavigation(
+      () => {
+        router.push('/characters');
+      },
+      { discardPendingChanges: deleteResult.success },
+    );
   };
 
   const handleFileUploaded = async (data: { id: string; name: string; file: File }) => {

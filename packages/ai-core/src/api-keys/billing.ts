@@ -5,49 +5,39 @@ import {
   dbGetCompletionUsageCostsSinceStartOfCurrentMonth,
   dbGetImageGenerationUsageCostsSinceStartOfCurrentMonth,
 } from '@ais-chat/api-database';
+import {
+  calculatePriceInCentByTextModelAndUsage,
+  TOKEN_AMOUNT_PER_PRICE,
+} from '@ais-chat/api-database/llm-model';
 
 import type { AiModel as TextAiModel, TokenUsage } from '../chat/types';
 import { AiModel, Usage } from '../images/types';
 import type { AiModel as SpeechAiModel, SpeechUsage } from '../speech/types';
 
-const TOKEN_AMOUNT_PER_PRICE = 1_000_000;
-const CENT_MULTIPLIER = 10;
-// TODO: Why are we saving Model prices in tenths of a cent?
-const PRICE_AND_CENT_MULTIPLIER = TOKEN_AMOUNT_PER_PRICE * CENT_MULTIPLIER;
-
-function calculatePriceInCentByTextModelAndUsage({
-  completionTokens,
-  promptTokens,
-  priceMetadata,
-}: {
-  priceMetadata: { completionTokenPrice: number; promptTokenPrice: number };
-  completionTokens: number;
-  promptTokens: number;
-}) {
-  const completionTokenPrice = completionTokens * priceMetadata.completionTokenPrice;
-  const promptTokenPrice = promptTokens * priceMetadata.promptTokenPrice;
-
-  return (completionTokenPrice + promptTokenPrice) / PRICE_AND_CENT_MULTIPLIER;
-}
+const NO_TOKEN_USAGE = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
 
 function calculatePriceInCentByImageModelAndUsage({
   usage,
   priceMetadata,
 }: {
   priceMetadata: {
-    inputTextTokenPrice: number;
-    inputImageTokenPrice: number;
-    outputTextTokenPrice: number;
-    outputImageTokenPrice: number;
+    inputTextTokenPriceInCentPer1MillionTokens: number;
+    inputImageTokenPriceInCentPer1MillionTokens: number;
+    outputTextTokenPriceInCentPer1MillionTokens: number;
+    outputImageTokenPriceInCentPer1MillionTokens: number;
   };
   usage: Usage;
 }) {
   // These prices are in cent per 1 million tokens
-  // Newer models include "image tokens" in their price metadata, which we calculate by multiplying the number of input/output image tokens with the input/outputImageTokenPrice.
-  const inputTextTokenPrice = usage.input_text_tokens * priceMetadata.inputTextTokenPrice;
-  const inputImageTokenPrice = usage.input_image_tokens * priceMetadata.inputImageTokenPrice;
-  const outputTextTokenPrice = (usage.output_text_tokens ?? 0) * priceMetadata.outputTextTokenPrice;
-  const outputImageTokenPrice = usage.output_image_tokens * priceMetadata.outputImageTokenPrice;
+  // Newer models include "image tokens" in their price metadata, which we calculate by multiplying the number of input/output image tokens with the input/outputImageTokenPriceInCentPer1MillionTokens.
+  const inputTextTokenPrice =
+    usage.input_text_tokens * priceMetadata.inputTextTokenPriceInCentPer1MillionTokens;
+  const inputImageTokenPrice =
+    usage.input_image_tokens * priceMetadata.inputImageTokenPriceInCentPer1MillionTokens;
+  const outputTextTokenPrice =
+    (usage.output_text_tokens ?? 0) * priceMetadata.outputTextTokenPriceInCentPer1MillionTokens;
+  const outputImageTokenPrice =
+    usage.output_image_tokens * priceMetadata.outputImageTokenPriceInCentPer1MillionTokens;
 
   return (
     (inputTextTokenPrice + inputImageTokenPrice + outputTextTokenPrice + outputImageTokenPrice) /
@@ -73,11 +63,11 @@ export function calculatePriceInCentBySpeechModelAndUsage({
 //   promptTokens,
 //   priceMetadata,
 // }: {
-//   priceMetadata: { promptTokenPrice: number };
+//   priceMetadata: { promptTokenPriceInCentPer1MillionTokens: number };
 //   promptTokens: number;
 // }) {
-//   const promptTokenPrice = promptTokens * priceMetadata.promptTokenPrice;
-//   return promptTokenPrice / PRICE_AND_CENT_MULTIPLIER;
+//   const promptTokenPrice = promptTokens * priceMetadata.promptTokenPriceInCentPer1MillionTokens;
+//   return promptTokenPrice / TOKEN_AMOUNT_PER_PRICE;
 // }
 
 /**
@@ -108,7 +98,7 @@ export async function billImageGenerationUsageToApiKey(
     }
     priceInCent = imageModel.priceMetadata.pricePerImageInCent;
   } else {
-    if (!('inputTextTokenPrice' in imageModel.priceMetadata)) {
+    if (!('inputTextTokenPriceInCentPer1MillionTokens' in imageModel.priceMetadata)) {
       throw new Error(
         `Model ${imageModel.displayName} pricing metadata does not support token-based billing`,
       );
@@ -145,19 +135,11 @@ export async function billTextGenerationUsageToApiKey(
     throw new Error(`Model ${textModel.id} is not a text model`);
   }
   const priceInCent = calculatePriceInCentByTextModelAndUsage({
-    completionTokens: usage.completionTokens,
-    promptTokens: usage.promptTokens,
     priceMetadata: textModel.priceMetadata,
+    usage,
   });
 
-  await dbCreateCompletionUsage({
-    apiKeyId,
-    modelId: textModel.id,
-    completionTokens: usage.completionTokens,
-    promptTokens: usage.promptTokens,
-    totalTokens: usage.totalTokens,
-    costsInCent: priceInCent,
-  });
+  await dbCreateCompletionUsage({ apiKeyId, modelId: textModel.id, usage });
   return priceInCent;
 }
 
@@ -177,9 +159,7 @@ export async function billSpeechUsageToApiKey(
   await dbCreateCompletionUsage({
     apiKeyId,
     modelId: speechModel.id,
-    completionTokens: 0,
-    promptTokens: 0,
-    totalTokens: 0,
+    usage: NO_TOKEN_USAGE,
     costsInCent: priceInCent,
   });
   return priceInCent;
@@ -202,14 +182,7 @@ export async function billPrecalculatedSpeechCostsToApiKey({
   modelId: string;
   costsInCent: number;
 }): Promise<number> {
-  await dbCreateCompletionUsage({
-    apiKeyId,
-    modelId,
-    completionTokens: 0,
-    promptTokens: 0,
-    totalTokens: 0,
-    costsInCent,
-  });
+  await dbCreateCompletionUsage({ apiKeyId, modelId, usage: NO_TOKEN_USAGE, costsInCent });
   return costsInCent;
 }
 

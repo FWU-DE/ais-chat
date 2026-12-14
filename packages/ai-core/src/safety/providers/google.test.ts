@@ -53,8 +53,8 @@ function createGoogleSafetyModel(): AiModel {
     },
     priceMetadata: {
       type: 'text',
-      completionTokenPrice: 0,
-      promptTokenPrice: 0,
+      completionTokenPriceInCentPer1MillionTokens: 0,
+      promptTokenPriceInCentPer1MillionTokens: 0,
     },
   } as AiModel;
 }

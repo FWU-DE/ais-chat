@@ -1,10 +1,9 @@
 'use client';
 
 import { logError, logWarning } from '@shared/logging/logging';
+import type { PlotSpec } from '@shared/plot/plot-spec';
 import JXG from 'jsxgraph';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-
-import type { PlotSpec } from '@/utils/plot/plot-spec';
 
 import { createBoard, type ViewState } from './jsxgraph-board';
 import { type LivePlot, registerLivePlot, releaseOverflow, retainLivePlot } from './live-plots';

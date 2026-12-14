@@ -15,7 +15,7 @@
     "eslint-config-prettier": "10.1.9",
     "eslint-config-turbo": "2.11.13",
     "eslint-plugin-jsx-a11y": "6.10.2",
-    "eslint-plugin-package-json": "1.14.0",
+    "eslint-plugin-package-json": "1.15.0",
     "eslint-plugin-prettier": "5.5.7",
     "eslint-plugin-simple-import-sort": "14.0.0",
     "prettier": "3.10.2",

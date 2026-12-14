@@ -28,10 +28,6 @@ test('should upload file and chat with assistant template (Schulorganisationsass
   // Verify file upload was successful
   await expect(page.locator('form').getByRole('img').nth(1)).toBeVisible();
 
-  // Wait for file indexing/retrieval to be available before sending message
-  // This ensures file chunks are available in the RAG context when the system prompt is built
-  await page.waitForTimeout(1000);
-
   // Send message about file contents
   await sendMessage(
     page,

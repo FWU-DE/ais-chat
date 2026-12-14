@@ -72,14 +72,13 @@ function Chip({
   ariaDeleteLabel,
   tooltip,
   onDelete,
-  key,
   children,
   ...props
 }: ChipProps) {
   const Comp = asChild ? Slot.Root : 'span';
 
   return (
-    <Tooltip key={key}>
+    <Tooltip>
       <TooltipTrigger asChild disableKeyboardToggle>
         <Comp
           data-slot="chip"

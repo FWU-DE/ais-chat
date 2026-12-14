@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/app/api/generate-document/pdf/pdf-service', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/app/api/generate-document/pdf/pdf-service')>()),
+vi.mock('@shared/document-generation/pdf/pdf-renderer', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@shared/document-generation/pdf/pdf-renderer')>()),
   generatePdfFromMarkdown: vi.fn(),
 }));
 vi.mock('@/app/api/shared-chat/shared-chat-get-entity', () => ({ getSharedChatEntity: vi.fn() }));
@@ -14,8 +14,8 @@ import {
   dbGetSharedChatConversation,
   dbGetSharedChatConversationToolCalls,
 } from '@shared/db/functions/shared-chat-conversation';
+import { generatePdfFromMarkdown } from '@shared/document-generation/pdf/pdf-renderer';
 
-import { generatePdfFromMarkdown } from '@/app/api/generate-document/pdf/pdf-service';
 import { getSharedChatEntity } from '@/app/api/shared-chat/shared-chat-get-entity';
 
 import { POST } from './route';

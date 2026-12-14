@@ -26,17 +26,35 @@ function logError(message: string, error: unknown) {
 
 /** Derives the running totals from the recorded per-model usages, so they can never drift apart. */
 function sumModelUsages(modelUsages: ModelUsage[]): { usage: TokenUsage; priceInCents: number } {
-  return modelUsages.reduce(
+  const sum = modelUsages.reduce(
     (acc, { usage, priceInCents }) => ({
-      usage: {
-        promptTokens: acc.usage.promptTokens + usage.promptTokens,
-        completionTokens: acc.usage.completionTokens + usage.completionTokens,
-        totalTokens: acc.usage.totalTokens + usage.totalTokens,
-      },
+      promptTokens: acc.promptTokens + usage.promptTokens,
+      completionTokens: acc.completionTokens + usage.completionTokens,
+      totalTokens: acc.totalTokens + usage.totalTokens,
+      cachedPromptTokens: acc.cachedPromptTokens + (usage.cachedPromptTokens ?? 0),
+      cacheWriteTokens: acc.cacheWriteTokens + (usage.cacheWriteTokens ?? 0),
       priceInCents: acc.priceInCents + priceInCents,
     }),
-    { usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 }, priceInCents: 0 },
+    {
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      cachedPromptTokens: 0,
+      cacheWriteTokens: 0,
+      priceInCents: 0,
+    },
   );
+
+  return {
+    usage: {
+      promptTokens: sum.promptTokens,
+      completionTokens: sum.completionTokens,
+      totalTokens: sum.totalTokens,
+      ...(sum.cachedPromptTokens > 0 ? { cachedPromptTokens: sum.cachedPromptTokens } : {}),
+      ...(sum.cacheWriteTokens > 0 ? { cacheWriteTokens: sum.cacheWriteTokens } : {}),
+    },
+    priceInCents: sum.priceInCents,
+  };
 }
 
 type RunAgentLoopParams = {

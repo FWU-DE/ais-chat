@@ -3,16 +3,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/auth/utils', () => ({ getUser: vi.fn() }));
 vi.mock('@shared/db/functions/chat', () => ({ dbGetConversationToolCalls: vi.fn() }));
-vi.mock('./pdf-service', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./pdf-service')>()),
+vi.mock('@shared/document-generation/pdf/pdf-renderer', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@shared/document-generation/pdf/pdf-renderer')>()),
   generatePdfFromMarkdown: vi.fn(),
 }));
 
 import { dbGetConversationToolCalls } from '@shared/db/functions/chat';
+import { generatePdfFromMarkdown } from '@shared/document-generation/pdf/pdf-renderer';
 
 import { getUser } from '@/auth/utils';
 
-import { generatePdfFromMarkdown } from './pdf-service';
 import { POST } from './route';
 
 function buildRequest(body: unknown) {

@@ -7,16 +7,16 @@ import type {
   ToolHandlerOptions,
 } from '@ais-chat/ai-core/chat/types';
 import type { ToolOutcome } from '@ais-chat/ai-core/chat/types';
-import { z } from 'zod';
-
-import { TOOL_NAMES } from '@/types/tool-names';
-import { parseJsonRecord } from '@/utils/chat/tool-result-parsing';
 import {
   ALLOWED_CALLS,
   ALLOWED_ELEMENT_TYPES,
   parsePlotSpec,
   type PlotSpec,
-} from '@/utils/plot/plot-spec';
+} from '@shared/plot/plot-spec';
+import { z } from 'zod';
+
+import { TOOL_NAMES } from '@/types/tool-names';
+import { parseJsonRecord } from '@/utils/chat/tool-result-parsing';
 
 import { parseGenericPersistedToolResult } from './parse-persisted-tool-result';
 import type { ToolActivity, ToolDefinition, ToolRegistration } from './types';

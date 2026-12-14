@@ -29,15 +29,16 @@ import { CreateTemplateModal } from './CreateTemplateModal';
 
 export default function TemplateListView({ userId }: { userId?: string }) {
   const router = useRouter();
-  const [templates, setTemplates] = useState<TemplateListItemModel[]>([]);
+  const [templates, setTemplates] = useState<TemplateListItemModel[]>();
   const [isPending, startTransition] = useTransition();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [showDeletedTemplates, setShowDeletedTemplates] = useState(false);
 
+  const isLoading = isPending || templates === undefined;
   const visibleTemplates = showDeletedTemplates
-    ? templates
-    : templates.filter((template) => !template.isDeleted);
+    ? (templates ?? [])
+    : (templates ?? []).filter((template) => !template.isDeleted);
 
   const loadTemplates = async () => {
     startTransition(async () => {
@@ -86,7 +87,7 @@ export default function TemplateListView({ userId }: { userId?: string }) {
               </Button>
             </div>
           )}
-          {isPending ? (
+          {isLoading ? (
             <div className="flex flex-col gap-4">
               <Skeleton className="h-4 w-full rounded" />
               <Skeleton className="h-4 w-full rounded" />
@@ -120,6 +121,7 @@ export default function TemplateListView({ userId }: { userId?: string }) {
                 }
                 columnFilters={columnFilters}
                 onColumnFiltersChange={setColumnFilters}
+                testId="template-list-table"
               />
             </div>
           )}

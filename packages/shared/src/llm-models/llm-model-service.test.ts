@@ -31,8 +31,8 @@ const textModel = (id: string, name: string): LlmModel => ({
   description: '',
   priceMetadata: {
     type: 'text',
-    completionTokenPrice: 0,
-    promptTokenPrice: 0,
+    completionTokenPriceInCentPer1MillionTokens: 0,
+    promptTokenPriceInCentPer1MillionTokens: 0,
   },
   createdAt: new Date(),
   supportedImageFormats: [],
@@ -111,7 +111,7 @@ describe('getSafetyModel', () => {
 
   it('returns the globally configured safety model', async () => {
     const safetyModel = textModel('safety', 'safety-model');
-    safetyModel.priceMetadata = { type: 'safety', promptTokenPrice: 0 };
+    safetyModel.priceMetadata = { type: 'safety', promptTokenPriceInCentPer1MillionTokens: 0 };
     dbGetLlmModelById.mockResolvedValue(safetyModel);
 
     await expect(getSafetyModel()).resolves.toBe(safetyModel);

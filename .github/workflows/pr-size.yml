@@ -1,9 +1,7 @@
 name: PR size
 
 on:
-  # With pull_request_target, fork PRs get a write-capable token. The job has no
-  # checkout and only runs the pinned action, so it never runs fork code.
-  pull_request_target:
+  pull_request:
     branches:
       - main
 

@@ -17,6 +17,7 @@ import type {
   TokenUsage,
 } from '../types';
 import { toOpenAIResponsesInput } from '../utils';
+import { parseCacheUsage } from './bifrost-usage';
 import { streamOpenAICompatibleAgenticResponse } from './openai-compatible';
 import { getReasoningRequestParams } from './reasoning';
 
@@ -131,6 +132,7 @@ export function constructBifrostTextStreamFn(model: AiModel): TextStreamFn {
           completionTokens: event.response.usage.output_tokens,
           promptTokens: event.response.usage.input_tokens,
           totalTokens: event.response.usage.total_tokens,
+          ...parseCacheUsage(event.response.usage),
         };
         ({ modelId } = await resolveBifrostUsageInfo(headerFields, [
           model,
@@ -238,6 +240,7 @@ export function constructBifrostTextGenerationFn(model: AiModel): TextGeneration
         completionTokens: usage.output_tokens,
         promptTokens: usage.input_tokens,
         totalTokens: usage.total_tokens,
+        ...parseCacheUsage(usage),
       },
       modelId: usageInfo.modelId,
       provider: usageInfo.provider,
