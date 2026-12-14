@@ -140,7 +140,7 @@ export async function generateChatSpeechStream({
               promptTokens: 0,
               completionTokens: 0,
               costsInCent: await result.costsInCent,
-              provider: model.provider,
+              provider: 'bifrost',
               modelName: model.name,
               anonymous: false,
               conversation: context.conversation,

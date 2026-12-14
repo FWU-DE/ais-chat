@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { llmModelSettingsBifrostNativeSchema, llmModelSettingsGoogleSchema } from './schema';
+import {
+  getLlmProviderKeySettingsSchema,
+  isBifrostNativeProvider,
+  isValidLlmProviderName,
+  llmProviderKeyGoogleSettingsSchema,
+} from './schema';
 
-describe('llmModelSettingsGoogleSchema', () => {
+describe('llmProviderKeyGoogleSettingsSchema', () => {
   it('accepts a string or object authCredentials value', () => {
     expect(
-      llmModelSettingsGoogleSchema.safeParse({
-        provider: 'google',
+      llmProviderKeyGoogleSettingsSchema.safeParse({
         projectId: 'project-id',
         location: 'europe-west3',
         authCredentials: 'raw-credentials',
@@ -14,8 +18,7 @@ describe('llmModelSettingsGoogleSchema', () => {
     ).toBe(true);
 
     expect(
-      llmModelSettingsGoogleSchema.safeParse({
-        provider: 'google',
+      llmProviderKeyGoogleSettingsSchema.safeParse({
         projectId: 'project-id',
         location: 'europe-west3',
         authCredentials: {
@@ -28,8 +31,7 @@ describe('llmModelSettingsGoogleSchema', () => {
 
   it('rejects non-string, non-object authCredentials values', () => {
     expect(
-      llmModelSettingsGoogleSchema.safeParse({
-        provider: 'google',
+      llmProviderKeyGoogleSettingsSchema.safeParse({
         projectId: 'project-id',
         location: 'europe-west3',
         authCredentials: 123,
@@ -38,41 +40,47 @@ describe('llmModelSettingsGoogleSchema', () => {
   });
 });
 
-describe('llmModelSettingsBifrostNativeSchema', () => {
-  it('accepts an arbitrary provider name', () => {
+describe('getLlmProviderKeySettingsSchema', () => {
+  it('uses the Bifrost-native schema for an arbitrary provider name', () => {
     expect(
-      llmModelSettingsBifrostNativeSchema.safeParse({
-        provider: 'acme',
+      getLlmProviderKeySettingsSchema('acme').safeParse({
         apiKey: 'sk-1',
         baseUrl: 'https://acme.example/api',
       }).success,
     ).toBe(true);
   });
 
-  it('rejects reserved provider names', () => {
-    expect(
-      llmModelSettingsBifrostNativeSchema.safeParse({
-        provider: 'openai',
-        apiKey: 'sk-1',
-      }).success,
-    ).toBe(false);
+  it('applies the default base URL for openai', () => {
+    expect(getLlmProviderKeySettingsSchema('openai').parse({ apiKey: 'sk-1' })).toEqual({
+      apiKey: 'sk-1',
+      baseUrl: 'https://api.openai.com/v1',
+    });
+  });
+});
+
+describe('isValidLlmProviderName', () => {
+  it('accepts the known provider types and arbitrary native names', () => {
+    expect(isValidLlmProviderName('azure')).toBe(true);
+    expect(isValidLlmProviderName('acme')).toBe(true);
   });
 
   it('rejects "vertex", which is Bifrost\'s provider id for a "google"-typed key', () => {
-    expect(
-      llmModelSettingsBifrostNativeSchema.safeParse({
-        provider: 'vertex',
-        apiKey: 'sk-1',
-      }).success,
-    ).toBe(false);
+    expect(isValidLlmProviderName('vertex')).toBe(false);
   });
 
   it('rejects a name ending in the generated openai-custom-provider suffix', () => {
-    expect(
-      llmModelSettingsBifrostNativeSchema.safeParse({
-        provider: 'groq-custom',
-        apiKey: 'sk-1',
-      }).success,
-    ).toBe(false);
+    expect(isValidLlmProviderName('groq-custom')).toBe(false);
+  });
+
+  it('rejects an empty name', () => {
+    expect(isValidLlmProviderName('')).toBe(false);
+  });
+});
+
+describe('isBifrostNativeProvider', () => {
+  it('is false for reserved names', () => {
+    expect(isBifrostNativeProvider('openai')).toBe(false);
+    expect(isBifrostNativeProvider('google')).toBe(false);
+    expect(isBifrostNativeProvider('groq')).toBe(true);
   });
 });

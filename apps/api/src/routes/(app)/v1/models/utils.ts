@@ -1,7 +1,7 @@
 import type { LlmModelWithSecrets } from '@ais-chat/api-database';
 import { llmModelPublicSchema } from '@ais-chat/api-database/types';
 
-type PublicLlmModel = Omit<LlmModelWithSecrets, 'setting' | 'modelConfig'> & {
+type PublicLlmModel = Omit<LlmModelWithSecrets, 'modelConfig'> & {
   modelConfig: Pick<NonNullable<LlmModelWithSecrets['modelConfig']>, 'voices'> | null;
 };
 

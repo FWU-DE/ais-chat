@@ -22,7 +22,6 @@ vi.mock('@shared/s3', () => ({
 const imageModel = {
   id: 'model-1',
   name: 'image-model',
-  provider: 'bifrost',
   supportedImageFormats: ['png', 'jpeg'],
 } as LlmModel;
 

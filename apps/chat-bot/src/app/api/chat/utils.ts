@@ -252,7 +252,7 @@ export async function getChatTitle({
 }
 
 // Vertex-hosted models (Anthropic Claude, Google Gemini) cannot fetch attachment urls themselves.
-const BASE64_ONLY_MODEL_NAME_PATTERNS = [/^anthropic\//i, /gemini/i];
+const BASE64_ONLY_MODEL_NAME_PATTERNS = [/claude/i, /gemini/i];
 
 /**
  * Some models (like Anthropic and Gemini models on Vertex) require the image data to be included in the message as a

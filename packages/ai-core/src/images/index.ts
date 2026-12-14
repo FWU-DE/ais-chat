@@ -1,5 +1,6 @@
 import { assertApiKeyCanUseModel } from '../api-keys/access';
 import { billImageGenerationUsageToApiKey } from '../api-keys/billing';
+import { BIFROST_FALLBACK_PROVIDER } from '../bifrost-headers';
 import { normalizeAiGenerationError, ResponsibleAIError } from '../errors';
 import { getImageModelById, getImageModelByName } from '../models';
 import { buildImageSafetyMessages, checkInputSafety } from '../safety';
@@ -60,9 +61,9 @@ export async function generateImageWithBilling(
 
     return {
       ...imageResponse,
-      // Non-Bifrost providers (and Bifrost responses that, for some reason, omit the routed
-      // identity) fall back to the configured model's own provider/name.
-      provider: imageResponse.provider ?? model.provider,
+      // Bifrost responses that, for some reason, omit the routed identity fall back to Bifrost
+      // and the configured model's name.
+      provider: imageResponse.provider ?? BIFROST_FALLBACK_PROVIDER,
       modelName: imageResponse.modelName ?? model.name,
       priceInCents,
     };

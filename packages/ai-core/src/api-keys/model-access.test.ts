@@ -22,7 +22,6 @@ describe('hasAccessToModel', () => {
     const imageModel: AiModel = {
       id: 'model-123',
       name: 'test-model',
-      provider: 'ionos',
     } as AiModel;
 
     mockDbHasApiKeyAccessToModel.mockResolvedValue(true as never);
@@ -41,7 +40,6 @@ describe('hasAccessToModel', () => {
     const imageModel: AiModel = {
       id: 'model-789',
       name: 'restricted-model',
-      provider: 'azure',
     } as AiModel;
 
     mockDbHasApiKeyAccessToModel.mockResolvedValue(false as never);

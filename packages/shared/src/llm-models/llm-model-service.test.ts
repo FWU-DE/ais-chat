@@ -25,7 +25,6 @@ import { getDefaultModel, getSafetyModel } from './llm-model-service';
 
 const textModel = (id: string, name: string): LlmModel => ({
   id,
-  provider: 'test',
   name,
   displayName: name,
   description: '',

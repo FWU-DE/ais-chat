@@ -5,7 +5,6 @@ import { getCostFactor } from './cost-factor';
 
 const model = (completionTokenPriceInCentPer1MillionTokens: number): LlmModel => ({
   id: String(completionTokenPriceInCentPer1MillionTokens),
-  provider: 'test',
   name: 'test',
   displayName: 'test',
   description: '',

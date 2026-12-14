@@ -23,10 +23,10 @@ test.describe('GET /v1/models', { tag: '@smoke' }, () => {
     const model = models[0];
     expect(model).toHaveProperty('id');
     expect(model).toHaveProperty('name');
-    expect(model).toHaveProperty('provider');
 
     // Sensitive fields should be stripped
     expect(model).not.toHaveProperty('setting');
+    expect(model).not.toHaveProperty('provider');
   });
 
   test('returns OpenAI formats with the X-API-Format header', async ({ request }) => {

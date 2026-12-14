@@ -82,7 +82,6 @@ const llmFormSchema = z.object({
   reasoningSummary: z.union([reasoningSummarySchema, z.literal('')]),
   isNew: z.boolean().default(false),
   isDeleted: z.boolean().default(false),
-  useBifrost: z.boolean().default(true),
   safetyFilterEnabled: z.boolean().default(true),
   providerKeys: z.array(
     z.object({
@@ -195,7 +194,6 @@ export function LargeLanguageModelDetailView({
           reasoningSummary: model.reasoning?.summary ?? '',
           isNew: model.isNew,
           isDeleted: model.isDeleted,
-          useBifrost: model.useBifrost,
           safetyFilterEnabled: model.safetyFilterEnabled,
           providerKeys: providerKeys.map((providerKey) => ({
             providerKeyId: providerKey.id,
@@ -220,7 +218,6 @@ export function LargeLanguageModelDetailView({
           reasoningSummary: '',
           isNew: false,
           isDeleted: false,
-          useBifrost: true,
           safetyFilterEnabled: true,
           providerKeys: providerKeys.map((providerKey) => ({
             providerKeyId: providerKey.id,
@@ -461,13 +458,6 @@ export function LargeLanguageModelDetailView({
             name="isDeleted"
             label="Als gelöscht markieren"
             description="Kennzeichnet das Modell als gelöscht"
-            control={control}
-          />
-
-          <FormFieldCheckbox
-            name="useBifrost"
-            label="Bifrost verwenden"
-            description="Bifrost ermöglicht mehrere Provider-Keys und automatische Provider-Auswahl. Für direkte Provider-Aufrufe muss genau ein aktivierter Provider-Key zugewiesen sein."
             control={control}
           />
 

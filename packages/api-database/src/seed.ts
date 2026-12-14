@@ -14,11 +14,7 @@ import {
   type ProjectInsertModel,
   projectTable,
 } from './schema';
-import {
-  normalizeSeedModelsForBifrost,
-  seedProviderKeysForModels,
-  syncSeedModelsToBifrost,
-} from './seed-bifrost';
+import { type SeedModel, seedProviderKeysForModels, syncSeedModelsToBifrost } from './seed-bifrost';
 
 const PROJECT_ID = 'DE-TEST';
 const API_KEY_NAME = 'Test API Key';
@@ -48,15 +44,16 @@ const llamaGuardEndpointHost = seedEnv.LLM_LLAMA_GUARD_ENDPOINT_HOST;
 // Mock LLM: OpenAI Responses-compatible server used as the default model in e2e tests.
 // Echoes prompts or drives deterministic tool calls — no real API calls.
 // See services/mock-llm/ for the server implementation.
-const mockLlm: LlmInsertModel = {
-  provider: 'bifrost',
+const mockLlm: SeedModel = {
   name: 'mock-echo',
   displayName: 'Mock LLM',
   description: 'Mock LLM for e2e testing — echoes back the received prompt',
-  setting: {
+  providerKey: {
     provider: 'openai',
-    apiKey: mockLlmApiKey,
-    baseUrl: mockLlmBaseUrl,
+    settings: {
+      apiKey: mockLlmApiKey,
+      baseUrl: mockLlmBaseUrl,
+    },
   },
   priceMetadata: {
     type: 'text',
@@ -67,16 +64,17 @@ const mockLlm: LlmInsertModel = {
   vendor: 'openai',
 };
 
-const mockSpeech: LlmInsertModel = {
+const mockSpeech: SeedModel = {
   id: 'f53e4a77-1a3e-4d62-a3b6-6b74e7f4a1f0',
-  provider: 'bifrost',
   name: 'mock-speech',
   displayName: 'Mock Speech',
   description: 'Mock speech model for e2e tests — returns silent MP3 audio',
-  setting: {
+  providerKey: {
     provider: 'openai',
-    apiKey: mockLlmApiKey,
-    baseUrl: mockLlmBaseUrl,
+    settings: {
+      apiKey: mockLlmApiKey,
+      baseUrl: mockLlmBaseUrl,
+    },
   },
   priceMetadata: {
     type: 'speech',
@@ -97,7 +95,7 @@ const isRealEmbeddingModelAvailable = !!ionosApiKey && !!ionosBaseUrl;
 // Only models with both an API key and a base URL configured are actually seeded — e.g. on
 // forked PRs the LLM_* secrets aren't available, so this keeps us to the mock LLM instead of
 // pushing empty credentials to Bifrost, which would reject them and fail the whole seed step.
-const BIFROST_MODELS: LlmInsertModel[] = normalizeSeedModelsForBifrost([
+const CANDIDATE_MODELS: SeedModel[] = [
   // Mock LLMs
   {
     ...mockLlm,
@@ -120,14 +118,15 @@ const BIFROST_MODELS: LlmInsertModel[] = normalizeSeedModelsForBifrost([
   // model — the mock LLM server generates a solid-color placeholder image for it.
   {
     id: 'd3f8a8e2-5c1a-4b7a-9f2e-3a6b8c4d9e1f',
-    provider: 'bifrost',
     name: 'mock-image',
     displayName: 'Mock LLM (Image)',
     description: 'Mock LLM for e2e testing — returns a solid-color placeholder image',
-    setting: {
+    providerKey: {
       provider: 'openai',
-      apiKey: mockLlmApiKey,
-      baseUrl: mockLlmBaseUrl,
+      settings: {
+        apiKey: mockLlmApiKey,
+        baseUrl: mockLlmBaseUrl,
+      },
     },
     priceMetadata: {
       type: 'image',
@@ -148,32 +147,34 @@ const BIFROST_MODELS: LlmInsertModel[] = normalizeSeedModelsForBifrost([
     : [
         {
           id: '2d6a6f8e-6a3f-4a2a-9c3d-7f1b2e8a4c5d',
-          provider: 'bifrost',
           name: 'BAAI/bge-m3',
           displayName: 'Mock Embedding Model',
           description: 'Mock LLM for e2e testing — returns a static embedding vector',
-          setting: {
+          providerKey: {
             provider: 'openai',
-            apiKey: mockLlmApiKey,
-            baseUrl: mockLlmBaseUrl,
+            settings: {
+              apiKey: mockLlmApiKey,
+              baseUrl: mockLlmBaseUrl,
+            },
           },
           priceMetadata: {
             type: 'embedding',
             promptTokenPriceInCentPer1MillionTokens: 0,
           },
           vendor: 'baai',
-        } satisfies LlmInsertModel,
+        } satisfies SeedModel,
       ]),
   // Realm LLMs
   {
     id: 'b870b74d-7458-4dcf-99f6-ace83ef514f4',
-    provider: 'ionos',
     name: 'BAAI/bge-m3',
     displayName: 'Standard Embedding Model',
-    setting: {
+    providerKey: {
       provider: 'ionos',
-      apiKey: ionosApiKey,
-      baseUrl: ionosBaseUrl,
+      settings: {
+        apiKey: ionosApiKey,
+        baseUrl: ionosBaseUrl,
+      },
     },
     priceMetadata: {
       type: 'embedding',
@@ -183,15 +184,16 @@ const BIFROST_MODELS: LlmInsertModel[] = normalizeSeedModelsForBifrost([
   },
   {
     id: '4f8a2c1e-93d7-4b6a-a5e0-d2f1c8b7e3a9',
-    provider: 'azure',
     name: 'gpt-4o-mini',
     vendor: 'openai',
     displayName: 'GPT-4o-mini',
     description: 'GPT-4o Mini model for testing',
-    setting: {
+    providerKey: {
       provider: 'azure',
-      apiKey: gpt4oMiniApiKey,
-      baseUrl: gpt4oMiniBaseUrl,
+      settings: {
+        apiKey: gpt4oMiniApiKey,
+        baseUrl: gpt4oMiniBaseUrl,
+      },
     },
     priceMetadata: {
       type: 'text',
@@ -202,15 +204,16 @@ const BIFROST_MODELS: LlmInsertModel[] = normalizeSeedModelsForBifrost([
   },
   {
     id: 'e7b3d9f2-1a4c-4e8b-b6d5-f0c2a9e8d1b7',
-    provider: 'azure',
     name: 'gpt-5-nano',
     vendor: 'openai',
     displayName: 'GPT-5 nano',
     description: 'GPT-5 nano model for testing',
-    setting: {
+    providerKey: {
       provider: 'azure',
-      apiKey: gpt5nanoApiKey,
-      baseUrl: gpt5nanoBaseUrl,
+      settings: {
+        apiKey: gpt5nanoApiKey,
+        baseUrl: gpt5nanoBaseUrl,
+      },
     },
     priceMetadata: {
       type: 'text',
@@ -222,14 +225,15 @@ const BIFROST_MODELS: LlmInsertModel[] = normalizeSeedModelsForBifrost([
   },
   {
     id: '1a3d7a04-351d-4a09-a490-db256994a1b8',
-    provider: 'azure',
     name: 'gpt-image-1.5',
     displayName: 'GPT-Image-1.5',
     description: 'GPT-Image model for testing',
-    setting: {
+    providerKey: {
       provider: 'azure',
-      apiKey: gptImageApiKey,
-      baseUrl: gptImageBaseUrl,
+      settings: {
+        apiKey: gptImageApiKey,
+        baseUrl: gptImageBaseUrl,
+      },
     },
     priceMetadata: {
       type: 'image',
@@ -242,15 +246,16 @@ const BIFROST_MODELS: LlmInsertModel[] = normalizeSeedModelsForBifrost([
   },
   {
     id: 'f1c2d3e4-5b6a-7c8d-9e0f-1a2b3c4d5e6f',
-    provider: 'azure',
     name: 'gpt-5-mini',
     vendor: 'openai',
     displayName: 'GPT-5 mini',
     description: 'GPT-5 mini model for testing',
-    setting: {
+    providerKey: {
       provider: 'azure',
-      apiKey: gpt5miniApiKey,
-      baseUrl: gpt5miniBaseUrl,
+      settings: {
+        apiKey: gpt5miniApiKey,
+        baseUrl: gpt5miniBaseUrl,
+      },
     },
     priceMetadata: {
       type: 'text',
@@ -260,12 +265,14 @@ const BIFROST_MODELS: LlmInsertModel[] = normalizeSeedModelsForBifrost([
     reasoning: { effort: 'low', summary: 'auto' },
     supportedImageFormats: ['jpg', 'jpeg', 'png', 'webp'],
   },
-]).filter(
-  (model) =>
-    'apiKey' in model.setting && model.setting.apiKey !== '' && model.setting.baseUrl !== '',
+];
+
+const BIFROST_MODELS = CANDIDATE_MODELS.filter(
+  ({ providerKey: { settings } }) =>
+    'apiKey' in settings && settings.apiKey !== '' && 'baseUrl' in settings && !!settings.baseUrl,
 );
 
-const llamaGuardModel: LlmInsertModel | undefined =
+const llamaGuardModel: SeedModel | undefined =
   googleProjectId !== undefined &&
   googleProjectId.trim().length > 0 &&
   googleLocation !== undefined &&
@@ -278,16 +285,17 @@ const llamaGuardModel: LlmInsertModel | undefined =
   llamaGuardEndpointHost.trim().length > 0
     ? {
         id: '08e5d73f-e582-44fe-a6e0-75350f8b1617',
-        provider: 'google',
         name: 'meta-llama/Llama-Guard-4-12B',
         vendor: 'meta',
         displayName: 'Llama Guard',
         description: 'Llama Guard safety model for conversation moderation',
-        setting: {
+        providerKey: {
           provider: 'google',
-          projectId: googleProjectId,
-          location: googleLocation,
-          authCredentials: googleAuthCredentials,
+          settings: {
+            projectId: googleProjectId,
+            location: googleLocation,
+            authCredentials: googleAuthCredentials,
+          },
         },
         priceMetadata: {
           type: 'safety',
@@ -300,8 +308,18 @@ const llamaGuardModel: LlmInsertModel | undefined =
       }
     : undefined;
 
-const DEFAULT_MODELS: LlmInsertModel[] = [...BIFROST_MODELS];
-const SPEECH_MODELS: LlmInsertModel[] = [mockSpeech];
+const DEFAULT_MODELS: SeedModel[] = [...BIFROST_MODELS];
+const SPEECH_MODELS: SeedModel[] = [mockSpeech];
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+function toModelRow({ providerKey: _providerKey, ...model }: SeedModel): LlmInsertModel {
+  return model;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+function toConflictSet({ id: _id, createdAt: _createdAt, ...conflictSet }: LlmInsertModel) {
+  return conflictSet;
+}
 
 export async function seedDatabase() {
   console.log('Starting api database seeding...');
@@ -372,66 +390,13 @@ export async function seedDatabase() {
       ),
     );
 
-    for (const model of DEFAULT_MODELS) {
-      await db
-        .insert(llmModelTable)
-        .values({
-          ...model,
-          provider: 'bifrost',
-          setting: { provider: 'bifrost' },
-          useBifrost: true,
-        })
-        .onConflictDoUpdate({
-          target: llmModelTable.id,
-          set: {
-            provider: 'bifrost',
-            name: model.name,
-            displayName: model.displayName,
-            description: model.description,
-            setting: { provider: 'bifrost' },
-            priceMetadata: model.priceMetadata,
-            supportedImageFormats: model.supportedImageFormats,
-            imageGenerationConfig: model.imageGenerationConfig,
-            additionalParameters: model.additionalParameters,
-            vendor: model.vendor,
-            reasoning: model.reasoning ?? null,
-            isNew: model.isNew,
-            isDeleted: model.isDeleted,
-            safetyFilterEnabled: model.safetyFilterEnabled,
-            useBifrost: true,
-          },
-        });
-
-      await db
-        .insert(llmModelApiKeyMappingTable)
-        .values({
-          llmModelId: model.id!,
-          apiKeyId: apiKey.id,
-        })
-        .onConflictDoNothing();
-    }
-
-    for (const model of SPEECH_MODELS) {
+    for (const seedModel of [...DEFAULT_MODELS, ...SPEECH_MODELS]) {
+      const model = toModelRow(seedModel);
+      const conflictSet = toConflictSet(model);
       await db
         .insert(llmModelTable)
         .values(model)
-        .onConflictDoUpdate({
-          target: llmModelTable.id,
-          set: {
-            provider: model.provider,
-            name: model.name,
-            displayName: model.displayName,
-            description: model.description,
-            setting: model.setting,
-            priceMetadata: model.priceMetadata,
-            modelConfig: model.modelConfig,
-            vendor: model.vendor,
-            isNew: model.isNew,
-            isDeleted: model.isDeleted,
-            safetyFilterEnabled: model.safetyFilterEnabled,
-            useBifrost: true,
-          },
-        });
+        .onConflictDoUpdate({ target: llmModelTable.id, set: conflictSet });
 
       await db
         .insert(llmModelApiKeyMappingTable)
@@ -443,31 +408,12 @@ export async function seedDatabase() {
     }
 
     if (llamaGuardModel !== undefined) {
+      const model = toModelRow(llamaGuardModel);
+      const conflictSet = toConflictSet(model);
       await db
         .insert(llmModelTable)
-        .values({
-          ...llamaGuardModel,
-          provider: 'google',
-          setting: llamaGuardModel.setting,
-          useBifrost: false,
-        })
-        .onConflictDoUpdate({
-          target: llmModelTable.id,
-          set: {
-            provider: 'google',
-            name: llamaGuardModel.name,
-            displayName: llamaGuardModel.displayName,
-            description: llamaGuardModel.description,
-            setting: llamaGuardModel.setting,
-            priceMetadata: llamaGuardModel.priceMetadata,
-            additionalParameters: llamaGuardModel.additionalParameters,
-            vendor: llamaGuardModel.vendor,
-            isNew: llamaGuardModel.isNew,
-            isDeleted: llamaGuardModel.isDeleted,
-            safetyFilterEnabled: llamaGuardModel.safetyFilterEnabled,
-            useBifrost: false,
-          },
-        });
+        .values(model)
+        .onConflictDoUpdate({ target: llmModelTable.id, set: conflictSet });
 
       const seedProjectApiKeys = await db
         .select({ id: apiKeyTable.id })
@@ -512,7 +458,7 @@ export async function seedDatabase() {
       const safetyProviderKeyMapping = safetyProviderKeyMappings.find(
         (mapping) =>
           mapping.provider === 'google' &&
-          isDeepStrictEqual(mapping.settings, llamaGuardModel.setting),
+          isDeepStrictEqual(mapping.settings, llamaGuardModel.providerKey.settings),
       );
 
       if (safetyProviderKeyMapping === undefined) {

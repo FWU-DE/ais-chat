@@ -1,7 +1,10 @@
 'use client';
 
 import type { LlmProviderKeyWithModels } from '@ais-chat/api-database';
-import { llmModelSettingsSchema } from '@ais-chat/api-database/llm-model';
+import {
+  getLlmProviderKeySettingsSchema,
+  isValidLlmProviderName,
+} from '@ais-chat/api-database/llm-model';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { TrashSimpleIcon } from '@phosphor-icons/react';
 import { ConfirmAlertDialog, useConfirmAlertDialog } from '@ui/components/alert-dialog';
@@ -16,7 +19,7 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 
 import { FormErrorDisplay } from '@/components/FormErrorDisplay';
-import { createJsonStringSchema } from '@/components/utils/json-schema';
+import { jsonStringSchema } from '@/components/utils/json-schema';
 import { ROUTES } from '@/consts/routes';
 
 import {
@@ -29,31 +32,33 @@ const providerKeyFormSchema = z
   .object({
     name: z.string().trim().min(1, 'Name ist erforderlich'),
     provider: z.string().trim().min(1, 'Provider ist erforderlich'),
-    settings: createJsonStringSchema(
-      llmModelSettingsSchema,
-      'Muss eine gültige Provider-Konfiguration sein',
-      { allowEmpty: false },
+    settings: jsonStringSchema.refine(
+      (value) => value.trim() !== '',
+      'Dieses Feld ist erforderlich',
     ),
     weight: z.number().positive('Gewichtung muss größer als 0 sein'),
     isEnabled: z.boolean(),
   })
   .superRefine((data, ctx) => {
+    if (!isValidLlmProviderName(data.provider)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['provider'],
+        message: 'Dieser Provider-Name ist reserviert',
+      });
+      return;
+    }
     let settings: unknown;
     try {
       settings = JSON.parse(data.settings);
     } catch {
       return;
     }
-    if (
-      typeof settings === 'object' &&
-      settings !== null &&
-      'provider' in settings &&
-      settings.provider !== data.provider
-    ) {
+    if (!getLlmProviderKeySettingsSchema(data.provider).safeParse(settings).success) {
       ctx.addIssue({
         code: 'custom',
-        path: ['provider'],
-        message: 'Provider muss dem Provider in den Einstellungen entsprechen',
+        path: ['settings'],
+        message: 'Muss eine gültige Provider-Konfiguration sein',
       });
     }
   });

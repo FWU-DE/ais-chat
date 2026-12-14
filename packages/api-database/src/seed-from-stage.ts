@@ -16,7 +16,7 @@ import {
   ProjectModel,
   projectTable,
 } from './schema';
-import { normalizeSeedModelsForBifrost, syncSeedModelsToBifrost } from './seed-bifrost';
+import { syncSeedModelsToBifrost } from './seed-bifrost';
 
 // Loads all required data from the staging database into the local database
 // including projects, api keys, llm models and mappings.
@@ -61,7 +61,7 @@ export async function seedDatabase() {
   console.log('Starting database seeding...');
 
   try {
-    const models = normalizeSeedModelsForBifrost(await getModels());
+    const models = await getModels();
 
     // 1. Create project
     await localDb

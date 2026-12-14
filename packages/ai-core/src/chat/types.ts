@@ -205,11 +205,6 @@ export type StreamEvent =
 
 export type TextGenerationFn = (args: TextGenerationArgs) => Promise<TextResponse>;
 
-export type TextStreamFn = (
-  args: TextGenerationArgs,
-  onComplete?: (usage: TokenUsage, modelId?: string) => void | Promise<void>,
-) => AsyncGenerator<string>;
-
 export type AgenticStreamFn = (args: TextGenerationArgs) => AsyncGenerator<StreamEvent>;
 
 // TODO: Just an alias for now, since the llmModel table needs renaming (it has image and embedding models too)

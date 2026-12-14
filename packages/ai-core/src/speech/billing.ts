@@ -1,5 +1,6 @@
 import { assertApiKeyCanUseModel } from '../api-keys/access';
 import { billSpeechUsageToApiKey } from '../api-keys/billing';
+import { BIFROST_FALLBACK_PROVIDER } from '../bifrost-headers';
 import {
   InvalidSpeechVoiceError,
   normalizeAiGenerationError,
@@ -73,7 +74,7 @@ function withBilling(
     chunks: chunks(),
     mimeType: stream.mimeType,
     usage: stream.usage,
-    model: { id: model.id, name: model.name, provider: model.provider },
+    model: { id: model.id, name: model.name, provider: BIFROST_FALLBACK_PROVIDER },
   };
 }
 

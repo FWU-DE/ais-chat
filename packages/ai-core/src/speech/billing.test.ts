@@ -40,7 +40,6 @@ const mockStreamSpeechForModel = vi.mocked(streamSpeechForModel);
 const model = {
   id: 'speech-model',
   name: 'speech-model',
-  provider: 'provider',
   modelConfig: { voices: [{ name: 'alloy', displayName: 'Alloy' }] },
   priceMetadata: { type: 'speech', priceInCentPer1MillionCharacters: 100 },
   safetyFilterEnabled: true,
@@ -191,6 +190,6 @@ describe('generateSpeechStreamWithBilling', () => {
 
     expect(mockGetSpeechModelByName).toHaveBeenCalledWith('speech-name', 'api-key');
     expect(mockGetSpeechModelById).not.toHaveBeenCalled();
-    expect(result.model).toEqual({ id: model.id, name: model.name, provider: model.provider });
+    expect(result.model).toEqual({ id: model.id, name: model.name, provider: 'bifrost' });
   });
 });

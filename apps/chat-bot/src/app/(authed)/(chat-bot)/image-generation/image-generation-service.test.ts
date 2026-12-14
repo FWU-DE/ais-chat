@@ -92,7 +92,6 @@ import { handleImageGeneration } from './image-generation-service';
 
 const imageModel = {
   id: 'model-id',
-  provider: 'bifrost',
   name: 'image-model',
   displayName: 'Image Model',
   description: '',
@@ -180,7 +179,7 @@ describe('handleImageGeneration', () => {
       attachment: false,
     });
     // The event should carry the real upstream provider/model reported by generateImageWithBilling,
-    // not the configured (always 'bifrost') model's own provider/name.
+    // not the generic gateway name.
     expect(mocks.constructNewMessageEvent).toHaveBeenCalledWith(
       expect.objectContaining({ provider: 'azure', modelName: 'real-image-model' }),
     );

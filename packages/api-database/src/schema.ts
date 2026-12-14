@@ -14,7 +14,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { createInsertSchema, createUpdateSchema } from 'drizzle-zod';
 
-import { LlmModelProviderSettings, LlmProviderKeySettings } from './llm-model';
+import { LlmProviderKeySettings } from './llm-model';
 import {
   ImageGenerationConfig,
   LlmModelPriceMetadata,
@@ -46,12 +46,9 @@ export const projectUpdateSchema = createUpdateSchema(projectTable);
 
 export const llmModelTable = pgTable('llm_model', {
   id: uuid('id').primaryKey().defaultRandom(),
-  provider: text('provider').notNull().default('bifrost'),
   name: text('name').notNull(),
   displayName: text('display_name').notNull(),
   description: text('description').notNull().default(''),
-  setting: jsonb('settings').$type<LlmModelProviderSettings>().notNull(),
-  useBifrost: boolean('use_bifrost').notNull().default(true),
   priceMetadata: priceMetadataColumn('price_metadata').notNull(),
   createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
   supportedImageFormats: jsonb('supported_image_formats').$type<string[]>().notNull().default([]),
@@ -75,10 +72,7 @@ export const llmUpdateModelSchema = createUpdateSchema(llmModelTable).omit({
 export type LlmInsertModel = typeof llmModelTable.$inferInsert;
 // Contains provider credentials and parameters; must never be exposed to ais-chat-app.
 export type LlmModelWithSecrets = typeof llmModelTable.$inferSelect;
-export type LlmModel = Omit<
-  LlmModelWithSecrets,
-  'setting' | 'useBifrost' | 'additionalParameters' | 'safetyFilterEnabled'
->;
+export type LlmModel = Omit<LlmModelWithSecrets, 'additionalParameters' | 'safetyFilterEnabled'>;
 
 export const llmProviderKeyTable = pgTable(
   'llm_provider_key',

@@ -12,7 +12,6 @@ import { dbGetAllApiKeys } from './api-key';
 // Public model columns for consumers outside the API; never expose provider settings or parameters.
 const llmModelColumns: { [K in keyof LlmModel]: (typeof llmModelTable)[K] } = {
   id: llmModelTable.id,
-  provider: llmModelTable.provider,
   name: llmModelTable.name,
   displayName: llmModelTable.displayName,
   description: llmModelTable.description,
@@ -189,11 +188,9 @@ export async function dbGetModelsByIds({ modelIds }: { modelIds: string[] }) {
 }
 
 export async function dbCreateModelWithApiKeyLinks({
-  provider,
   name,
   displayName,
   description = '',
-  setting,
   priceMetadata,
   apiKeyNames,
   isNew,
@@ -219,11 +216,9 @@ export async function dbCreateModelWithApiKeyLinks({
   const [model] = await db
     .insert(llmModelTable)
     .values({
-      provider,
       name,
       displayName,
       description: description ?? '',
-      setting,
       priceMetadata,
       isNew,
       isDeleted,
