@@ -1,6 +1,18 @@
+import { currentLlmModelPriceMetadataVariants } from '@ais-chat/shared-core/schemas/llm-model-price-metadata';
 import { FastifySchema } from 'fastify/types/schema';
+import { z } from 'zod';
 
 import { SWAGGER_DEFAULT_RESPONSES_SCHEMA } from '@/swagger/const';
+
+// Derived from the current Zod variants, so the docs list every price field per model type.
+const llmModelPriceMetadataJsonSchema = z.toJSONSchema(
+  z.union(currentLlmModelPriceMetadataVariants),
+  {
+    io: 'output',
+    target: 'openapi-3.0',
+    unrepresentable: 'any',
+  },
+);
 
 export const modelRequestSwaggerSchema: FastifySchema = {
   response: {
@@ -18,9 +30,8 @@ export const modelRequestSwaggerSchema: FastifySchema = {
           description: { type: 'string' },
           supportedImageFormats: { type: 'array', items: { type: 'string' } },
           priceMetadata: {
-            type: 'object',
-            description: 'Pricing metadata; type may be text, image, embedding, speech, or safety.',
-            properties: { type: { type: 'string' } },
+            ...llmModelPriceMetadataJsonSchema,
+            description: 'Pricing metadata; the shape depends on the model type.',
           },
           modelConfig: {
             type: ['object', 'null'],
