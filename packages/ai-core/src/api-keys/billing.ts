@@ -7,6 +7,7 @@ import {
 } from '@ais-chat/api-database';
 import {
   calculatePriceInCentByTextModelAndUsage,
+  roundCostInCent,
   TOKEN_AMOUNT_PER_PRICE,
 } from '@ais-chat/api-database/llm-model';
 
@@ -39,9 +40,9 @@ function calculatePriceInCentByImageModelAndUsage({
   const outputImageTokenPrice =
     usage.output_image_tokens * priceMetadata.outputImageTokenPriceInCentPer1MillionTokens;
 
-  return (
+  return roundCostInCent(
     (inputTextTokenPrice + inputImageTokenPrice + outputTextTokenPrice + outputImageTokenPrice) /
-    TOKEN_AMOUNT_PER_PRICE
+      TOKEN_AMOUNT_PER_PRICE,
   );
 }
 
@@ -53,8 +54,8 @@ export function calculatePriceInCentBySpeechModelAndUsage({
   priceMetadata: { priceInCentPer1MillionCharacters: number };
   usage: SpeechUsage;
 }): number {
-  return (
-    (usage.characters * priceMetadata.priceInCentPer1MillionCharacters) / TOKEN_AMOUNT_PER_PRICE
+  return roundCostInCent(
+    (usage.characters * priceMetadata.priceInCentPer1MillionCharacters) / TOKEN_AMOUNT_PER_PRICE,
   );
 }
 
