@@ -869,6 +869,7 @@
     "grade-filter": "Klassenstufe",
     "subject-filter": "Fach",
     "category-filter": "Kategorie",
+    "category-historical-figures-description": "(KI-Kennzeichnung in Chat und Übersicht)",
     "federal-state-filter": "Bundesland",
     "language-filter": "Sprache",
     "selected-count": "{count} ausgewählt",

@@ -97,7 +97,7 @@ The spec was approved and merged in PR #1893.
 
 Delivered as one PR (`feat/TD-1422-ai-label-historical-figures-implementation`), one commit per task.
 
-- [ ] T1 — Optional option description in the multi-select dropdown.
+- [x] T1 — Optional option description in the multi-select dropdown.
   - Depends on: None.
   - Touches: `packages/ui/src/components/multiple-select-dropdown.tsx` (optional `description` on an option, rendered beneath the label, linked with `aria-describedby`, not used for the trigger text); `apps/chat-bot/src/components/custom-chat/filter/custom-chat-filter-select-section.tsx` (description for `historical-figures`); `apps/chat-bot/messages/de.json`.
   - Covers: AC-17, AC-18, AC-19, AC-20, AC-21.
@@ -145,3 +145,12 @@ Delivered as one PR (`feat/TD-1422-ai-label-historical-figures-implementation`),
 - Remaining gaps, checked manually: the logged-in chat (AC-3, AC-4, AC-10, AC-12), the read-only view (AC-2), the trigger text (AC-21), other languages in the shared chat beyond the translation-key test (AC-16), and learning scenarios and assistants.
 - Extending a `@smoke` test makes it slightly slower (one upload and a few assertions). Moving it out of the smoke set is a later decision for `e2e-test-recategorization`.
 - The quality gates need Node ≥ 26.15.0 (`.nvmrc`), which is installed locally.
+
+## Verification
+
+- T1 — `pnpm --filter @ais-chat/ui check-types` and `lint` → Passed (exit 0).
+- T1 — Quality gates: `pnpm format`, `pnpm lint`, `pnpm check-types` → Passed (exit 0). `pnpm test` → Passed (exit 0) on rerun. The first run had 3 timeouts at the 5 s limit in tests T1 doesn't touch (`mundo-search-tool`, `character-chat-service`, `learning-scenario-chat-service`), with the dev server and browser running alongside. They passed alone, and two more full runs passed, so I treat them as flaky under load.
+- AC-17, AC-19 — Local chat-bot as `teacher1-by`, category dropdown in the `/characters` overview filter and in a new character's edit view → Passed: "(KI-Kennzeichnung in Chat und Übersicht)" is shown beneath "Historische Persönlichkeiten & Zeitzeugen" in smaller, muted text, aligned with the option text.
+- AC-18 — Same dropdowns → Passed: no other option has a description, and their layout is unchanged. The admin dropdowns don't pass descriptions, so their code path is the same as before; not opened in the browser.
+- AC-20 — Accessibility tree of the option → Passed: the accessible name is only the label, and the description comes from `aria-describedby`. A first version had the description in the name too, which would have been read twice; fixed with `aria-labelledby`.
+- AC-21 — Option selected alone, dropdown closed → Passed: the trigger shows "Historische Persönlichkeiten & Zeitzeugen" without the description.

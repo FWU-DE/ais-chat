@@ -80,6 +80,10 @@ export default function FilterSelectSection({
   const categoryOptions = CATEGORY_KEYS.map((key) => ({
     value: key,
     label: t(`category.${key}`),
+    description:
+      key === 'historical-figures'
+        ? t('filter.category-historical-figures-description')
+        : undefined,
   }));
 
   const federalStateOptions = FEDERAL_STATE_KEYS.map((key) => ({
