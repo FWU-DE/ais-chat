@@ -24,7 +24,7 @@ export function AiBadge({
   }
 
   return (
-    <span className={cn('relative inline-flex', className)}>
+    <div className={cn('relative inline-flex', className)}>
       {children}
       <span
         data-testid="ai-badge"
@@ -38,6 +38,6 @@ export function AiBadge({
         <span aria-hidden="true">AI</span>
         <span className="sr-only">{t('ai-simulated')}</span>
       </span>
-    </span>
+    </div>
   );
 }

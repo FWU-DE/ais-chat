@@ -196,3 +196,10 @@ Test phase (`@test`, local chat-bot on port 38440 as `teacher1-by`, commit `5f4d
 - AC-10 (mobile layout) — Not run in a small viewport; the browser can't emulate one. The label is present in the DOM of the mobile header block.
 - AC-18 (admin dropdowns) — Not run in the browser; no admin caller passes a description, so the admin dropdowns use the unchanged layout.
 - Contrast and dark mode for the badge and label — Not run (no automated contrast check for these elements). `accessibility.test.ts` passed in T7.
+
+Review follow-up (finding 2, `AiBadge` wrapped block elements in a `<span>`):
+
+- `AiBadge` now renders a `<div>` wrapper, so the large avatars (`CustomChatAvatarImage`, `CustomChatImageUpload`) no longer nest a `div` inside a `span`. All parents are `div` or `figure`, which may contain a `div`.
+- `vitest run src/components/custom-chat/ai-label` → Passed (12 tests). `pnpm format`, `pnpm lint`, `pnpm check-types`, `pnpm test` → Passed (exit 0).
+- Learning scenario overview card, read-only view, edit view and chat start screen → Passed: wrapper sizes are unchanged (60, 140, 140 and 100 px), the badge sits at the same corner offsets as before, and the console shows no DOM nesting warnings.
+
