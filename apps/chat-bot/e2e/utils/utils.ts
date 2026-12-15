@@ -75,3 +75,12 @@ export async function confirmDuplicate(page: Page) {
   await expect(confirmButton).toBeVisible();
   await confirmButton.click();
 }
+
+export async function uploadAvatar(page: Page, filePath: string) {
+  await page.getByLabel('Bild hochladen', { exact: true }).setInputFiles(filePath);
+  const cropDialog = page.getByRole('dialog', { name: 'Bild ausschneiden' });
+  await expect(cropDialog).toBeVisible();
+  await cropDialog.getByRole('button', { name: 'Bild hochladen' }).click();
+  await expect(cropDialog).toBeHidden({ timeout: 15000 });
+  await expect(page.getByRole('img', { name: 'Profilbild' }).first()).toBeVisible();
+}
