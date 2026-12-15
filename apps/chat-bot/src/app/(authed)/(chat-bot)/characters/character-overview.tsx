@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import React from 'react';
 
 import { RichText } from '@/components/common/rich-text';
+import { isAiSimulated } from '@/components/custom-chat/ai-label/ai-label';
 import EntityCard from '@/components/entity-overview/entity-card';
 import EntityOverview from '@/components/entity-overview/entity-overview';
 
@@ -41,6 +42,7 @@ export default function CharacterOverview({ currentUserId }: CharacterOverviewPr
             name={character.name}
             description={character.description}
             avatarUrl={character.maybeSignedPictureUrl}
+            isAiSimulated={isAiSimulated(character.filterGroup?.categories)}
             isOwned={isOwned}
             href={isOwned ? `/characters/editor/${character.id}` : `/characters/${character.id}`}
             chatHref={`/characters/d/${character.id}`}

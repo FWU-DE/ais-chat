@@ -9,10 +9,12 @@ import { cn } from '@/utils/tailwind';
 export function AiBadge({
   isAiSimulated,
   children,
+  size = 'sm',
   className,
 }: {
   isAiSimulated: boolean;
   children: ReactNode;
+  size?: 'sm' | 'lg';
   className?: string;
 }) {
   const t = useTranslations('custom-chat.ai-label');
@@ -26,7 +28,12 @@ export function AiBadge({
       {children}
       <span
         data-testid="ai-badge"
-        className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full border border-white bg-gray-900 text-[10px] leading-none font-semibold text-white"
+        className={cn(
+          'absolute flex items-center justify-center rounded-full border-2 border-white bg-gray-900 leading-none font-semibold text-white',
+          size === 'sm'
+            ? '-right-1 -bottom-1 size-5 text-[10px]'
+            : 'right-1 bottom-1 size-9 text-sm',
+        )}
       >
         <span aria-hidden="true">AI</span>
         <span className="sr-only">{t('ai-simulated')}</span>

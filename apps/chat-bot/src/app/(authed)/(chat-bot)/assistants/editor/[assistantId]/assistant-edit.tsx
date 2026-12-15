@@ -29,6 +29,7 @@ import z from 'zod';
 import { BackButton } from '@/components/common/back-button';
 import { RichText, stripRichTextTags } from '@/components/common/rich-text';
 import { useToast } from '@/components/common/toast';
+import { isAiSimulated } from '@/components/custom-chat/ai-label/ai-label';
 import { CustomChatActionDelete } from '@/components/custom-chat/custom-chat-action-delete';
 import { CustomChatActionDuplicate } from '@/components/custom-chat/custom-chat-action-duplicate';
 import { CustomChatActionFavorite } from '@/components/custom-chat/custom-chat-action-favorite';
@@ -455,6 +456,7 @@ export function AssistantEdit({
         {assistant.suspended && <CustomChatSuspensionError info={t('suspension-error')} />}
         <CustomChatImageUpload
           avatarPictureUrl={avatarPictureUrl}
+          isAiSimulated={isAiSimulated(categories)}
           onUploadPicture={handleUploadPicture}
         />
 

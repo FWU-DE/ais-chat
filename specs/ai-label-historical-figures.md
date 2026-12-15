@@ -108,7 +108,7 @@ Delivered as one PR (`feat/TD-1422-ai-label-historical-figures-implementation`),
   - Covers: groundwork for AC-1 to AC-16, AC-22, AC-23; AC-15 (fixed "AI" text).
   - Tests: new `ai-label.test.ts` for `isAiSimulated` (category included, other categories only, empty list, filter group missing). New `ai-badge.test.tsx` (jsdom, same pattern as `clipboard-button.test.tsx`): the badge renders with the accessible text when labeled, and is absent when not labeled. A test that every locale in `SUPPORTED_LOCALES` has its own text-label key, because missing keys silently fall back to German.
   - Verify: `pnpm --filter ais-chat-app test -- ai-label ai-badge` and `pnpm --filter ais-chat-app check-types lint`.
-- [ ] T3 — Badge in the overview lists, read-only views and edit views.
+- [x] T3 — Badge in the overview lists, read-only views and edit views.
   - Depends on: T2.
   - Touches: `apps/chat-bot/src/components/entity-overview/entity-card.tsx` and the three `*-overview.tsx` callers (pass the flag from `filterGroup`); `apps/chat-bot/src/components/custom-chat/custom-chat-avatar-image.tsx` and `assistant-view.tsx`, `character-view.tsx`, `learning-scenario-view.tsx`; `apps/chat-bot/src/components/custom-chat/custom-chat-image-upload.tsx` and the three `*-edit.tsx` (flag from the watched `categories` form value).
   - Covers: AC-1, AC-2, AC-8, AC-9, AC-13 (these views), AC-14 (these views), AC-22, AC-23.
@@ -157,3 +157,9 @@ Delivered as one PR (`feat/TD-1422-ai-label-historical-figures-implementation`),
 - T2 — `vitest run src/components/custom-chat/ai-label` → first failed as expected (modules missing), then Passed (12 tests). Removing the English key on purpose made the translation test fail for `en`, so the test catches missing translations.
 - T2 — Quality gates: `pnpm format`, `pnpm check-types`, `pnpm test` → Passed (exit 0). `pnpm lint` first failed on an `<img>` in the badge test (`@next/next/no-img-element`); after replacing it with a plain element → Passed (exit 0).
 - AC-15 — `ai-badge.test.tsx` → Passed: the visible badge text is the fixed string "AI", hidden from screen readers, with the translated text as screen-reader text. The components are not used in any view yet; they are checked visually in T3 to T5.
+- T3 — Quality gates: `pnpm format`, `pnpm check-types`, `pnpm test` → Passed (exit 0). `pnpm lint` first failed on import order in the changed files; after `eslint --fix` → Passed (exit 0).
+- AC-8, AC-13, AC-22, AC-23 — Local chat-bot, new character "TD-1422 Testfigur", avatar `sample.png` uploaded → Passed: no badge before the category is selected. Selecting "Historische Persönlichkeiten & Zeitzeugen" showed the badge at once, with the screen-reader text "KI-simuliert"; deselecting removed it and reselecting showed it again. Uploading `sample.jpg` as a new avatar kept the badge.
+- AC-1, AC-13 — `/characters` → Passed: the card of the test character shows the badge; the other 4 cards (no category) don't.
+- AC-2 — Read-only view `/characters/<id>` → Passed: the avatar shows the badge.
+- AC-9 — The large avatars only show the badge when there is an image (`Boolean(pictureUrl)`), and `EntityCard` only renders `AiBadge` in the image branch. Not checked in the browser.
+- Assistants and learning scenarios use the same components with the same change; not checked in the browser.
