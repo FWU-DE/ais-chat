@@ -79,7 +79,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <span className="whitespace-pre-line">{message}</span>
           </Toast.Title>
           <Toast.Close
-            aria-label={t('close-notification')}
+            aria-label={t('close')}
+            data-testid="toast-close-button"
             className="m-2 shrink-0 rounded-full p-2 text-dark-gray outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <XIcon className="size-5" aria-hidden="true" />

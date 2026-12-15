@@ -1,5 +1,7 @@
 {
   "common": {
+    "close": "إغلاق",
+    "conversation-download": "تنزيل المحادثة كملف Word",
     "delete": "حذف",
     "cancel": "إلغاء",
     "information-disclaimer": "قد يخطئ AIS.chat. فكّر بشكل نقدي وتحقّق من جميع المعلومات.",

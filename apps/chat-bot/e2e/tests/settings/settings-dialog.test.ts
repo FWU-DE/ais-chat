@@ -33,7 +33,7 @@ test(
     await dialog.getByRole('button', { name: 'Schließen' }).click();
     const saveToast = page.getByText('Die Einstellungen wurden gespeichert.', { exact: true });
     await expect(saveToast).toBeVisible();
-    await page.getByRole('button', { name: 'Meldung schließen' }).click();
+    await page.getByTestId('toast-close-button').click();
     await expect(saveToast).toBeHidden();
 
     await page.getByTestId('profile-dropdown').click();
