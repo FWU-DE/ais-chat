@@ -4,18 +4,22 @@ import type {
   LearningScenarioSelectModel,
 } from '@shared/db/schema';
 
+import { isAiSimulated } from '@/components/custom-chat/ai-label/ai-label';
+
 /**
  * Only send fields consumed by the chat UI, not full configuration/database rows.
  * Pick narrows the types; explicit projections also remove other properties at runtime.
  */
 type ChatFields = 'id' | 'name' | 'description' | 'isSpeechEnabled' | 'speechOnly' | 'voice';
+type ChatDerivedFields = { description: string; isAiSimulated: boolean };
 
-export type ChatAssistantDto = Pick<AssistantSelectModel, ChatFields> & { description: string };
-export type ChatCharacterDto = Pick<CharacterSelectModel, ChatFields> & { description: string };
+export type ChatAssistantDto = Pick<AssistantSelectModel, ChatFields> & ChatDerivedFields;
+export type ChatCharacterDto = Pick<CharacterSelectModel, ChatFields> & ChatDerivedFields;
 export type ChatLearningScenarioDto = Pick<
   LearningScenarioSelectModel,
   ChatFields | 'studentExercise'
-> & { description: string };
+> &
+  ChatDerivedFields;
 
 export function toChatAssistantDto(source: AssistantSelectModel): ChatAssistantDto {
   return {
@@ -25,6 +29,7 @@ export function toChatAssistantDto(source: AssistantSelectModel): ChatAssistantD
     isSpeechEnabled: source.isSpeechEnabled,
     speechOnly: source.speechOnly,
     voice: source.voice,
+    isAiSimulated: isAiSimulated(source.filterGroup?.categories),
   };
 }
 
@@ -36,6 +41,7 @@ export function toChatCharacterDto(source: CharacterSelectModel): ChatCharacterD
     isSpeechEnabled: source.isSpeechEnabled,
     speechOnly: source.speechOnly,
     voice: source.voice,
+    isAiSimulated: isAiSimulated(source.filterGroup?.categories),
   };
 }
 
@@ -50,5 +56,6 @@ export function toChatLearningScenarioDto(
     speechOnly: source.speechOnly,
     voice: source.voice,
     studentExercise: source.studentExercise,
+    isAiSimulated: isAiSimulated(source.filterGroup?.categories),
   };
 }

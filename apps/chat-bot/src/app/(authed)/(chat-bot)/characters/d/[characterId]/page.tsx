@@ -12,6 +12,7 @@ import { requireAuth } from '@/auth/requireAuth';
 import Chat from '@/components/chat/chat';
 import { toChatCharacterDto } from '@/components/chat/chat-client-dto';
 import Logo from '@/components/common/logo';
+import { isAiSimulated } from '@/components/custom-chat/ai-label/ai-label';
 import { DefaultPageLayout } from '@/components/layout/default-page-layout';
 import { LlmModelsProvider } from '@/components/providers/llm-model-provider';
 import { type ChatMessage as Message } from '@/types/chat';
@@ -72,6 +73,7 @@ export default async function Page(props: PageProps<'/characters/d/[characterId]
           headerConfig: {
             chatId: id,
             title: character.name,
+            isAiSimulated: isAiSimulated(character.filterGroup?.categories),
             downloadConversationEnabled: false,
           },
         }}

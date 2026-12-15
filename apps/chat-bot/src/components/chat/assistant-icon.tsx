@@ -3,17 +3,20 @@ import { HELP_MODE_ASSISTANT_ID } from '@shared/db/const';
 import { cn } from '@/utils/tailwind';
 
 import AvatarPicture from '../common/avatar-picture';
+import { AiBadge } from '../custom-chat/ai-label/ai-badge';
 import RobotIcon from '../icons/robot';
 
 export function AssistantIcon({
   customGptId,
   imageName,
   imageSource,
+  isAiSimulated = false,
   className,
 }: {
   customGptId?: string;
   imageName?: string;
   imageSource?: string;
+  isAiSimulated?: boolean;
   className?: string;
 }) {
   if (customGptId === HELP_MODE_ASSISTANT_ID) {
@@ -26,7 +29,9 @@ export function AssistantIcon({
   if (imageSource !== undefined && imageName !== undefined) {
     return (
       <div className={cn('p-1.5 place-self-start mx-4 mt-1 ', className)}>
-        <AvatarPicture src={imageSource} alt={imageName} variant="small" />
+        <AiBadge isAiSimulated={isAiSimulated}>
+          <AvatarPicture src={imageSource} alt={imageName} variant="small" />
+        </AiBadge>
       </div>
     );
   }

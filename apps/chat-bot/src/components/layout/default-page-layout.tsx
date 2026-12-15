@@ -9,6 +9,7 @@ export type DefaultPageLayoutConfig =
         chatId: string;
         downloadConversationEnabled: boolean;
         title?: string;
+        isAiSimulated?: boolean;
       };
     }
   | {

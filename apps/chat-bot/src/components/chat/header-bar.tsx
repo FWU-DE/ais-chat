@@ -15,18 +15,21 @@ import {
 import { downloadFileFromBlob } from '@/utils/files/blob-download';
 
 import SelectLlmModel from '../conversation/select-llm-model';
+import { AiTextLabel } from '../custom-chat/ai-label/ai-text-label';
 import { NewChatButton } from '../navigation/sidebar/collapsible-sidebar';
 import { useLlmModels } from '../providers/llm-model-provider';
 import { useConversationDownload } from './conversation-download-context';
 
 export type ChatHeaderBarProps = {
   title?: string;
+  isAiSimulated?: boolean;
   downloadConversationEnabled: boolean;
   chatId: string;
 };
 
 export function ChatHeaderBar({
   title,
+  isAiSimulated = false,
   downloadConversationEnabled: downloadConversationEnabledProp,
 }: ChatHeaderBarProps) {
   const tCommon = useTranslations('common');
@@ -66,8 +69,9 @@ export function ChatHeaderBar({
             <NewChatButton />
             <SelectLlmModel />
             {title !== undefined && (
-              <div className="hidden min-w-0 sm:flex">
+              <div className="hidden min-w-0 sm:flex sm:flex-col sm:items-center">
                 <span className="block w-full truncate font-normal text-xl">{title}</span>
+                {isAiSimulated && <AiTextLabel />}
               </div>
             )}
             <div className="hidden sm:flex">
@@ -79,8 +83,9 @@ export function ChatHeaderBar({
             </div>
           </div>
           {title !== undefined && (
-            <div className="flex flex-1 w-full min-w-0 pb-2 sm:hidden">
+            <div className="flex flex-col items-center flex-1 w-full min-w-0 pb-2 sm:hidden">
               <span className="w-full truncate text-center font-normal text-xl">{title}</span>
+              {isAiSimulated && <AiTextLabel />}
             </div>
           )}
         </div>

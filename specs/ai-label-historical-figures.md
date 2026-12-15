@@ -113,7 +113,7 @@ Delivered as one PR (`feat/TD-1422-ai-label-historical-figures-implementation`),
   - Touches: `apps/chat-bot/src/components/entity-overview/entity-card.tsx` and the three `*-overview.tsx` callers (pass the flag from `filterGroup`); `apps/chat-bot/src/components/custom-chat/custom-chat-avatar-image.tsx` and `assistant-view.tsx`, `character-view.tsx`, `learning-scenario-view.tsx`; `apps/chat-bot/src/components/custom-chat/custom-chat-image-upload.tsx` and the three `*-edit.tsx` (flag from the watched `categories` form value).
   - Covers: AC-1, AC-2, AC-8, AC-9, AC-13 (these views), AC-14 (these views), AC-22, AC-23.
   - Verify: Run `pnpm dev:chat-bot`. For an assistant, a character and a learning scenario with an avatar: select "Historische Persönlichkeiten & Zeitzeugen" in the edit view; the badge appears at once. Deselect it; the badge disappears. Upload a new avatar with the category selected; the new avatar shows the badge. With the category saved, check the overview card and the read-only view (as another user). Without an avatar image or without the category: no badge.
-- [ ] T4 — Logged-in chat: badge on the start screen and messages, text label in the header.
+- [x] T4 — Logged-in chat: badge on the start screen and messages, text label in the header.
   - Depends on: T2.
   - Touches: `apps/chat-bot/src/components/chat/chat-client-dto.ts` (add a boolean `isAiSimulated`, not the categories) and `chat-client-dto.test.ts` (expect the flag, add a labeled source and assert that `filterGroup` is not projected); `chat.tsx`, `initial-content-display.tsx`, `assistant-icon.tsx`; `header-bar.tsx`, `apps/chat-bot/src/components/layout/default-page-layout.tsx`, `page-layout-selector.tsx` (flag in `headerConfig`); the chat pages under `apps/chat-bot/src/app/(authed)/(chat-bot)/{assistants,characters,learning-scenarios}/d/**/page.tsx`.
   - Covers: AC-3, AC-4, AC-10, AC-12, AC-13 (logged-in chat), AC-14 (logged-in chat).
@@ -163,3 +163,9 @@ Delivered as one PR (`feat/TD-1422-ai-label-historical-figures-implementation`),
 - AC-2 — Read-only view `/characters/<id>` → Passed: the avatar shows the badge.
 - AC-9 — The large avatars only show the badge when there is an image (`Boolean(pictureUrl)`), and `EntityCard` only renders `AiBadge` in the image branch. Not checked in the browser.
 - Assistants and learning scenarios use the same components with the same change; not checked in the browser.
+- T4 — `vitest run src/components/chat/chat-client-dto.test.ts` → first failed as expected (6 tests), then Passed. The DTOs expose `isAiSimulated` and never `filterGroup`, for all three entity types.
+- T4 — Quality gates: `pnpm format`, `pnpm lint`, `pnpm check-types`, `pnpm test` → Passed (exit 0).
+- AC-3, AC-10 — New chat `/characters/d/<id>` with the test character → Passed: the avatar on the start screen has the badge, and "KI-SIMULIERT" is shown beneath the name in the header.
+- AC-4 — After sending "Hallo, wer bist du?" → Passed: the avatar next to the response has the badge, and the header label is still shown at the conversation URL `/characters/d/<id>/<conversationId>`.
+- AC-10 (mobile) — The label is also rendered in the `sm:hidden` header block. The browser can't emulate a small viewport, so I checked this in the DOM only.
+- AC-12, AC-13 (logged-in chat) — The header label doesn't depend on the avatar image, and both badge and label depend only on `isAiSimulated`. Not checked in the browser.

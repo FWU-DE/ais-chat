@@ -12,6 +12,7 @@ import { requireAuth } from '@/auth/requireAuth';
 import Chat from '@/components/chat/chat';
 import { toChatLearningScenarioDto } from '@/components/chat/chat-client-dto';
 import Logo from '@/components/common/logo';
+import { isAiSimulated } from '@/components/custom-chat/ai-label/ai-label';
 import { DefaultPageLayout } from '@/components/layout/default-page-layout';
 import { LlmModelsProvider } from '@/components/providers/llm-model-provider';
 import { parseSearchParams } from '@/utils/parse-search-params';
@@ -68,6 +69,7 @@ export default async function Page(props: PageProps<'/learning-scenarios/d/[lear
           headerConfig: {
             chatId: id,
             title: learningScenario.name,
+            isAiSimulated: isAiSimulated(learningScenario.filterGroup?.categories),
             downloadConversationEnabled: false,
           },
         }}

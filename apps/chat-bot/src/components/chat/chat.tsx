@@ -335,6 +335,7 @@ export default function Chat({
       <InitialChatContentDisplay
         title={character.name}
         imageSource={imageSource}
+        isAiSimulated={character.isAiSimulated}
         description={character.description}
       />
     );
@@ -343,6 +344,7 @@ export default function Chat({
       <InitialChatContentDisplay
         title={learningScenario.name}
         imageSource={imageSource}
+        isAiSimulated={learningScenario.isAiSimulated}
         description={learningScenario.description}
       />
     );
@@ -366,6 +368,7 @@ export default function Chat({
       <InitialChatContentDisplay
         title={assistant.name}
         imageSource={imageSource}
+        isAiSimulated={assistant.isAiSimulated}
         description={assistant.description ?? undefined}
       />
     );
@@ -379,6 +382,8 @@ export default function Chat({
     customGptId: assistant?.id,
     imageName: character?.name ?? learningScenario?.name ?? assistant?.name,
     imageSource,
+    isAiSimulated:
+      character?.isAiSimulated ?? learningScenario?.isAiSimulated ?? assistant?.isAiSimulated,
   });
 
   const isLoading = status === 'submitted';
