@@ -90,3 +90,58 @@ Dropdown description:
 - All views except the edit view use the saved categories. The edit view follows the categories currently selected in the form, so authors see the effect right away (AC-22). Changing a category starts the autosave immediately, so the selection and the saved categories only differ briefly, or when saving fails. The edit view is therefore excluded from AC-13.
 - Applies to assistants, characters and learning scenarios alike.
 - A new assistant chat shows no name in its header, so it gets no AI text label there (AC-10 does not apply). Adding the name to that header is out of scope.
+
+## Plan
+
+The spec was approved and merged in PR #1893.
+
+Delivered as one PR (`feat/TD-1422-ai-label-historical-figures-implementation`), one commit per task.
+
+- [ ] T1 — Optional option description in the multi-select dropdown.
+  - Depends on: None.
+  - Touches: `packages/ui/src/components/multiple-select-dropdown.tsx` (optional `description` on an option, rendered beneath the label, linked with `aria-describedby`, not used for the trigger text); `apps/chat-bot/src/components/custom-chat/filter/custom-chat-filter-select-section.tsx` (description for `historical-figures`); `apps/chat-bot/messages/de.json`.
+  - Covers: AC-17, AC-18, AC-19, AC-20, AC-21.
+  - Verify: `pnpm --filter @ais-chat/ui check-types lint`. Manually open the category dropdown in the edit view and in the overview filter: the description shows beneath "Historische Persönlichkeiten & Zeitzeugen", aligned with the text. The other options and the admin dropdowns look unchanged. Select only this option and check that the trigger shows only the label. Check with a screen reader (or the accessibility tree) that the description is announced.
+- [ ] T2 — AI-label rule, badge and text label components.
+  - Depends on: None.
+  - Touches: a small helper `isAiSimulated(categories)` next to `apps/chat-bot/src/components/custom-chat/filter/custom-chat-filter-utils.ts`; new `apps/chat-bot/src/components/custom-chat/ai-label/` with an avatar badge wrapper (positions "AI" over the bottom-right of any avatar, adds an accessible "KI-simuliert" text) and the "KI-SIMULIERT" text label; `apps/chat-bot/messages/*.json` (`de` plus `en`, `fr`, `it`, `ru`, `ar` for the text label).
+  - Covers: groundwork for AC-1 to AC-16, AC-22, AC-23; AC-15 (fixed "AI" text).
+  - Tests: new `ai-label.test.ts` for `isAiSimulated` (category included, other categories only, empty list, filter group missing). New `ai-badge.test.tsx` (jsdom, same pattern as `clipboard-button.test.tsx`): the badge renders with the accessible text when labeled, and is absent when not labeled. A test that every locale in `SUPPORTED_LOCALES` has its own text-label key, because missing keys silently fall back to German.
+  - Verify: `pnpm --filter ais-chat-app test -- ai-label ai-badge` and `pnpm --filter ais-chat-app check-types lint`.
+- [ ] T3 — Badge in the overview lists, read-only views and edit views.
+  - Depends on: T2.
+  - Touches: `apps/chat-bot/src/components/entity-overview/entity-card.tsx` and the three `*-overview.tsx` callers (pass the flag from `filterGroup`); `apps/chat-bot/src/components/custom-chat/custom-chat-avatar-image.tsx` and `assistant-view.tsx`, `character-view.tsx`, `learning-scenario-view.tsx`; `apps/chat-bot/src/components/custom-chat/custom-chat-image-upload.tsx` and the three `*-edit.tsx` (flag from the watched `categories` form value).
+  - Covers: AC-1, AC-2, AC-8, AC-9, AC-13 (these views), AC-14 (these views), AC-22, AC-23.
+  - Verify: Run `pnpm dev:chat-bot`. For an assistant, a character and a learning scenario with an avatar: select "Historische Persönlichkeiten & Zeitzeugen" in the edit view; the badge appears at once. Deselect it; the badge disappears. Upload a new avatar with the category selected; the new avatar shows the badge. With the category saved, check the overview card and the read-only view (as another user). Without an avatar image or without the category: no badge.
+- [ ] T4 — Logged-in chat: badge on the start screen and messages, text label in the header.
+  - Depends on: T2.
+  - Touches: `apps/chat-bot/src/components/chat/chat-client-dto.ts` (add a boolean `isAiSimulated`, not the categories) and `chat-client-dto.test.ts` (expect the flag, add a labeled source and assert that `filterGroup` is not projected); `chat.tsx`, `initial-content-display.tsx`, `assistant-icon.tsx`; `header-bar.tsx`, `apps/chat-bot/src/components/layout/default-page-layout.tsx`, `page-layout-selector.tsx` (flag in `headerConfig`); the chat pages under `apps/chat-bot/src/app/(authed)/(chat-bot)/{assistants,characters,learning-scenarios}/d/**/page.tsx`.
+  - Covers: AC-3, AC-4, AC-10, AC-12, AC-13 (logged-in chat), AC-14 (logged-in chat).
+  - Verify: `pnpm --filter ais-chat-app test -- chat-client-dto`. Manually start a new chat and reopen an existing chat with an AI-labeled character, learning scenario and assistant. Check the start-screen badge, the badge next to responses, and "KI-SIMULIERT" beneath the header name on desktop and below `sm`. Repeat without an avatar image (text label only) and without the category (nothing).
+- [ ] T5 — Shared chat: badge on the start screen and messages, text label in the header, no badge on the header avatar.
+  - Depends on: T2.
+  - Touches: `apps/chat-bot/src/components/shared-chat/shared-chat-client-dto.ts` (add a boolean `isAiSimulated`) and `shared-chat-client-dto.test.ts` (same additions as in T4); `generic-shared-chat.tsx`, `character-shared-chat.tsx`, `learning-scenario-shared-chat.tsx`; `apps/chat-bot/src/components/chat/shared-header-bar.tsx`.
+  - Covers: AC-5, AC-6, AC-7, AC-11, AC-13 (shared chat), AC-14 (shared chat), AC-15, AC-16.
+  - Verify: `pnpm --filter ais-chat-app test -- shared-chat-client-dto`. Manually share an AI-labeled character and learning scenario and open them via invite code. Check the start-screen badge, the response badge, and that the header avatar has no badge while "KI-SIMULIERT" is beneath the name. Set the filter language to English and check "AI" and "AI-SIMULATED". Repeat without the category.
+- [ ] T6 — Extend the existing character e2e test.
+  - Depends on: T1, T3, T5.
+  - Touches: `apps/chat-bot/e2e/tests/character/create-character-chat.test.ts`, test `teacher can login, create and join shared dialogpartner chat` (`@smoke`). It already walks through the edit view, the overview card and the shared chat, so it covers the feature without a new test. Uses the existing fixture `e2e/fixtures/file-upload/sample.png`; S3 (RustFS) already runs in the e2e workflow.
+  - Steps added: after `configureCharacter`, upload an avatar via the "Bild hochladen" input and confirm the crop dialog, then assert there is no badge yet (negative case for AC-13 and AC-22). Open the category dropdown, assert that the "Historische Persönlichkeiten & Zeitzeugen" option has the description as its accessible description (`toHaveAccessibleDescription`), select it and assert that the badge appears on the edit-view avatar. On `/characters`, assert the badge on the card. In the shared chat, assert the badge on the start screen, "KI-SIMULIERT" in the header and no badge on the header avatar, and after the first response the badge next to the message.
+  - Covers: AC-1, AC-5, AC-6, AC-7, AC-8, AC-11, AC-17, AC-19, AC-20, AC-22 (end to end).
+  - Verify: `cd apps/chat-bot && pnpm e2e e2e/tests/character/create-character-chat.test.ts`.
+- [ ] T7 — Documentation and quality gates.
+  - Depends on: T1 to T6.
+  - Touches: `docs/09-glossary.md` (one term row for the AI label).
+  - Covers: Documentation impact; all ACs via the quality gates.
+  - Verify: `pnpm format && pnpm lint && pnpm check-types && pnpm test`, checking each exit code. Run the existing e2e suites for characters, learning scenarios and assistants (`cd apps/chat-bot && pnpm e2e`), including `accessibility.test.ts`.
+
+### Risks and notes
+
+- The new assistant chat page (`assistants/d/[assistantId]/page.tsx`) does not pass a header title, so it gets no AI text label (see Decisions). The header is left unchanged.
+- The badge must stay readable on the 44 px message avatar and keep AA contrast in all federal-state themes and in dark mode. A fixed dark badge with white text avoids depending on theme colors.
+- The client DTOs deliberately expose only a boolean, not the filter attributes, so no additional entity data reaches students.
+- `AssistantIcon` is called as a function, not rendered as a component; the flag is passed as a new argument.
+- Tests were requested: unit tests where they guard logic or privacy (T2, T4, T5) and one extended e2e test (T6), no new e2e test. `packages/ui` has no test setup, and Radix dropdowns are brittle in jsdom, so the dropdown description is covered by the e2e test instead of a unit test.
+- Remaining gaps, checked manually: the logged-in chat (AC-3, AC-4, AC-10, AC-12), the read-only view (AC-2), the trigger text (AC-21), other languages in the shared chat beyond the translation-key test (AC-16), and learning scenarios and assistants.
+- Extending a `@smoke` test makes it slightly slower (one upload and a few assertions). Moving it out of the smoke set is a later decision for `e2e-test-recategorization`.
+- The quality gates need Node ≥ 26.15.0 (`.nvmrc`), which is installed locally.
