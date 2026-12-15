@@ -76,7 +76,7 @@ Dropdown description:
   - Logged-in vs. shared chat: assistants only have logged-in chats; characters and learning scenarios have both (AC-3 to AC-7, AC-10, AC-11).
   - Translations: "KI-SIMULIERT" and the dropdown description go to `de.json`. Because the header label is shown in shared chats, it is also added to the other shared-chat language files (`en`, `fr`, `it`, `ru`, `ar`). The badge text "AI" is the same in every language (AC-15). The dropdown description is German only.
   - Federal-state settings: the label is always on; there is no feature toggle.
-- **Tests:** Unit tests for the "is AI-labeled" rule (category included, not included, filter missing). Component checks for the badge with and without avatar, and in the edit view when the category is selected, deselected and a new avatar is uploaded (AC-22, AC-23). Dropdown option with and without description, and the trigger text (AC-21). E2E: an AI-labeled character in the overview, read-only view, logged-in chat and shared chat, plus a negative case without the category. Tests are written only if requested (see `AGENTS.md`).
+- **Tests:** Unit tests for the "is AI-labeled" rule (category included, not included, filter missing), the badge component (shown only when labeled and an image exists, accessible text), the client DTOs (only a boolean is exposed, never the categories), and the text-label translation in every shared-chat language. No new e2e test: an existing character e2e test is extended to cover the dropdown description, the edit view, the overview card and the shared chat, including the negative case before the category is selected.
 - **Documentation impact:** None required. Optionally mention the AI label for `historical-figures` in `docs/09-glossary.md` (Character entry); decide during planning.
 
 ## Decisions
@@ -85,7 +85,8 @@ Dropdown description:
 - The badge text is "AI" in every language. The header text label is "KI-SIMULIERT" in German and translated in the shared-chat languages.
 - The chat start screen shows only the badge on the large avatar, not the text label. "Name in the header" means the chat header bar (logged-in and shared).
 - The header text label also shows without an avatar image. The badge only shows when an avatar image exists.
-- Rule: every avatar image of an AI-labeled custom chat gets the badge, including the edit view (AC-8). This reverses the first draft, which excluded the edit view.
+- Rule: every avatar image of an AI-labeled custom chat gets the badge, including the edit view (AC-8).
 - Exception: the avatar image in the chat header never gets the badge, because the "KI-SIMULIERT" text label next to it already marks the chat as AI-simulated (AC-7).
 - All views except the edit view use the saved categories. The edit view follows the categories currently selected in the form, so authors see the effect right away (AC-22). Changing a category starts the autosave immediately, so the selection and the saved categories only differ briefly, or when saving fails. The edit view is therefore excluded from AC-13.
 - Applies to assistants, characters and learning scenarios alike.
+- A new assistant chat shows no name in its header, so it gets no AI text label there (AC-10 does not apply). Adding the name to that header is out of scope.
