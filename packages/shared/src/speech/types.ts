@@ -6,7 +6,6 @@ export type ChatSpeechStreamResult = {
   costsInCent: Promise<number>;
   modelId: string;
   modelName: string;
-  provider: string;
 };
 
 /** Usage of a text model call made while preparing speech, e.g. the SSML rewrite. */
