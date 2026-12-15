@@ -5,16 +5,20 @@ import { cn } from '@/utils/tailwind';
 
 /**
  * Wraps an avatar and overlays an "AI" badge at its bottom-right corner if the chat is AI-simulated.
+ * Pass `labelId` when an ancestor overrides its content's accessible name (e.g. a link with
+ * `aria-label`), so the ancestor can reference the badge text via `aria-describedby`.
  */
 export function AiBadge({
   isAiSimulated,
   children,
   size = 'sm',
+  labelId,
   className,
 }: {
   isAiSimulated: boolean;
   children: ReactNode;
   size?: 'sm' | 'lg';
+  labelId?: string;
   className?: string;
 }) {
   const t = useTranslations('custom-chat.ai-label');
@@ -36,7 +40,9 @@ export function AiBadge({
         )}
       >
         <span aria-hidden="true">AI</span>
-        <span className="sr-only">{t('ai-simulated')}</span>
+        <span id={labelId} className="sr-only">
+          {t('ai-simulated')}
+        </span>
       </span>
     </div>
   );

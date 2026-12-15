@@ -202,3 +202,11 @@ Review follow-up (finding 2, `AiBadge` wrapped block elements in a `<span>`):
 - `AiBadge` now renders a `<div>` wrapper, so the large avatars (`CustomChatAvatarImage`, `CustomChatImageUpload`) no longer nest a `div` inside a `span`. All parents are `div` or `figure`, which may contain a `div`.
 - `vitest run src/components/custom-chat/ai-label` → Passed (12 tests). `pnpm format`, `pnpm lint`, `pnpm check-types`, `pnpm test` → Passed (exit 0).
 - Learning scenario overview card, read-only view, edit view and chat start screen → Passed: wrapper sizes are unchanged (60, 140, 140 and 100 px), the badge sits at the same corner offsets as before, and the console shows no DOM nesting warnings.
+
+Review follow-up (finding 1, overview cards hid the badge from screen readers):
+
+- The card link's `aria-label={name}` replaced its content, so the badge's screen-reader text was never announced. `AiBadge` now takes an optional `labelId` for its screen-reader text, and `EntityCard` adds that id to the link's `aria-describedby` (before the description) when the badge is shown.
+- `vitest run src/components/custom-chat/ai-label` → the new `labelId` test first failed as expected, then Passed (13 tests).
+- `pnpm e2e e2e/tests/character/create-character-chat.test.ts --project chromium` with the new check `toHaveAccessibleDescription(/KI-simuliert/)` on the card link → first failed as expected (received only the card description), then Passed (4 of 4).
+- `pnpm format`, `pnpm lint`, `pnpm check-types`, `pnpm test` → Passed (exit 0).
+- Browser → Passed: the card link of "TD-1422 Testszenario" (no description) is described by "KI-simuliert". Cards without the label keep their old description, and "TD-1422 Testfigur" (category removed, no description) has none. No console errors.

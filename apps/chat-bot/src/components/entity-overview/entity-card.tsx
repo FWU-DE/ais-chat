@@ -55,6 +55,12 @@ export default function EntityCard({
   const tCommon = useTranslations('common');
 
   const descriptionId = useId();
+  const aiLabelId = useId();
+  const hasAiBadge = isAiSimulated && Boolean(avatarUrl);
+  const describedBy =
+    [hasAiBadge ? aiLabelId : undefined, description ? descriptionId : undefined]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
   return (
     <div
@@ -65,14 +71,14 @@ export default function EntityCard({
         href={href}
         prefetch={false}
         aria-label={name}
-        aria-describedby={description ? descriptionId : undefined}
+        aria-describedby={describedBy}
         data-card-link
         className="flex items-center gap-4 grow min-w-0 p-4 outline-none"
         data-testid="entity-link"
       >
         <figure className="w-15 h-15 bg-primary/7 rounded-full flex justify-center items-center shrink-0">
           {avatarUrl ? (
-            <AiBadge isAiSimulated={isAiSimulated}>
+            <AiBadge isAiSimulated={isAiSimulated} labelId={aiLabelId}>
               <AvatarPicture
                 src={avatarUrl}
                 alt={tCommon('profile-picture')}

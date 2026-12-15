@@ -92,6 +92,7 @@ test.describe('create, share, chat, delete', () => {
       await expect(card).toBeVisible();
       await expect(card.getByRole('timer')).toBeVisible();
       await expect(card.getByTestId('ai-badge')).toBeVisible();
+      await expect(card.getByTestId('entity-link')).toHaveAccessibleDescription(/KI-simuliert/);
 
       // join chat as teacher
       await page.goto('/logout');

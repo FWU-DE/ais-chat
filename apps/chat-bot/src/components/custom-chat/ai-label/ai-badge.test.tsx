@@ -12,7 +12,7 @@ vi.mock('next-intl', () => ({
 
 import { AiBadge } from './ai-badge';
 
-function mountBadge(isAiSimulated: boolean) {
+function mountBadge(isAiSimulated: boolean, labelId?: string) {
   const container = document.createElement('div');
   document.body.append(container);
   let root: Root;
@@ -20,7 +20,7 @@ function mountBadge(isAiSimulated: boolean) {
   act(() => {
     root = createRoot(container);
     root.render(
-      <AiBadge isAiSimulated={isAiSimulated}>
+      <AiBadge isAiSimulated={isAiSimulated} labelId={labelId}>
         <span data-testid="avatar">Avatar</span>
       </AiBadge>,
     );
@@ -51,6 +51,13 @@ describe('AiBadge', () => {
     expect(badge?.querySelector('[aria-hidden="true"]')?.textContent).toBe('AI');
     expect(container.querySelector('.sr-only')?.textContent).toBe('ai-simulated');
     expect(container.querySelector('[data-testid="avatar"]')).not.toBeNull();
+  });
+
+  it('sets the given id on the accessible text so it can be referenced', () => {
+    const { container, unmount } = mountBadge(true, 'card-ai-label');
+    mounted.push(unmount);
+
+    expect(container.querySelector('#card-ai-label')?.textContent).toBe('ai-simulated');
   });
 
   it('renders only the avatar when the chat is not AI-simulated', () => {
