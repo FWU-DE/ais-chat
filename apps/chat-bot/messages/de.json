@@ -600,6 +600,9 @@
     }
   },
   "custom-chat": {
+    "ai-label": {
+      "ai-simulated": "KI-simuliert"
+    },
     "shared": {
       "join-code": "Mit Code beitreten",
       "enter-chat": "Zum Dialog",
