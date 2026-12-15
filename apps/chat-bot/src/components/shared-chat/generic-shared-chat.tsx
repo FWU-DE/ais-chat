@@ -42,6 +42,7 @@ type EntityMeta = ShareSessionInput & {
   id: string;
   name: string;
   description: string;
+  isAiSimulated: boolean;
 };
 
 export type SharedChatViewProps = {
@@ -382,6 +383,7 @@ export default function GenericSharedChat({
           messages={uiMessages}
           dialogStarted={dialogStarted}
           imageSource={avatarPictureUrl}
+          isAiSimulated={entity.isAiSimulated}
           imageUrl={imageUrl}
           fileMapping={messageFileMapping}
           exercise={exportExercise}
@@ -405,6 +407,7 @@ export default function GenericSharedChat({
                 description={entity.description}
                 exerciseDescription={enableFloatingText ? exerciseDescription : undefined}
                 imageSource={avatarPictureUrl}
+                isAiSimulated={entity.isAiSimulated}
                 setDialogStarted={
                   dialogStartMode === 'explicit' ? setExplicitDialogStarted : undefined
                 }

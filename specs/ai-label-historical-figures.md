@@ -118,7 +118,7 @@ Delivered as one PR (`feat/TD-1422-ai-label-historical-figures-implementation`),
   - Touches: `apps/chat-bot/src/components/chat/chat-client-dto.ts` (add a boolean `isAiSimulated`, not the categories) and `chat-client-dto.test.ts` (expect the flag, add a labeled source and assert that `filterGroup` is not projected); `chat.tsx`, `initial-content-display.tsx`, `assistant-icon.tsx`; `header-bar.tsx`, `apps/chat-bot/src/components/layout/default-page-layout.tsx`, `page-layout-selector.tsx` (flag in `headerConfig`); the chat pages under `apps/chat-bot/src/app/(authed)/(chat-bot)/{assistants,characters,learning-scenarios}/d/**/page.tsx`.
   - Covers: AC-3, AC-4, AC-10, AC-12, AC-13 (logged-in chat), AC-14 (logged-in chat).
   - Verify: `pnpm --filter ais-chat-app test -- chat-client-dto`. Manually start a new chat and reopen an existing chat with an AI-labeled character, learning scenario and assistant. Check the start-screen badge, the badge next to responses, and "KI-SIMULIERT" beneath the header name on desktop and below `sm`. Repeat without an avatar image (text label only) and without the category (nothing).
-- [ ] T5 — Shared chat: badge on the start screen and messages, text label in the header, no badge on the header avatar.
+- [x] T5 — Shared chat: badge on the start screen and messages, text label in the header, no badge on the header avatar.
   - Depends on: T2.
   - Touches: `apps/chat-bot/src/components/shared-chat/shared-chat-client-dto.ts` (add a boolean `isAiSimulated`) and `shared-chat-client-dto.test.ts` (same additions as in T4); `generic-shared-chat.tsx`, `character-shared-chat.tsx`, `learning-scenario-shared-chat.tsx`; `apps/chat-bot/src/components/chat/shared-header-bar.tsx`.
   - Covers: AC-5, AC-6, AC-7, AC-11, AC-13 (shared chat), AC-14 (shared chat), AC-15, AC-16.
@@ -169,3 +169,10 @@ Delivered as one PR (`feat/TD-1422-ai-label-historical-figures-implementation`),
 - AC-4 — After sending "Hallo, wer bist du?" → Passed: the avatar next to the response has the badge, and the header label is still shown at the conversation URL `/characters/d/<id>/<conversationId>`.
 - AC-10 (mobile) — The label is also rendered in the `sm:hidden` header block. The browser can't emulate a small viewport, so I checked this in the DOM only.
 - AC-12, AC-13 (logged-in chat) — The header label doesn't depend on the avatar image, and both badge and label depend only on `isAiSimulated`. Not checked in the browser.
+- T5 — `vitest run src/components/shared-chat/shared-chat-client-dto.test.ts` → first failed as expected (4 tests), then Passed. The shared DTOs expose `isAiSimulated` and never `filterGroup`.
+- T5 — Quality gates: `pnpm format`, `pnpm check-types`, `pnpm test` → Passed (exit 0). `pnpm lint` first failed on import order in `shared-header-bar.tsx`; after `eslint --fix` → Passed (exit 0).
+- AC-5 — Test character shared (invite code), `/ua/characters/<id>/dialog?inviteCode=…` → Passed: the start screen avatar has the badge.
+- AC-6, AC-7, AC-11 — After sending a message → Passed: the avatar next to the response has the badge, and the header shows the avatar without a badge and "KI-SIMULIERT" beneath the name.
+- AC-15, AC-16 — Filter language set to English only → Passed: the badge still shows "AI", and the header label shows "AI-SIMULATED" (screen-reader text "AI-simulated"). With German and English both selected, the locale stays German by design (only a single filter language sets the locale).
+- Learning scenarios use the same `GenericSharedChat` for the start screen and header, so AC-5, AC-7 and AC-11 apply. Their shared chat shows no avatar next to responses today, so AC-6 has nothing to label there. Not checked in the browser.
+- Shared chat page: the browser console shows a hydration mismatch and a "script tag" warning. Both also appear with the T5 changes stashed, so they existed before this change.

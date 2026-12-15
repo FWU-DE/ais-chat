@@ -42,6 +42,7 @@ export default function CharacterSharedChat({
   const assistantIcon = AssistantIcon({
     imageName: character.name,
     imageSource: avatarPictureUrl,
+    isAiSimulated: character.isAiSimulated,
     className: isBelow[reductionBreakpoint] ? 'mt-0 mx-0' : undefined,
   });
 
