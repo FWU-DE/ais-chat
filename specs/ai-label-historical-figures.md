@@ -129,7 +129,7 @@ Delivered as one PR (`feat/TD-1422-ai-label-historical-figures-implementation`),
   - Steps added: after `configureCharacter`, upload an avatar via the "Bild hochladen" input and confirm the crop dialog, then assert there is no badge yet (negative case for AC-13 and AC-22). Open the category dropdown, assert that the "Historische Persönlichkeiten & Zeitzeugen" option has the description as its accessible description (`toHaveAccessibleDescription`), select it and assert that the badge appears on the edit-view avatar. On `/characters`, assert the badge on the card. In the shared chat, assert the badge on the start screen, "KI-SIMULIERT" in the header and no badge on the header avatar, and after the first response the badge next to the message.
   - Covers: AC-1, AC-5, AC-6, AC-7, AC-8, AC-11, AC-17, AC-19, AC-20, AC-22 (end to end).
   - Verify: `cd apps/chat-bot && pnpm e2e e2e/tests/character/create-character-chat.test.ts`.
-- [ ] T7 — Documentation and quality gates.
+- [x] T7 — Documentation and quality gates.
   - Depends on: T1 to T6.
   - Touches: `docs/09-glossary.md` (one term row for the AI label).
   - Covers: Documentation impact; all ACs via the quality gates.
@@ -179,3 +179,6 @@ Delivered as one PR (`feat/TD-1422-ai-label-historical-figures-implementation`),
 - T6 — `pnpm e2e e2e/tests/character/create-character-chat.test.ts --project chromium` → Passed (4 of 4). The extended test checks: no badge after the avatar upload, the option's accessible description, the badge in the edit view and on the overview card, and in the shared chat "KI-simuliert" in the header, no badge on the header avatar, and the badge next to the response. A new helper `uploadAvatar` was added to `e2e/utils/utils.ts`.
 - T6 — With the rule broken on purpose (`historical-figures` replaced by `experts`), the extended test failed at the edit-view badge check (expected 1, received 0). The rule was restored afterwards.
 - T6 — `pnpm format`, `pnpm lint`, `pnpm check-types` → Passed (exit 0).
+- T7 — `docs/09-glossary.md`: new "AI label" row in the Chats table.
+- T7 — Quality gates on the final branch: `pnpm format`, `pnpm lint`, `pnpm check-types`, `pnpm test` → Passed (exit 0).
+- T7 — `pnpm e2e e2e/tests/character e2e/tests/learning-scenarios e2e/tests/assistant e2e/tests/accessibility.test.ts --project chromium` → 53 passed, 14 failed. The failures are in the "from template" tests (timeout waiting for the editor; the dev log shows `NoSuchKey` when the template avatar is copied in S3) and in the "school-wide sharing" tests (characters shared by another teacher are not found). With `apps/chat-bot` and `packages/ui` reset to `origin/main`, the same template and school-sharing tests also fail locally (4 of 7 in the character files), so they come from the local environment, not from this change. CI has to confirm them. `accessibility.test.ts` and the extended character test passed.
