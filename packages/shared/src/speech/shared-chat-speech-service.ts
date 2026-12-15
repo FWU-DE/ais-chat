@@ -1,4 +1,4 @@
-import { billPrecalculatedSpeechCostsToApiKey } from '@ais-chat/ai-core';
+import { BIFROST_FALLBACK_PROVIDER, billPrecalculatedSpeechCostsToApiKey } from '@ais-chat/ai-core';
 import { requireTeacherRole } from '@shared/auth/authorization-service';
 import { UserModel } from '@shared/auth/user-model';
 import { dbUpdateTokenUsageByCharacterChatId } from '@shared/db/functions/character';
@@ -215,7 +215,7 @@ function createSharedChatSpeechStrategy({
       await sendRabbitmqEvent(
         constructNewMessageEvent(
           createSharedChatUsageEventProps(context, {
-            provider: 'bifrost',
+            provider: BIFROST_FALLBACK_PROVIDER,
             modelName: model.name,
             promptTokens: 0,
             completionTokens: 0,

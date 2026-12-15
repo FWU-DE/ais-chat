@@ -1,4 +1,5 @@
 import {
+  BIFROST_FALLBACK_PROVIDER,
   billPrecalculatedSpeechCostsToApiKey,
   generateSpeechById,
   MP3_MIME_TYPE,
@@ -140,7 +141,7 @@ export async function generateChatSpeechStream({
               promptTokens: 0,
               completionTokens: 0,
               costsInCent: await result.costsInCent,
-              provider: 'bifrost',
+              provider: BIFROST_FALLBACK_PROVIDER,
               modelName: model.name,
               anonymous: false,
               conversation: context.conversation,
