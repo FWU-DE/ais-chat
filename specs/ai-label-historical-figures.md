@@ -35,7 +35,7 @@ Avatar badge:
 
 Edit view:
 
-- AC-22: Given the edit view of a custom chat with an avatar image, when the author selects or deselects `historical-figures` in the category dropdown, the AI badge appears or disappears on the avatar image right away, before the change is saved.
+- AC-22: Given the edit view of a custom chat with an avatar image, when the author selects or deselects `historical-figures` in the category dropdown, the AI badge appears or disappears on the avatar image right away, without waiting for the autosave to finish.
 - AC-23: Given the edit view with `historical-figures` selected, when the author uploads a new avatar image, the new avatar image shows the AI badge.
 
 Header text label:
@@ -46,7 +46,7 @@ Header text label:
 
 Not labeled:
 
-- AC-13: Given a custom chat whose saved categories do not include `historical-figures`, when any of the views in AC-1 to AC-8, AC-10 or AC-11 is shown, neither the AI badge nor the AI text label is shown.
+- AC-13: Given a custom chat whose saved categories do not include `historical-figures`, when any of the views in AC-1 to AC-7, AC-10 or AC-11 is shown, neither the AI badge nor the AI text label is shown.
 - AC-14: Given an author adds or removes `historical-figures` in the edit view and saves, when the views in AC-1 to AC-7, AC-10 or AC-11 are opened afterwards, they show or omit the AI badge and AI text label according to the saved categories.
 
 Shared chat languages:
@@ -87,5 +87,5 @@ Dropdown description:
 - The header text label also shows without an avatar image. The badge only shows when an avatar image exists.
 - Rule: every avatar image of an AI-labeled custom chat gets the badge, including the edit view (AC-8). This reverses the first draft, which excluded the edit view.
 - Exception: the avatar image in the chat header never gets the badge, because the "KI-SIMULIERT" text label next to it already marks the chat as AI-simulated (AC-7).
-- All views except the edit view use the saved categories. The edit view uses the current, possibly unsaved category selection, so authors see the effect right away (AC-22).
+- All views except the edit view use the saved categories. The edit view follows the categories currently selected in the form, so authors see the effect right away (AC-22). Changing a category starts the autosave immediately, so the selection and the saved categories only differ briefly, or when saving fails. The edit view is therefore excluded from AC-13.
 - Applies to assistants, characters and learning scenarios alike.
