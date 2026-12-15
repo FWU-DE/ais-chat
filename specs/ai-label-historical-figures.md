@@ -182,3 +182,17 @@ Delivered as one PR (`feat/TD-1422-ai-label-historical-figures-implementation`),
 - T7 — `docs/09-glossary.md`: new "AI label" row in the Chats table.
 - T7 — Quality gates on the final branch: `pnpm format`, `pnpm lint`, `pnpm check-types`, `pnpm test` → Passed (exit 0).
 - T7 — `pnpm e2e e2e/tests/character e2e/tests/learning-scenarios e2e/tests/assistant e2e/tests/accessibility.test.ts --project chromium` → 53 passed, 14 failed. The failures are in the "from template" tests (timeout waiting for the editor; the dev log shows `NoSuchKey` when the template avatar is copied in S3) and in the "school-wide sharing" tests (characters shared by another teacher are not found). With `apps/chat-bot` and `packages/ui` reset to `origin/main`, the same template and school-sharing tests also fail locally (4 of 7 in the character files), so they come from the local environment, not from this change. CI has to confirm them. `accessibility.test.ts` and the extended character test passed.
+
+Test phase (`@test`, local chat-bot on port 38440 as `teacher1-by`, commit `5f4ddeac3`):
+
+- Automated: `pnpm test` → Passed (exit 0). Covers the rule (`ai-label.test.ts`), the badge (`ai-badge.test.tsx`), the shared-chat translations (AC-16 key check), and both DTO projections (`isAiSimulated` only, no `filterGroup`). `pnpm e2e e2e/tests/character/create-character-chat.test.ts --project chromium` → Passed (4 of 4).
+- AC-1, AC-2, AC-3, AC-4, AC-8, AC-10, AC-22 (learning scenario) — New learning scenario "TD-1422 Testszenario" with avatar `sample.png` → Passed: no badge before the category, badge right after selecting it in the edit view, on the overview card (no other card has one), in the read-only view, on the chat start screen and next to the response. "KI-SIMULIERT" is in the header of the new chat and of the conversation.
+- AC-5, AC-7, AC-11 (learning scenario) — Shared via invite code → Passed: badge on the start screen. After "Zum Dialog", the header avatar has no badge and "KI-SIMULIERT" is beneath the name.
+- AC-6 (learning scenario) — Not applicable: the shared learning-scenario chat shows no avatar next to responses.
+- AC-9, AC-12 (assistant) — New assistant "TD-1422 Testassistent" with the category but no avatar → Passed: no badge in the edit view, on the overview card (placeholder icon instead) or in the chat. The reopened conversation `/assistants/d/<id>/<conversationId>` shows "KI-SIMULIERT" in the header.
+- AC-10 (new assistant chat) — Not applicable by decision: the header of a new assistant chat shows no name, so no label (checked: 0 labels).
+- AC-13, AC-14 (removal) — Category removed from "TD-1422 Testfigur" in the edit view; DB shows `categories: []` after autosave → Passed: no badge or label on the overview card, in the read-only view, in the logged-in chat or in the shared chat.
+- AC-14 (adding) — Covered by T3 to T5 (category added in the edit view, then all views showed the label).
+- AC-10 (mobile layout) — Not run in a small viewport; the browser can't emulate one. The label is present in the DOM of the mobile header block.
+- AC-18 (admin dropdowns) — Not run in the browser; no admin caller passes a description, so the admin dropdowns use the unchanged layout.
+- Contrast and dark mode for the badge and label — Not run (no automated contrast check for these elements). `accessibility.test.ts` passed in T7.
