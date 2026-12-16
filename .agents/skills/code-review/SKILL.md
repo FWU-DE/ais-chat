@@ -13,6 +13,10 @@ React's RSC wire format (used by Next.js App Router) natively supports `Date` ob
 
 A real serialization concern only applies when data crosses a plain JSON boundary (e.g., a REST API response parsed with `JSON.parse`, `localStorage`, or `URLSearchParams`).
 
+## Hydration Safety in Client Components
+
+See "Avoiding Hydration Errors" in the root `AGENTS.md`.
+
 ## E2E Test Tags
 
 All newly added e2e tests must include `{ tag: '@smoke' }` so they run in the PR e2e pipeline. Flag any new e2e test missing this tag in review.
