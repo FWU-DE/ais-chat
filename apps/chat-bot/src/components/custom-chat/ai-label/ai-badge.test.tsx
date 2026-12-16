@@ -10,6 +10,10 @@ vi.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
 }));
 
+vi.mock('@/assets/ai-badge.svg', () => ({
+  default: (props: React.SVGProps<SVGSVGElement>) => <svg {...props} />,
+}));
+
 import { AiBadge } from './ai-badge';
 
 function mountBadge(isAiSimulated: boolean, labelId?: string) {
@@ -47,8 +51,7 @@ describe('AiBadge', () => {
     mounted.push(unmount);
 
     const badge = container.querySelector('[data-testid="ai-badge"]');
-    expect(badge?.textContent).toContain('AI');
-    expect(badge?.querySelector('[aria-hidden="true"]')?.textContent).toBe('AI');
+    expect(badge?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     expect(container.querySelector('.sr-only')?.textContent).toBe('ai-simulated');
     expect(container.querySelector('[data-testid="avatar"]')).not.toBeNull();
   });

@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 
+import AiBadgeIcon from '@/assets/ai-badge.svg';
 import { cn } from '@/utils/tailwind';
 
 /**
@@ -30,13 +31,11 @@ export function AiBadge({
         <span
           data-testid="ai-badge"
           className={cn(
-            'absolute flex items-center justify-center rounded-full border-2 border-white bg-black leading-none font-semibold text-white',
-            size === 'sm'
-              ? '-right-1 -bottom-1 size-5 text-[10px]'
-              : 'right-1 bottom-1 size-9 text-sm',
+            'absolute flex rounded-full border-2 border-white bg-white',
+            size === 'sm' ? '-right-1 -bottom-1 size-5' : 'right-1 bottom-1 size-9',
           )}
         >
-          <span aria-hidden="true">AI</span>
+          <AiBadgeIcon aria-hidden="true" className="size-full" />
           <span id={labelId} className="sr-only">
             {t('ai-simulated')}
           </span>
