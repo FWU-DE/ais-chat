@@ -60,7 +60,7 @@ describe('AiBadge', () => {
     expect(container.querySelector('#card-ai-label')?.textContent).toBe('ai-simulated');
   });
 
-  it('renders only the avatar when the chat is not AI-simulated', () => {
+  it('renders the avatar without the badge when the chat is not AI-simulated', () => {
     const { container, unmount } = mountBadge(false);
     mounted.push(unmount);
 

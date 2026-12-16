@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { cn } from '@/utils/tailwind';
 
 /**
- * Wraps an avatar and overlays an "AI" badge at its bottom-right corner if the chat is AI-simulated.
+ * Always wraps an avatar; overlays an "AI" badge at its bottom-right corner only if the chat is AI-simulated.
  * Pass `labelId` when an ancestor overrides its content's accessible name (e.g. a link with
  * `aria-label`), so the ancestor can reference the badge text via `aria-describedby`.
  */
@@ -23,27 +23,25 @@ export function AiBadge({
 }) {
   const t = useTranslations('custom-chat.ai-label');
 
-  if (!isAiSimulated) {
-    return children;
-  }
-
   return (
     <div className={cn('relative inline-flex', className)}>
       {children}
-      <span
-        data-testid="ai-badge"
-        className={cn(
-          'absolute flex items-center justify-center rounded-full border-2 border-white bg-black leading-none font-semibold text-white',
-          size === 'sm'
-            ? '-right-1 -bottom-1 size-5 text-[10px]'
-            : 'right-1 bottom-1 size-9 text-sm',
-        )}
-      >
-        <span aria-hidden="true">AI</span>
-        <span id={labelId} className="sr-only">
-          {t('ai-simulated')}
+      {isAiSimulated && (
+        <span
+          data-testid="ai-badge"
+          className={cn(
+            'absolute flex items-center justify-center rounded-full border-2 border-white bg-black leading-none font-semibold text-white',
+            size === 'sm'
+              ? '-right-1 -bottom-1 size-5 text-[10px]'
+              : 'right-1 bottom-1 size-9 text-sm',
+          )}
+        >
+          <span aria-hidden="true">AI</span>
+          <span id={labelId} className="sr-only">
+            {t('ai-simulated')}
+          </span>
         </span>
-      </span>
+      )}
     </div>
   );
 }
