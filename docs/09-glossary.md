@@ -25,7 +25,7 @@ Domain terms used in code, specs and documentation. Code and docs are in English
 | Learning scenario | Lernszenario  | `learningScenario`                          | Custom chat with a task for students (`studentExercise`). Can be shared with students.                         |
 | Help assistant    | Hilfe-Chat    | `HELP_MODE_ASSISTANT_ID`                    | Built-in assistant that answers questions about the application.                                               |
 | Shared chat       | –             | `sharedCharacter`, `sharedLearningScenario` | A character or learning scenario shared with students via invite code, with a time limit and budget cap.       |
-| AI label          | KI-simuliert  | `isAiSimulated`                             | Marks custom chats in the `historical-figures` category: AI badge on the avatar, text in the chat header.      |
+| AI-simulated      | KI-simuliert  | `isAiSimulated`                             | Marks custom chats in the `historical-figures` category: AI badge on the avatar, text in the chat header.      |
 | Invite code       | Code          | `inviteCode`                                | Code with which students open a shared chat.                                                                   |
 | Agent loop        | –             | `runAgentLoop`                              | Repeated LLM calls in which the LLM can call tools before giving its final answer.                             |
 | Tool              | –             | `apps/chat-bot/src/app/api/chat/tools/`     | Function the LLM can call, e.g. web search, web scraper, file retrieval, calculator.                           |
