@@ -235,7 +235,7 @@ export function MultipleSelectDropdown<T extends string = string>({
                             {descriptionId ? (
                               <span className="flex flex-col">
                                 <span id={`${optionId}-label`}>{option.label}</span>
-                                <span id={descriptionId} className="text-xs text-gray-500">
+                                <span id={descriptionId} className="text-xs text-gray-500 pt-0.5">
                                   {option.description}
                                 </span>
                               </span>
