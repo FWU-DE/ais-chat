@@ -33,7 +33,7 @@ export function AiBadge({
       <span
         data-testid="ai-badge"
         className={cn(
-          'absolute flex items-center justify-center rounded-full border-2 border-white bg-gray-900 leading-none font-semibold text-white',
+          'absolute flex items-center justify-center rounded-full border-2 border-white bg-black leading-none font-semibold text-white',
           size === 'sm'
             ? '-right-1 -bottom-1 size-5 text-[10px]'
             : 'right-1 bottom-1 size-9 text-sm',
