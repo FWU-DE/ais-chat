@@ -144,7 +144,7 @@ export default function GenericSharedChat({
     parsePersistedSharedSessionId,
     undefined,
   );
-  // Outlives the stored value, which `SessionClearer` may wipe while this conversation is shown.
+  // Keeps the current shared conversation even if `SessionClearer` wipes storage (e.g. teacher login ends/logs out).
   const [sharedSessionId, setSharedSessionId] = useState<string>();
   if (typeof storedSessionId === 'string' && storedSessionId !== sharedSessionId) {
     setSharedSessionId(storedSessionId);
