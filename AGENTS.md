@@ -134,8 +134,6 @@ pnpm test                           # Unit tests (Vitest)
 cd apps/chat-bot && pnpm e2e        # E2E tests (Playwright)
 ```
 
-**Testing policy**: Only write tests when user asks for them.
-
 ### Docker Infrastructure
 
 ```sh

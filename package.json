@@ -33,6 +33,6 @@
     "@ais-chat/typescript-config": "workspace:*",
     "madge": "8.0.0",
     "prettier": "3.10.2",
-    "turbo": "2.11.13"
+    "turbo": "2.11.14"
   }
 }
