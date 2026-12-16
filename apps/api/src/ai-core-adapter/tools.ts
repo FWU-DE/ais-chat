@@ -14,7 +14,13 @@ export function convertToAiCoreTools(
   return tools.map(({ function: fn }) => ({
     name: fn.name,
     description: fn.description ?? '',
-    parameters: fn.parameters ?? { type: 'object', properties: {} },
+    // Strict-mode compatible, so zero-argument tools also work with `strict: true`
+    parameters: fn.parameters ?? {
+      type: 'object',
+      properties: {},
+      required: [],
+      additionalProperties: false,
+    },
     strict: fn.strict ?? false,
   }));
 }

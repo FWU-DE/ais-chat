@@ -176,7 +176,7 @@ test.describe('POST /v1/chat/completions', () => {
     });
   });
 
-  test.describe('Tools', () => {
+  test.describe('Tools', { tag: '@smoke' }, () => {
     const tools = [
       {
         type: 'function',

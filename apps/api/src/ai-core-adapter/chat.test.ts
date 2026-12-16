@@ -261,6 +261,61 @@ describe('client-defined tools', () => {
     expect(output).toContain('"finish_reason":"tool_calls"');
   });
 
+  it('checks tool results with the safety model like user input', async () => {
+    mocks.checkInputSafety.mockResolvedValue(undefined);
+    const toolMessages: ChatCompletionMessageParam[] = [
+      ...messages,
+      {
+        role: 'assistant',
+        content: null,
+        tool_calls: [
+          {
+            id: 'call_1',
+            type: 'function',
+            function: { name: 'get_weather', arguments: '{"city":"Munich"}' },
+          },
+        ],
+      },
+      { role: 'tool', content: 'Sunny, 3 °C', tool_call_id: 'call_1' },
+    ];
+
+    await chatCompletion({
+      modelName: 'test-model',
+      messages: toolMessages,
+      apiKeyId,
+      tools,
+      safetyModelName: 'safety-model',
+    });
+
+    expect(mocks.checkInputSafety).toHaveBeenCalledWith(
+      'safety-model',
+      [
+        { role: 'user', content: 'Weather in Munich?', images: undefined },
+        { role: 'assistant', content: '', images: undefined },
+        { role: 'user', content: 'Sunny, 3 °C', images: undefined },
+      ],
+      apiKeyId,
+    );
+  });
+
+  it('uses a strict-mode compatible schema for tools without parameters', async () => {
+    await chatCompletion({
+      modelName: 'test-model',
+      messages,
+      apiKeyId,
+      tools: [{ type: 'function', function: { name: 'ping', strict: true } }],
+    });
+
+    expect(mocks.generateAgenticStreamByNameWithBilling.mock.calls[0]?.[3].tools).toEqual([
+      {
+        name: 'ping',
+        description: '',
+        parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
+        strict: true,
+      },
+    ]);
+  });
+
   it('uses the plain text generation when the tool list is empty', async () => {
     mocks.generateTextByNameWithBilling.mockResolvedValue({ model, text: 'Hi', usage });
 

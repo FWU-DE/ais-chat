@@ -270,9 +270,13 @@ async function checkAdapterInputSafety(
   safetyModelName: string,
 ): Promise<void> {
   const safetyMessages: SafetyMessage[] = messages
-    .filter((message) => message.role === 'user' || message.role === 'assistant')
+    .filter(
+      (message) =>
+        message.role === 'user' || message.role === 'assistant' || message.role === 'tool',
+    )
     .map((message) => ({
-      role: message.role === 'user' ? 'user' : 'assistant',
+      // Tool results are client-supplied input, so they are checked like user messages
+      role: message.role === 'assistant' ? 'assistant' : 'user',
       content: message.content,
       images: message.attachments,
     }));
