@@ -88,7 +88,7 @@ test(
       await page.waitForLoadState('networkidle');
 
       // Other teacher of the federal state sees the official template
-      await expect((await officialCards(otherPage, name)).first()).toBeVisible({ timeout: 15000 });
+      await expectOfficialCardCount(otherPage, name, 1);
 
       // Admin: template is listed for the owner with one assigned federal state
       const row = await openTemplateInAdmin(adminPage, ownerId, name);
@@ -103,7 +103,7 @@ test(
 
       // Admin: assigning it again makes it visible again
       await setAdminMapping(adminPage, true);
-      await expect((await officialCards(otherPage, name)).first()).toBeVisible({ timeout: 15000 });
+      await expectOfficialCardCount(otherPage, name, 1);
 
       // Author: unpublishing removes it from the admin list and from the other teacher
       await page.goto(editorUrl);
