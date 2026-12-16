@@ -27,14 +27,40 @@ describe('convertToAiCoreMessages', () => {
     expect(result[0]!.content).toBe('Internal instruction');
   });
 
-  it('filters out unsupported roles (tool, function)', () => {
+  it('filters out unsupported roles (function)', () => {
     const input: ChatCompletionMessageParam[] = [
       { role: 'user', content: 'Hello' },
-      { role: 'tool', content: 'tool result', tool_call_id: 'tc1' },
+      { role: 'function', content: 'function result', name: 'legacy' },
     ];
     const result = convertToAiCoreMessages(input);
     expect(result).toHaveLength(1);
     expect(result[0]!.role).toBe('user');
+  });
+
+  it('converts assistant tool calls and tool results', () => {
+    const input: ChatCompletionMessageParam[] = [
+      {
+        role: 'assistant',
+        content: null,
+        tool_calls: [
+          {
+            id: 'call_1',
+            type: 'function',
+            function: { name: 'get_weather', arguments: '{"city":"Munich"}' },
+          },
+        ],
+      },
+      { role: 'tool', content: [{ type: 'text', text: '3 °C' }], tool_call_id: 'call_1' },
+    ];
+    const result = convertToAiCoreMessages(input);
+    expect(result).toEqual([
+      {
+        role: 'assistant',
+        content: '',
+        toolCalls: [{ id: 'call_1', name: 'get_weather', arguments: '{"city":"Munich"}' }],
+      },
+      { role: 'tool', content: '3 °C', toolCallId: 'call_1' },
+    ]);
   });
 
   it('handles multi-part content with text parts', () => {

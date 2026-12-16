@@ -39,12 +39,18 @@ export type ToolCall = {
 
 /**
  * Defines a tool that can be invoked by the model.
+ *
+ * Built-in tools use a strict-mode-safe schema from `toolParameters()` and are always sent with
+ * strict mode. Tools defined by external clients (e.g. the public API) carry an arbitrary JSON
+ * schema and must opt in to strict mode explicitly, as in the OpenAI API.
  */
 export type ToolDefinition = {
   name: string;
   description: string;
-  parameters: ToolParameters;
-};
+} & (
+  | { parameters: ToolParameters; strict?: undefined }
+  | { parameters: Record<string, unknown>; strict: boolean }
+);
 
 /** Standard shape for a failed tool call, used both by tool handlers and the agent loop's catch-all. */
 export const toolErrorResultSchema = z.object({
