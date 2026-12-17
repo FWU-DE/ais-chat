@@ -12,6 +12,7 @@ import { createConversationDocxBlob } from '@/utils/document-generation';
 import { downloadFileFromBlob } from '@/utils/files/blob-download';
 
 import { ConversationImagesContext } from './chat-image';
+import { useChatImageLabels } from './chat-image-labels';
 import { useConversationDownload } from './conversation-download-context';
 
 export default function DownloadConversationMessageButton({
@@ -22,6 +23,7 @@ export default function DownloadConversationMessageButton({
   characterName?: string;
 }) {
   const { data } = useConversationDownload();
+  const { hiddenBadgeFileIds } = useChatImageLabels();
   const images = React.useContext(ConversationImagesContext);
   const [isLoading, setIsLoading] = React.useState(false);
   const toast = useToast();
@@ -38,6 +40,7 @@ export default function DownloadConversationMessageButton({
       const blob = await createConversationDocxBlob({
         messages: [message],
         images,
+        hiddenBadgeFileIds,
         createdAt,
         modelName: message.modelName ?? 'AIS.chat',
       });

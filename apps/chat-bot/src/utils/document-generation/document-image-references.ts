@@ -12,6 +12,7 @@ import type { ConversationImages } from '@/utils/images/conversation-images';
 export function createDocumentImageReferences(
   images: ConversationImages,
   format: GeneratedDocumentFormat,
+  hiddenBadgeFileIds?: ReadonlySet<string>,
 ) {
   const size = format === 'pptx' ? PPTX_IMAGE_SIZE : DOCUMENT_IMAGE_SIZE;
   const references = new Map<string, DocumentImageSource>();
@@ -19,7 +20,7 @@ export function createDocumentImageReferences(
     // Stamp the largest preview before the renderer resizes the fixed-pixel badge.
     references.set(
       reference,
-      generated
+      generated && !hiddenBadgeFileIds?.has(id)
         ? () => bakeAiBadge(getImageUrlAtSize(id, localUrl))
         : getImageUrlAtSize(id, localUrl, size),
     );

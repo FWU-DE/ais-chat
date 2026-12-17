@@ -2,10 +2,10 @@
 
 import { BoxArrowDownIcon } from '@phosphor-icons/react';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 
 import DownloadConversationButton, {
   fetchConversationDownload,
-  getLastAssistantModelName,
 } from '@/app/(authed)/(chat-bot)/download-conversation-button';
 import { useToast } from '@/components/common/toast';
 import {
@@ -17,6 +17,7 @@ import { downloadFileFromBlob } from '@/utils/files/blob-download';
 import SelectLlmModel from '../conversation/select-llm-model';
 import { NewChatButton } from '../navigation/sidebar/collapsible-sidebar';
 import { useLlmModels } from '../providers/llm-model-provider';
+import { useChatImageLabels } from './chat-image-labels';
 import { useConversationDownload } from './conversation-download-context';
 
 export type ChatHeaderBarProps = {
@@ -32,9 +33,12 @@ export function ChatHeaderBar({
   const tCommon = useTranslations('common');
   const toast = useToast();
   const { data } = useConversationDownload();
+  const { hiddenBadgeFileIds } = useChatImageLabels();
+  const [isDownloading, setIsDownloading] = useState(false);
   const { downloadConversationEnabled: downloadConversationEnabledFromContext } = useLlmModels();
   const downloadConversationEnabled =
     (downloadConversationEnabledProp || downloadConversationEnabledFromContext) &&
+    !isDownloading &&
     data !== undefined;
 
   async function handleDownload() {
@@ -43,17 +47,17 @@ export function ChatHeaderBar({
     }
 
     try {
+      setIsDownloading(true);
       const { blob, fileName } = await fetchConversationDownload({
-        messages: data.messages,
-        fileMapping: data.fileMapping,
-        createdAt: data.createdAt,
-        conversationTitle: data.conversationTitle,
+        ...data,
+        hiddenBadgeFileIds,
         characterName: title,
-        modelName: getLastAssistantModelName(data.messages),
       });
       downloadFileFromBlob(blob, fileName);
     } catch {
       toast.error('Der Download der Konversation ist fehlgeschlagen.');
+    } finally {
+      setIsDownloading(false);
     }
   }
 
@@ -72,9 +76,9 @@ export function ChatHeaderBar({
             )}
             <div className="hidden sm:flex">
               <DownloadConversationButton
-                characterName={title}
+                onDownload={handleDownload}
+                isLoading={isDownloading}
                 disabled={!downloadConversationEnabled}
-                showText={false}
               />
             </div>
           </div>
