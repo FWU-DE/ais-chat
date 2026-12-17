@@ -94,7 +94,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 
 ### Model and costs
 
-- AC-32: A context generation, including a shortening retry (AC-26), uses the strong auxiliary model of the federal state. Its costs are not counted in the teacher's budget and do not appear in the teacher's usage.
+- AC-32: A context generation, including a shortening retry (AC-26), uses the auxiliary model of the federal state. Its costs are not counted in the teacher's budget and do not appear in the teacher's usage.
 - AC-33: Using the personal context in a general chat is charged as part of the normal chat request, as with any other part of the prompt.
 
 ### Monitoring
@@ -130,7 +130,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - Context generation reads only the teacher's own conversations.
   - Saving and generation are rejected when the feature toggle is off.
 - **Side effects:**
-  - Context generation calls the strong auxiliary model through the AI gateway (AC-32). It is not billed to the teacher.
+  - Context generation calls the auxiliary model of the federal state through the AI gateway (AC-32). It is not billed to the teacher.
   - The generation metric is exported via OTLP (AC-34).
 - **Other criteria:**
   - All new UI text goes into `de.json` only.
@@ -161,7 +161,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - The AI origin is made transparent by the info tooltip and the toast. There is no persistent "AI-generated" marker.
 - Generation may be used while the context toggle is off, and does not switch it on.
 - The basis for context generation is the current free text (weighted strongly) and the teacher's own messages in general chats and assistant chats started in the last 90 days, most recently started first. The 90 days are measured from the start of the chat, not its latest message. Characters, learning scenarios, the help assistant and the LLM's answers are excluded because role play, student tasks or AI text would distort the information about the teacher.
-- Context generation uses the strong auxiliary model. Its costs are not billed to the teacher's budget, because costs are currently tied to conversations. Billing is a separate ticket. Generation is still blocked when the teacher's budget is used up (AC-29), so the behavior is already in place once billing follows.
+- Context generation uses the auxiliary model of the federal state, not the strong auxiliary model. Its costs are not billed to the teacher's budget, because costs are currently tied to conversations. Billing is a separate ticket. Generation is still blocked when the teacher's budget is used up (AC-29), so the behavior is already in place once billing follows.
 - The 20,000 character limit is given to the model. Output that is too long gets exactly one shortening retry; if it is still too long, the generation fails with the generic error. Output is never cut off, so the teacher never gets an incomplete context.
 - When there is nothing to generate from, the budget is used up or generation fails, the button stays active and a toast explains the reason. The text stays unchanged.
 - Closing the dialog during context generation cancels it in the backend if possible. Otherwise it finishes, but the result is not saved.
