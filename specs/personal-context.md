@@ -32,7 +32,6 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - A preview, accept/discard step or undo for the AI suggestion.
   - A persistent "AI-generated" marker on the free text.
   - Structured fields (subjects, grade levels as separate inputs).
-  - Students. Students only use shared chats and never see or use a personal context.
   - Translations beyond `de.json`.
 
 ## Acceptance criteria
@@ -121,7 +120,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - New server action(s) to save the personal context and to generate it. Errors are shown as described in AC-12 and AC-28 to AC-30. The toasts reuse the existing keys `common.rate-limit-error` and `common.generic-error`; only the "no chats" toast needs a new key.
   - No public API changes.
 - **Access control:**
-  - Only the logged-in teacher can read, change and generate their own personal context.
+  - Only the logged-in user can read, change and generate their own personal context. There is no role check: only teachers can log in, students use shared chats via invite code (AC-18).
   - Context generation reads only the teacher's own conversations.
   - Saving and generation are rejected when the feature toggle is off.
 - **Side effects:**
@@ -145,7 +144,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 
 ## Decisions
 
-- Only teachers have a personal context. Students never see or use it.
+- No special handling for students. Only teachers can log in; students only use shared chats via invite code, where the personal context is not used.
 - The feature is enabled per federal state with a feature toggle, so that rollout and privacy checks can happen per federal state.
 - The context toggle is off by default. Switching it off keeps the text.
 - Changes apply from the next message on, also in existing general chats. There is no snapshot per chat. Switching off takes effect immediately.
