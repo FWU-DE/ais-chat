@@ -1,7 +1,10 @@
 import {
   type DocumentImageReferences,
+  type DocumentImageSource,
   loadDocumentImage,
+  prepareDocumentBlock,
 } from '@shared/document-generation/document-images';
+import { createMarkdownProcessor } from '@shared/markdown';
 import { getCodeTitle } from '@shared/plot/code-block-meta';
 import type { ParagraphChild } from 'docx';
 import {
@@ -24,10 +27,6 @@ import { htmlPlugin } from 'remark-docx/plugins/html';
 import { imagePlugin } from 'remark-docx/plugins/image';
 import { latexPlugin } from 'remark-docx/plugins/latex';
 import { shikiPlugin } from 'remark-docx/plugins/shiki';
-import remarkGfm from 'remark-gfm';
-import RemarkMathPlugin from 'remark-math-extended';
-import remarkParse from 'remark-parse';
-import { unified } from 'unified';
 
 import {
   type ConversationExport,
@@ -301,25 +300,17 @@ function createDocxOptions(imageReferences: DocumentImageReferences): DocxOption
   };
 }
 
-type MarkdownToDocxOptions = {
-  imageReferences?: DocumentImageReferences;
-};
-
-export async function markdownToDocxBlob(
-  exportDocument: ConversationExport,
-  options?: MarkdownToDocxOptions,
-): Promise<Blob> {
-  const processor = unified()
-    .use(remarkParse)
-    .use(RemarkMathPlugin)
-    .use(remarkGfm)
+export async function markdownToDocxBlob(exportDocument: ConversationExport): Promise<Blob> {
+  const documentImages = new Map<string, DocumentImageSource>();
+  const processor = createMarkdownProcessor()
     .use(remarkPlotImages)
-    .use(remarkDocx, createDocxOptions(options?.imageReferences ?? new Map()));
-  const roots = exportDocument.markdownBlocks.map(({ markdown }) => {
-    return processor.parse(markdown) as Root;
-  });
+    .use(remarkDocx, createDocxOptions(documentImages));
   const processedRoots = await Promise.all(
-    roots.map(async (root) => (await processor.run(root)) as Root),
+    exportDocument.markdownBlocks.map(async ({ markdown, imageReferences }, blockIndex) => {
+      const root = processor.parse(markdown) as Root;
+      prepareDocumentBlock(root, { blockIndex, allowedImages: imageReferences, documentImages });
+      return (await processor.run(root)) as Root;
+    }),
   );
   const combinedRoot: Root = {
     type: 'root',

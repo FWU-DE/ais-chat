@@ -8,65 +8,21 @@ import React from 'react';
 import { useToast } from '@/components/common/toast';
 import Spinner from '@/components/icons/spinner';
 import type { ChatMessage } from '@/types/chat';
-import {
-  createConversationExportMessages,
-  formatConversationExport,
-} from '@/utils/document-generation/conversation-export/conversation-export';
+import { createConversationDocxBlob } from '@/utils/document-generation';
 import { downloadFileFromBlob } from '@/utils/files/blob-download';
 
-import type { ConversationDownloadFile } from './conversation-download-context';
+import { ConversationImagesContext } from './chat-image';
 import { useConversationDownload } from './conversation-download-context';
-
-type DownloadConversationMessageButtonProps = {
-  message: ChatMessage;
-  files: ConversationDownloadFile[];
-  characterName?: string;
-};
-
-type DownloadConversationMessageParams = {
-  message: DownloadConversationMessageButtonProps['message'];
-  files: ConversationDownloadFile[];
-  characterName?: string;
-  modelName?: string;
-  conversationTitle?: string;
-};
-
-export async function fetchConversationMessageDownload({
-  message,
-  files,
-  characterName,
-  modelName,
-  conversationTitle,
-}: DownloadConversationMessageParams) {
-  if (message.createdAt === undefined) {
-    throw new Error('Cannot export a message without a creation timestamp');
-  }
-  const createdAt = message.createdAt.toISOString();
-  const exportMessages = createConversationExportMessages({
-    messages: [message],
-    fileMapping: new Map([[message.id, files]]),
-  });
-  const gptName = characterName ?? 'AIS.chat';
-  const conversationName = conversationTitle ?? 'Konversation';
-  const { markdownToDocxBlob } = await import('@/utils/document-generation/docx/docx-builder');
-  return {
-    blob: await markdownToDocxBlob(
-      formatConversationExport({
-        messages: exportMessages,
-        createdAt,
-        modelName: modelName ?? 'AIS.chat',
-      }),
-    ),
-    fileName: `${createdAt.slice(0, 10)} ${gptName} Antwort aus ${conversationName}.docx`,
-  };
-}
 
 export default function DownloadConversationMessageButton({
   message,
-  files,
-  characterName,
-}: DownloadConversationMessageButtonProps) {
-  const { data: conversationDownloadData } = useConversationDownload();
+  characterName = 'AIS.chat',
+}: {
+  message: ChatMessage;
+  characterName?: string;
+}) {
+  const { data } = useConversationDownload();
+  const images = React.useContext(ConversationImagesContext);
   const [isLoading, setIsLoading] = React.useState(false);
   const toast = useToast();
   const tCommon = useTranslations('common');
@@ -75,15 +31,21 @@ export default function DownloadConversationMessageButton({
     try {
       setIsLoading(true);
 
-      const { blob, fileName } = await fetchConversationMessageDownload({
-        message,
-        files,
-        characterName,
-        conversationTitle: conversationDownloadData?.conversationTitle,
-        modelName: message.modelName,
+      if (!message.createdAt) {
+        throw new Error('Cannot export a message without a creation timestamp');
+      }
+      const createdAt = message.createdAt.toISOString();
+      const blob = await createConversationDocxBlob({
+        messages: [message],
+        images,
+        createdAt,
+        modelName: message.modelName ?? 'AIS.chat',
       });
-
-      downloadFileFromBlob(blob, fileName);
+      const title = data?.conversationTitle ?? 'Konversation';
+      downloadFileFromBlob(
+        blob,
+        `${createdAt.slice(0, 10)} ${characterName} Antwort aus ${title}.docx`,
+      );
     } catch {
       toast.error(tCommon('message-download-error'));
     } finally {

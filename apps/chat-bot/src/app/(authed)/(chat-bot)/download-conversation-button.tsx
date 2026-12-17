@@ -11,10 +11,7 @@ import {
 } from '@/components/chat/conversation-download-context';
 import { useToast } from '@/components/common/toast';
 import Spinner from '@/components/icons/spinner';
-import {
-  createConversationExportMessages,
-  formatConversationExport,
-} from '@/utils/document-generation/conversation-export/conversation-export';
+import { createConversationDocxBlob } from '@/utils/document-generation';
 import { downloadFileFromBlob } from '@/utils/files/blob-download';
 import { cn } from '@/utils/tailwind';
 
@@ -26,8 +23,8 @@ type DownloadConversationButtonProps = {
 };
 
 type DownloadConversationParams = {
-  messages: Parameters<typeof createConversationExportMessages>[0]['messages'];
-  fileMapping: Parameters<typeof createConversationExportMessages>[0]['fileMapping'];
+  messages: ConversationDownloadData['messages'];
+  fileMapping: ConversationDownloadData['fileMapping'];
   createdAt: Date;
   conversationTitle?: string;
   characterName?: string;
@@ -42,20 +39,17 @@ export async function fetchConversationDownload({
   characterName,
   modelName,
 }: DownloadConversationParams) {
-  const exportMessages = createConversationExportMessages({ messages, fileMapping });
   const createdAtISOString = createdAt.toISOString();
   const gptName = characterName ?? 'AIS.chat';
   const conversationName = conversationTitle ?? 'Konversation';
-  const { markdownToDocxBlob } = await import('@/utils/document-generation/docx/docx-builder');
   return {
-    blob: await markdownToDocxBlob(
-      formatConversationExport({
-        messages: exportMessages,
-        createdAt: createdAtISOString,
-        modelName: modelName ?? 'AIS.chat',
-        conversationTitle,
-      }),
-    ),
+    blob: await createConversationDocxBlob({
+      messages,
+      fileMapping,
+      createdAt: createdAtISOString,
+      modelName: modelName ?? 'AIS.chat',
+      conversationTitle,
+    }),
     fileName: `${createdAtISOString.slice(0, 10)} ${gptName} Gespräch über ${conversationName}.docx`,
   };
 }

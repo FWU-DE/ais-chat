@@ -1,6 +1,8 @@
 import type { GeneratedDocumentFormat } from '@shared/document-generation/constants';
 import type { DocumentImageReferences } from '@shared/document-generation/document-images';
 
+import { formatConversationExport } from './conversation-export/conversation-export';
+
 export type SharedChatDocumentContext = {
   inviteCode: string;
   entityType: 'character' | 'learningScenario';
@@ -12,6 +14,13 @@ export type DocumentSource = { conversationId: string } | SharedChatDocumentCont
 
 // The server renders the PDF from the stored generate_document call with this id.
 export type PdfDocumentReference = DocumentSource & { toolCallId: string };
+
+export async function createConversationDocxBlob(
+  options: Parameters<typeof formatConversationExport>[0],
+): Promise<Blob> {
+  const { markdownToDocxBlob } = await import('./docx/docx-builder');
+  return markdownToDocxBlob(formatConversationExport(options));
+}
 
 export async function createGeneratedDocumentBlob(
   content: string,
@@ -36,5 +45,5 @@ export async function createGeneratedDocumentBlob(
   }
 
   const { markdownToDocxBlob } = await import('./docx/docx-builder');
-  return markdownToDocxBlob({ markdownBlocks: [{ markdown: content }] }, { imageReferences });
+  return markdownToDocxBlob({ markdownBlocks: [{ markdown: content, imageReferences }] });
 }

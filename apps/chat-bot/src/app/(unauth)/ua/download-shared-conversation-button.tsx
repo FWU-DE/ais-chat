@@ -10,11 +10,8 @@ import type { ConversationDownloadFile } from '@/components/chat/conversation-do
 import { useToast } from '@/components/common/toast';
 import Spinner from '@/components/icons/spinner';
 import { type ChatMessage as Message } from '@/types/chat';
-import {
-  type ConversationExportExercise,
-  createConversationExportMessages,
-  formatConversationExport,
-} from '@/utils/document-generation/conversation-export/conversation-export';
+import { createConversationDocxBlob } from '@/utils/document-generation';
+import type { ConversationExportExercise } from '@/utils/document-generation/conversation-export/conversation-export';
 import { downloadFileFromBlob } from '@/utils/files/blob-download';
 
 type DownloadConversationButtonProps = {
@@ -47,11 +44,6 @@ export async function fetchSharedConversationDownload({
   fileMapping,
   imageUrl,
 }: DownloadSharedConversationParams) {
-  const messages = createConversationExportMessages({
-    messages: conversationMessages,
-    fileMapping,
-    imageUrl,
-  });
   const currentDate = formatDateToDayMonthYear(new Date());
   const fileName =
     characterName !== undefined
@@ -59,17 +51,16 @@ export async function fetchSharedConversationDownload({
       : sharedConversationName !== undefined
         ? `${currentDate}-Dialog über ${sharedConversationName}.docx`
         : 'AIS-chat-Konversation.docx';
-  const { markdownToDocxBlob } = await import('@/utils/document-generation/docx/docx-builder');
   return {
-    blob: await markdownToDocxBlob(
-      formatConversationExport({
-        messages,
-        createdAt: new Date().toISOString(),
-        modelName: 'AIS.chat',
-        conversationTitle: sharedConversationName ?? characterName,
-        exercise,
-      }),
-    ),
+    blob: await createConversationDocxBlob({
+      messages: conversationMessages,
+      fileMapping,
+      imageUrl,
+      createdAt: new Date().toISOString(),
+      modelName: 'AIS.chat',
+      conversationTitle: sharedConversationName ?? characterName,
+      exercise,
+    }),
     fileName,
   };
 }

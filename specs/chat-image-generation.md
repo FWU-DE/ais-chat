@@ -172,5 +172,5 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 
 - [x] **TD-1832** Share default model selection, reference loading, provider generation and file persistence with the image tab. Preserve its safety check and usage reporting.
 - [x] **TD-1833** Gate generation in normal chats, validate references, report usage through the agent loop, and render the image and activity after generation and reload.
-- [ ] **TD-1834** Copy, read aloud and export the answer or conversation. Preserve the position of each referenced image and bake the AI marker into rich output.
+- [x] **TD-1834** Copy, read aloud and export the answer or conversation. Preserve the position of each referenced image and bake the AI marker into rich output.
 - [ ] **TD-1835** Resolve generated images in DOCX, PDF, PPTX and HTML using the existing document image loader.

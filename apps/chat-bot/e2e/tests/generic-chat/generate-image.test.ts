@@ -1,7 +1,9 @@
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { dbGetAllFileIdByConversationId } from '@shared/db/functions/files';
+import JSZip from 'jszip';
 
 import { expect, test } from '../../fixtures/test';
 import { deleteChat, expectAiActivityStep, regenerateMessage, sendMessage } from '../../utils/chat';
@@ -58,6 +60,17 @@ test(
   },
 );
 
+async function expectWordDownloadWithImage(page: Page, button: Locator) {
+  const downloading = page.waitForEvent('download');
+  await button.click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/\.docx$/);
+
+  const zip = await JSZip.loadAsync(await readFile(await download.path()));
+  expect(zip.file(/^word\/media\/[^/]+\.png$/)).toHaveLength(1);
+  expect(await zip.file('word/document.xml')?.async('text')).toContain('<w:drawing>');
+}
+
 test(
   'copies the image as HTML and only the surrounding text as plain text',
   { tag: '@smoke' },
@@ -83,6 +96,23 @@ test(
       )
       .toEqual({ embeddedImages: 1, plain: 'Hier ist das Bild. Soll ich etwas ändern?' });
 
+    await deleteChat(page, path.basename(page.url()));
+  },
+);
+
+test(
+  'embeds the image in both the message and the conversation Word download',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    const answer = await generateImageInChat(page);
+    await expectWordDownloadWithImage(
+      page,
+      answer.getByRole('button', { name: 'Nachricht als Word-Datei herunterladen' }),
+    );
+    await expectWordDownloadWithImage(
+      page,
+      page.getByRole('button', { name: 'Konversation herunterladen', exact: true }),
+    );
     await deleteChat(page, path.basename(page.url()));
   },
 );
