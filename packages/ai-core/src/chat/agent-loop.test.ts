@@ -554,6 +554,52 @@ describe('agent-loop', () => {
     expect(toolMessage?.content).toBe('{"value":"ok"}');
   });
 
+  it.each([
+    { firstArgs: '{}', executions: 1 },
+    { firstArgs: '{invalid', executions: 0 },
+  ])(
+    'limits concurrent and later calls after a first call with $firstArgs',
+    async ({ firstArgs, executions }) => {
+      const call = (id: string, args: string): StreamEvent => ({
+        type: 'tool_call',
+        call: { id, name: 'draw', arguments: args },
+      });
+      mockGenerateAgenticStreamWithBilling
+        .mockReturnValueOnce([call('first', firstArgs), call('parallel', '{}')])
+        .mockReturnValueOnce([call('later', '{}')])
+        .mockReturnValueOnce([{ type: 'text', delta: 'Done' }]);
+      const handler = vi.fn(async () => ({ value: 'ok' }));
+      const onToolResult = vi.fn();
+      await new Promise<void>((resolve, reject) =>
+        runAgentLoop({
+          agentName: 'Test Agent',
+          modelSelection: { modelIds: ['test-model'], modelName: 'Test Model' },
+          apiKeyId: 'test-key',
+          messages: [{ role: 'user', content: 'Test query' }],
+          toolRegistry: {
+            draw: {
+              definition: { name: 'draw', description: 'Draw', parameters: toolParameters({}) },
+              oncePerRun: true,
+              handler,
+            },
+          },
+          onTextChunk: vi.fn(),
+          onToolResult,
+          onComplete: () => resolve(),
+          onError: reject,
+        }),
+      );
+      expect(handler).toHaveBeenCalledTimes(executions);
+      for (const id of ['parallel', 'later']) {
+        expect(onToolResult).toHaveBeenCalledWith({
+          name: 'draw',
+          toolCallId: id,
+          result: { error: expect.stringContaining('only once') },
+        });
+      }
+    },
+  );
+
   it('returns error responses for over-budget tool calls', async () => {
     const messages: Message[] = [{ role: 'user', content: 'Test query' }];
     const onTextChunk = vi.fn();

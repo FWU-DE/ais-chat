@@ -50,6 +50,11 @@ vi.mock('./tools/jsxgraph-tool', () => ({
   createPlotActivity: { createStep: vi.fn() },
 }));
 
+vi.mock('./tools/generate-image-tool', () => ({
+  buildGenerateImageTool: vi.fn(),
+  generateImageActivity: { createStep: vi.fn() },
+}));
+
 vi.mock('./tools/list-models-tool', () => ({
   buildListModelsTool: mocks.buildListModelsToolMock,
   listModelsActivity: { createStep: vi.fn() },

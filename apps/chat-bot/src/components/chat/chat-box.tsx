@@ -14,6 +14,7 @@ import { cn } from '@/utils/tailwind';
 
 import useBreakpoints from '../hooks/use-breakpoints';
 import { AiActivityPanel } from './activity/ai-activity';
+import { ChatImage } from './chat-image';
 import DisplayFileAttachment from './display-file-attachment';
 import { GeneratedDocumentAttachment } from './document/generated-document-attachment';
 import MarkdownDisplay from './markdown-display';
@@ -259,7 +260,12 @@ export function ChatBox({
 
   const messageContent = (
     <PlotStreamingContext.Provider value={status === 'streaming' && isLastNonUser}>
-      <MarkdownDisplay contentRef={markdownRef}>{message.content}</MarkdownDisplay>
+      <MarkdownDisplay
+        contentRef={markdownRef}
+        renderImage={message.role === 'assistant' ? ChatImage : undefined}
+      >
+        {message.content}
+      </MarkdownDisplay>
       <SelectionBarrier />
     </PlotStreamingContext.Provider>
   );

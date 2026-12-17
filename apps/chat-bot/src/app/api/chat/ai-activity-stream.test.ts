@@ -99,4 +99,24 @@ describe('createAiActivityStream', () => {
 
     expect(decodeUpdates(updates)).toEqual([]);
   });
+
+  it('publishes parallel tool steps only after their own results, preserving call order', () => {
+    const updates: string[] = [];
+    const activity = createAiActivityStream((update) => updates.push(update));
+    const secondCall = { ...toolCall, id: 'call-2' };
+    activity.onToolCalls([toolCall, secondCall]);
+    activity.onToolResult({ toolCallId: secondCall.id, result: { result: '42' } as ToolResult });
+
+    const completedStep = { kind: 'tool', id: secondCall.id, tool: 'math_calculate', result: '42' };
+    expect(decodeUpdates(updates)).toEqual([{ type: 'ai_activity', steps: [completedStep] }]);
+
+    activity.onToolResult({ toolCallId: toolCall.id, result: { error: 'Calculation failed' } });
+    expect(decodeUpdates(updates).at(-1)).toEqual({
+      type: 'ai_activity',
+      steps: [
+        { kind: 'tool', id: toolCall.id, tool: 'math_calculate', failed: true },
+        completedStep,
+      ],
+    });
+  });
 });

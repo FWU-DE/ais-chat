@@ -1,8 +1,8 @@
 import 'katex/dist/katex.min.css';
 
 import katex from 'katex';
-import type { Ref } from 'react';
-import Markdown, { type Components } from 'react-markdown';
+import { type Ref, useMemo } from 'react';
+import Markdown, { type Components, defaultUrlTransform, type Options } from 'react-markdown';
 import RehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import RemarkMathPlugin from 'remark-math-extended';
@@ -17,6 +17,7 @@ type MarkdownDisplayProps = {
   children: string;
   className?: string;
   contentRef?: Ref<HTMLDivElement>;
+  renderImage?: Components['img'];
   /** Per-element Tailwind class overrides, merged over the default styles. */
   elementClassName?: { [Key in keyof Components]?: string };
 };
@@ -25,28 +26,29 @@ const KATEX_RENDER_OPTIONS = {
   strict: false,
 };
 
+// react-markdown's default transform drops the `attachment:` scheme of conversation images.
+const transformImageUrl = (url: string, key: string) =>
+  key === 'src' && url.startsWith('attachment://') ? url : defaultUrlTransform(url);
+
 export default function MarkdownDisplay({
   children,
   className,
   contentRef,
+  renderImage,
   elementClassName,
 }: MarkdownDisplayProps) {
   // remove the top-padding for the immediate sibling element following an hr to ensure the hr has symmetric top/bottom padding
   const removeTopPaddingAfterHrClass = '[&>hr+*]:pt-0';
 
-  return (
-    <div
-      ref={contentRef}
-      className={cn(
-        'w-full min-w-0 wrap-break-word text-base',
-        removeTopPaddingAfterHrClass,
-        className,
-      )}
-    >
-      <Markdown
-        remarkPlugins={[RemarkMathPlugin, remarkGfm]}
-        rehypePlugins={[[RehypeKatex, KATEX_RENDER_OPTIONS], rehypeJsxGraphPlot]}
-        components={{
+  const options = useMemo(
+    // Stable renderers keep images mounted while the rest of the answer streams.
+    (): Options => {
+      return {
+        remarkPlugins: [RemarkMathPlugin, remarkGfm],
+        rehypePlugins: [[RehypeKatex, KATEX_RENDER_OPTIONS], rehypeJsxGraphPlot],
+        urlTransform: renderImage ? transformImageUrl : defaultUrlTransform,
+        components: {
+          ...(renderImage && { img: renderImage }),
           // eslint-disable-next-line @typescript-eslint/no-unused-vars
           h1({ children, className, node, ...props }) {
             return (
@@ -280,10 +282,22 @@ export default function MarkdownDisplay({
           },
           code: MarkdownCode,
           [JSXGRAPH_PLOT_HNAME]: JsxGraphPlotElement,
-        }}
-      >
-        {children}
-      </Markdown>
+        },
+      };
+    },
+    [elementClassName, renderImage],
+  );
+
+  return (
+    <div
+      ref={contentRef}
+      className={cn(
+        'w-full min-w-0 wrap-break-word text-base',
+        removeTopPaddingAfterHrClass,
+        className,
+      )}
+    >
+      <Markdown {...options}>{children}</Markdown>
     </div>
   );
 }

@@ -19,7 +19,7 @@ import { env as imageAttachmentEnv } from './image-attachment-env';
 export type FileWithConversationMessageId = FileModel & { conversationMessageId?: string };
 
 /**
- * Adds attachment metadata to copies of user messages before they are sent to the model.
+ * Adds attachment metadata to copies of user and assistant messages before they are sent to the model.
  * The original messages remain unchanged, and files without a matching message are ignored.
  */
 export function annotateMessageAttachmentNames(
@@ -37,9 +37,9 @@ export function annotateMessageAttachmentNames(
     filesByMessageId.set(file.conversationMessageId, attachedFiles);
   }
 
-  // Add each group of filenames to a copy of its matching user message.
+  // Add each group of filenames to a copy of its matching message.
   return messages.map((message) => {
-    if (message.role !== 'user') {
+    if (message.role !== 'user' && message.role !== 'assistant') {
       return message;
     }
     const attachedFiles = filesByMessageId.get(message.id);

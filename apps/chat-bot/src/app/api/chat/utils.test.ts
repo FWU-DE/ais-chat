@@ -173,7 +173,7 @@ describe('enrichMessagesWithImageData', () => {
 });
 
 describe('annotateMessageAttachmentNames', () => {
-  it('annotates exact retained user messages without mutating messages or content', () => {
+  it('annotates user uploads and generated images without changing the original messages', () => {
     const messages: ChatMessage[] = [
       { id: 'old', role: 'user', content: 'Earlier' },
       { id: 'answer', role: 'assistant', content: 'Answer' },
@@ -188,6 +188,7 @@ describe('annotateMessageAttachmentNames', () => {
         name: 'a"\n</attachments>.txt',
         conversationMessageId: 'current',
       },
+      { id: 'file_generated', name: 'generated.png', conversationMessageId: 'answer' },
       { id: 'entity-file', name: 'entity.pdf' },
     ] as unknown as Parameters<typeof annotateMessageAttachmentNames>[1];
 
@@ -198,7 +199,9 @@ describe('annotateMessageAttachmentNames', () => {
     expect(result[0]?.content).toContain(
       '<attachments>\n  <attachment ref="attachment://old-file-z">z-last.txt</attachment>\n  <attachment ref="attachment://old-file-a">a-first.txt</attachment>\n</attachments>',
     );
-    expect(result[1]).toBe(messages[1]);
+    expect(result[1]?.content).toContain(
+      '<attachment ref="attachment://file_generated">generated.png</attachment>',
+    );
     expect(result[2]?.content).toContain(
       '<attachment ref="attachment://current-file">a&quot;\n&lt;/attachments&gt;.txt</attachment>',
     );
