@@ -167,3 +167,70 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - Closing the dialog during context generation cancels it in the backend if possible. Otherwise it finishes, but the result is not saved.
 - Errors use fixed toasts: `common.rate-limit-error` for a used-up budget, "Keine aktiven Chats in den letzten 90 Tagen gefunden" when there is nothing to generate from, and `common.generic-error` for everything else.
 - Monitoring: a counter for context generations (success/failure). The number of teachers with an active personal context per federal state is not a metric: a Grafana dashboard outside the application reads it from the App DB, where the context toggle is stored with the user and the user's federal state. Switching the context toggle is not counted separately. The generation counter only counts generations that called the model, once per generation, by the result of the generation, not of saving. A generation cancelled before the model returned a response is not counted, so cancelling doesn't distort the error rate. The metric has no user identifiers.
+
+## Plan
+
+Storage: the personal context is stored in the existing App DB table `user_settings`, in the `settings` jsonb under the parent key `personalContext` with the keys `isEnabled` (boolean) and `content` (string, at most 20,000 characters). No migration is needed. A missing `personalContext` means "off and empty" (AC-4). The Grafana dashboard reads `settings->'personalContext'->>'isEnabled'` joined with `user_entity.federal_state_id`.
+
+`dbUpsertUserSettings` merges with `settings || $json`, which is a shallow merge: writing `personalContext` replaces the whole object. So `personalContext` is always written as a whole (both keys), and only by its own action. The general settings keep their save-on-close behavior and must never write `personalContext`, otherwise a stale copy in the dialog draft could overwrite an autosaved text.
+
+Generation uses a server action (repository rule). Server actions can't be cancelled, so a generation always finishes, even when the teacher closes the dialog. The action only returns the suggestion and never writes it to the database. The client puts it into the field and saves it with the normal autosave. When the dialog is closed or the section unmounted, the client ignores the result, so nothing is saved (AC-31). The call is billed to the federal state's API key; it is not counted in the teacher's budget (AC-32).
+
+### PR 1: Personal context in the settings and in the general chat
+
+- [ ] T1 — Feature toggle, settings schema and save/load actions.
+  - Depends on: None.
+  - Touches: `packages/shared/src/db/schema.ts` (`isPersonalContextEnabled` in `federalStateFeatureTogglesSchema`; `personalContext: { isEnabled: boolean, content: string max 20,000 }` optional in `userSettingsSchema`), `packages/shared/src/users/user-settings-service.ts` (`getPersonalContext`, `updatePersonalContext` writing the whole `personalContext` object, `ForbiddenError` when the feature toggle is off; `updateUserSettings` drops `personalContext` from its input), `apps/chat-bot/src/app/(authed)/(chat-bot)/actions.ts` (`getPersonalContextAction`, `updatePersonalContextAction` with `requireAuth` + `runServerAction`; `updateUserSettingsAction` no longer accepts `personalContext`), `apps/chat-bot/src/server-action-names.ts`, `apps/chat-bot/src/app/(authed)/(chat-bot)/layout.tsx` (remove `personalContext` before passing the settings to `UserSettingsProvider`, so the text isn't sent on every page load), admin checkbox in `apps/admin/src/app/ais-chat-app/federal-states/[federalStateId]/FederalStateDetailView.tsx`, `apps/chat-bot/e2e/tests/isolated/user-access.test.ts` (`featureToggleDefaults`).
+  - Covers: AC-2 (server side), AC-4, AC-6 (storage), AC-9 (server validation); access control and data model requirements.
+  - Verify: `pnpm --filter @ais-chat/shared test` with new tests: default without `personalContext`; > 20,000 characters rejected; rejected when the feature toggle is off; saving the personal context keeps `defaultSpeechVoice`/`defaultIsSpeechOnly`; saving the general settings keeps `personalContext`; the provider settings contain no `personalContext`.
+
+- [ ] T2 — Settings dialog with navigation and the "Persönlicher Kontext" section.
+  - Depends on: T1.
+  - Touches: `apps/chat-bot/src/components/settings/settings-dialog.tsx` (split into `general-settings-section.tsx` and `personal-context-section.tsx` in the same folder), `apps/chat-bot/messages/de.json` (`settings.*`). Reuses `useFormAutosave` (`apps/chat-bot/src/hooks/use-form-autosave.ts`), `CustomChatFormState` for the save status, `Switch`, `Textarea` (`maxLength`, `maxLengthErrorMessage`, character count) and `InfoTooltip` from `@ui`. Navigation is a small vertical list of buttons (`aria-current`), horizontal on small screens; there is no tabs component in `@ui`, and `Sidebar` needs its own provider.
+  - Behavior: "Allgemein" keeps its draft and save-on-close behavior. The personal context is loaded with `getPersonalContextAction` when the section opens, and autosaved on toggle change and on blur/after typing. On close, a pending save is flushed; if it fails, the dialog still closes and `settings.toasts.save-error` is shown. No navigation and no section without the feature toggle (`useFederalState()`). The "Kontext generieren" button is added in T5.
+  - Covers: AC-1 (without the button), AC-2 (UI), AC-3, AC-6, AC-7, AC-8 (field), AC-9, AC-10, AC-11, AC-12, AC-13; accessibility and responsiveness requirements.
+  - Verify: unit tests for the section (placeholder, limit, save status, close with a failed save); new e2e test `apps/chat-bot/e2e/tests/settings/personal-context.test.ts`: toggle and text are saved automatically and survive a reload; changing the voice in "Allgemein" and the text in "Persönlicher Kontext" in one session keeps both; section hidden without the feature toggle; manual check on a mobile viewport and with the keyboard.
+
+- [ ] T3 — Use the personal context in the general chat.
+  - Depends on: T1.
+  - Touches: `apps/chat-bot/src/app/api/chat/chat-service.ts` (load the personal context with `getPersonalContext` only when there is no character, learning scenario or assistant and the feature toggle is on), `apps/chat-bot/src/app/api/chat/system-prompt.ts` (optional `personalContext` for `constructChatSystemPrompt`, appended only in `constructAisChatSystemPrompt`, marked as information from the teacher), new `apps/chat-bot/src/app/api/chat/system-prompt.test.ts`, `apps/chat-bot/src/app/api/chat/chat-service.test.ts`.
+  - Shared chats (`character-chat-service.ts`, `learning-scenario-chat-service.ts`) and image generation use other code paths and stay unchanged; the help assistant is an assistant and is excluded by the same check.
+  - Covers: AC-5, AC-14, AC-15, AC-16, AC-17, AC-18, AC-33.
+  - Verify: unit tests: the section is in the prompt only with feature toggle on, context toggle on and non-blank text; negative cases for each condition, for assistant, character, learning scenario and help assistant; the personal context is loaded per message (no caching). E2E with `MOCK_LLM_COMMANDS.RETURN_SYSTEM_PROMPT`: the text appears in a general chat after activation and disappears after deactivation in the same chat.
+
+- [ ] T4 — Documentation for PR 1.
+  - Depends on: T1, T3.
+  - Touches: `docs/05-domain-model.md` (`personalContext` in user settings), `docs/06-runtime-view.md` (chat message: load personal context), `docs/09-glossary.md` (personal context, general chat).
+  - Covers: documentation impact.
+  - Verify: `pnpm format`; review.
+
+### PR 2: Context generation
+
+- [ ] T5 — Generation service, server action and "Kontext generieren" button.
+  - Depends on: PR 1.
+  - Touches:
+    - `packages/shared/src/db/functions/personal-context.ts`: `dbGetUserMessagesForPersonalContext` (own non-deleted conversations of type `chat`, `created_at` within 90 days, no character or learning scenario, no assistant or an assistant other than `HELP_MODE_ASSISTANT_ID`; only non-deleted messages with role `user`; most recently started conversation first).
+    - `packages/shared/src/personal-context/personal-context-generation-service.ts`: feature toggle check; budget check with `userHasReachedTokenPointsLimit` → `TokenPointsExceededError`; empty case (no conversations and blank text) → own business error, model not called; input limited to a character budget, newest conversations first, cutting whole conversations; prompt with the current text (to keep), the 20,000 character limit and the content rules of AC-23; `getAuxiliaryModel` + `generateTextWithBilling`, no `dbInsertConversationUsage`; one shortening retry when the output is too long, then error. Returns the suggestion and never writes it.
+    - `packages/shared/src/metrics/personal-context-meter.ts`: counter `personal_context_generation_total` with attribute `status` (`success`/`error`), following `web-scraper-meter.ts`; incremented once per generation after the model was called.
+    - `apps/chat-bot/src/app/(authed)/(chat-bot)/actions.ts`: `generatePersonalContextAction` with `requireAuth` + `runServerAction`; the current text is passed from the field so unsaved edits are included. `apps/chat-bot/src/error/get-error-message-by-type.ts` (or the section) maps the "no chats" error to its toast.
+    - `apps/chat-bot/src/components/settings/personal-context-section.tsx`: button with loading state, field disabled while running; result ignored when the section was unmounted or the dialog closed; on success the text replaces the field, is autosaved, and the toast "Persönlicher Kontext wurde generiert" is shown; error toasts `common.rate-limit-error`, "Keine aktiven Chats in den letzten 90 Tagen gefunden", `common.generic-error`. `de.json` keys for the button, tooltip, success toast and "no chats" toast.
+  - Covers: AC-1 (button), AC-8 (button), AC-19 to AC-32, AC-34.
+  - Verify: unit tests for the DB query filters (including a conversation started > 90 days ago with recent messages, help assistant, character, learning scenario, image generation, deleted conversations, assistant answers), the input budget order, the empty case and budget case without a model call, the retry (none / once / still too long), that the service never writes settings, the metric cases of AC-34, and the error mapping. Component test: a result that arrives after the dialog was closed is not saved. E2E: click → loading state and disabled field → text replaced → toast, with the mock LLM as auxiliary model where the seed allows it. Manual: closing the dialog during generation; metric visible in local Grafana (`devops/docker/monitoring.yml`).
+
+- [ ] T6 — Documentation for PR 2.
+  - Depends on: T5.
+  - Touches: `docs/concepts/observability.md` (new metric), `docs/06-runtime-view.md` (context generation flow), optionally a short `docs/concepts/personal-context.md` linked in `docs/concepts/README.md`.
+  - Covers: documentation impact.
+  - Verify: `pnpm format`; review.
+
+Merge order: PR 1, then PR 2. The feature toggle stays off in all federal states until PR 2 is merged, so teachers never see a section without the button.
+
+Quality gates for every task: `pnpm format && pnpm lint && pnpm check-types && pnpm test`, checking exit codes.
+
+### Risks
+
+- The auxiliary model (default `gpt-4o-mini`) may ignore the length limit or drop parts of the existing text more often than a strong model; the retry and the generic error cover the length, the prompt and a manual check cover the content.
+- Chat history can be large. The input budget keeps the request within the model's context window; older conversations are dropped first.
+- The shallow jsonb merge: any code path that writes the full settings object with a stale `personalContext` would overwrite the text. T1 keeps `personalContext` out of the general settings action and the provider, and tests both directions.
+- Generations can't be cancelled, so a closed dialog still costs a full generation on the federal state's API key. AC-31 allows this.
+- The 20,000-character text is part of the `user_settings` row, which the character, assistant and learning scenario services read when creating an entity. That's a small extra read, not sent to the browser.
