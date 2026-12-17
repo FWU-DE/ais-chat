@@ -26,13 +26,13 @@ import { Button } from '@ui/components/button';
 import { LabelTooltip } from '@ui/components/tooltip';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import LogoWithName from '@/assets/logo-with-name.svg';
+import { useRestoreFocusOnToggle } from '@/components/hooks/use-restore-focus-on-toggle';
 
 import { AppMenuItem } from './app-menu-item';
 import { ChatHistory } from './chat-history';
-import { isSidebarFocusLost } from './collapsible-sidebar';
 type AppSidebarProps = {
   federalState: FederalStateModel;
   user: UserModel;
@@ -43,18 +43,13 @@ export function AppSidebar({ federalState, user }: AppSidebarProps) {
   const t = useTranslations('sidebar');
   const [sidebarContentEl, setSidebarContentEl] = useState<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const wasOpenRef = useRef(open);
 
-  // The header toggle button disappears when the sidebar opens. Continue with the focus at the
-  // start of the sidebar instead of letting the browser drop it somewhere in the page.
-  // On mobile the sheet dialog manages the focus itself.
-  useEffect(() => {
-    const wasOpen = wasOpenRef.current;
-    wasOpenRef.current = open;
-    if (!isMobile && !wasOpen && open && isSidebarFocusLost()) {
-      closeButtonRef.current?.focus();
-    }
-  }, [open, isMobile]);
+  useRestoreFocusOnToggle({
+    ref: closeButtonRef,
+    isOpen: open,
+    focusWhenOpen: true,
+    enabled: !isMobile,
+  });
 
   return (
     <Sidebar>

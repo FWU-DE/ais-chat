@@ -71,7 +71,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         >
           <Toast.Title className="flex flex-1 items-center gap-4 py-6 pl-6 text-dark-gray">
             {type === 'success' && (
-              <CheckIcon className="w-10 h-10 shrink-0 text-[#02A59B]" aria-hidden="true" />
+              <CheckIcon className="w-10 h-10 shrink-0 text-success" aria-hidden="true" />
             )}
             {type === 'error' && (
               <DangerIcon className="w-10 h-10 shrink-0 text-coral" aria-hidden="true" />

@@ -44,7 +44,6 @@ export function HeaderMainMenuItem({
       <span className="min-w-0 wrap-break-word line-clamp-2" data-testid={selectedMenuItemTestId}>
         {triggerLabel}
       </span>
-      {/* Not aria-hidden: its label "energy efficient model" is part of the trigger's name */}
       {isGreen && <GreenLeafIcon />}
       {isNew && <NewBadge />}
       {isDropdownEnabled && <CaretDownIcon aria-hidden="true" className="shrink-0" />}

@@ -6,37 +6,18 @@ import { Button } from '@ui/components/button';
 import { LabelTooltip } from '@ui/components/tooltip';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 
-/**
- * Returns true when the keyboard focus got lost, e.g. because the focused toggle button was
- * removed from the DOM or the sidebar it was in became inert.
- */
-export function isSidebarFocusLost() {
-  const activeElement = document.activeElement;
-  return (
-    activeElement === null ||
-    activeElement === document.body ||
-    activeElement.closest('[data-slot="sidebar-container"][inert]') !== null
-  );
-}
+import { useRestoreFocusOnToggle } from '@/components/hooks/use-restore-focus-on-toggle';
 
 export function ToggleSidebarButton({ forceVisibility = false }: { forceVisibility?: boolean }) {
   const { toggleSidebar, open, isMobile, openMobile } = useSidebar();
   const isOpen = isMobile ? openMobile : open;
   const t = useTranslations('common');
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const wasOpenRef = useRef(isOpen);
 
-  // Move the focus back to this button after the sidebar was closed,
-  // otherwise keyboard users would continue at the start of the page.
-  useEffect(() => {
-    const wasOpen = wasOpenRef.current;
-    wasOpenRef.current = isOpen;
-    if (wasOpen && !isOpen && isSidebarFocusLost()) {
-      buttonRef.current?.focus();
-    }
-  }, [isOpen]);
+  // Move the focus back to this button after the sidebar was closed
+  useRestoreFocusOnToggle({ ref: buttonRef, isOpen, focusWhenOpen: false });
 
   if (isOpen && !forceVisibility) return null;
 

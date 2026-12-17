@@ -149,9 +149,14 @@
     color: var(--color-gray-700);
     border-color: var(--color-gray-300);
   }
+
   button:not(:disabled),
   [role='button']:not(:disabled) {
     cursor: pointer;
+  }
+
+  a:focus-visible {
+    @apply rounded-lg outline-none ring-3 ring-ring/50;
   }
 }
 
