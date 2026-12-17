@@ -102,6 +102,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - Given the model is not called, for example in the cases of AC-28 and AC-29, the counter is not incremented.
   - Given the final output is valid, the status is success. This includes output that only became valid after the shortening retry (AC-26) and a generation that finished after the dialog was closed (AC-31).
   - Given any error occurs during the generation, including output that is still too long after the shortening retry, the status is error.
+  - Given the generation is cancelled after the dialog was closed (AC-31) before the model returns a response, the counter is not incremented.
   - A shortening retry is not counted separately.
   - Saving the generated text has no effect on the counter: a valid output that fails to save still counts as success.
 - AC-35: A metric shows the current number of teachers with an active personal context per federal state, and it can be displayed in Grafana.
@@ -141,7 +142,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - Unit tests: closing the dialog during generation aborts the call when possible and never saves the result; a call that finishes is still charged.
   - Unit tests: the limit is part of the prompt; output within the limit needs no retry; output that is too long triggers exactly one shortening retry; a retry within the limit is saved; a retry that is still too long shows the generic error, saves nothing and charges both calls.
   - E2E: toggle and free text are saved automatically and survive reload; generation shows the loading state, replaces the text and shows the toast.
-  - Unit tests: the generation counter is not incremented when the model is not called; it is incremented once with success for a valid output, also after a retry, after the dialog was closed and when saving fails; it is incremented once with error for a model error and for output that is still too long.
+  - Unit tests: the generation counter is not incremented when the model is not called; it is incremented once with success for a valid output, also after a retry, after the dialog was closed and when saving fails; it is incremented once with error for a model error and for output that is still too long; it is not incremented for a generation cancelled before the model returned a response.
   - Manual check: the metrics appear in local Grafana.
 - **Documentation impact:**
   - Update the [architecture docs](../docs/README.md): the domain model (user settings), the chat runtime flow (system prompt) and the glossary (personal context).
@@ -165,4 +166,4 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - When there is nothing to generate from, the budget is used up or generation fails, the button stays active and a toast explains the reason. The text stays unchanged.
 - Closing the dialog during context generation cancels it in the backend if possible. Otherwise it finishes and is charged, but the result is not saved.
 - Errors use fixed toasts: `common.rate-limit-error` for a used-up budget, "Keine aktiven Chats in den letzten 90 Tagen gefunden" when there is nothing to generate from, and `common.generic-error` for everything else.
-- Monitoring: a counter for context generations (success/failure) and the number of teachers with an active personal context per federal state. Switching the context toggle is not counted separately. The generation counter only counts generations that called the model, once per generation, by the result of the generation, not of saving. No user identifiers.
+- Monitoring: a counter for context generations (success/failure) and the number of teachers with an active personal context per federal state. Switching the context toggle is not counted separately. The generation counter only counts generations that called the model, once per generation, by the result of the generation, not of saving. A generation cancelled before the model returned a response is not counted, so cancelling doesn't distort the error rate. No user identifiers.
