@@ -196,16 +196,24 @@ export async function dbInsertSharedChatContentBatch(
     });
 }
 
-export async function dbGetSharedChatFileConversationIds(fileIds: string[]) {
+export async function dbGetMappedSharedChatFileIds({
+  conversationId,
+  fileIds,
+}: {
+  conversationId: string;
+  fileIds: string[];
+}) {
   if (fileIds.length === 0) return [];
 
   return db
-    .selectDistinct({
-      fileId: SharedChatConversationMessageFileMappingTable.fileId,
-      conversationId: SharedChatConversationMessageFileMappingTable.conversationId,
-    })
+    .select({ fileId: SharedChatConversationMessageFileMappingTable.fileId })
     .from(SharedChatConversationMessageFileMappingTable)
-    .where(inArray(SharedChatConversationMessageFileMappingTable.fileId, fileIds));
+    .where(
+      and(
+        eq(SharedChatConversationMessageFileMappingTable.conversationId, conversationId),
+        inArray(SharedChatConversationMessageFileMappingTable.fileId, fileIds),
+      ),
+    );
 }
 
 /**

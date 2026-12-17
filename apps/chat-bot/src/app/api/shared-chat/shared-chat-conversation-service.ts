@@ -7,16 +7,16 @@ import {
   dbGetSharedChatConversation,
   dbGetSharedChatConversationMessageFileIds,
   dbGetSharedChatConversationMessages,
-  dbGetSharedChatFileConversationIds,
   dbInsertSharedChatContent,
   dbInsertSharedChatContentBatch,
 } from '@shared/db/functions/shared-chat-conversation';
 import { ForbiddenError, InvalidArgumentError } from '@shared/error';
-import { verify } from '@shared/shared-chat';
 import { isToolRelatedMessage } from '@shared/utils/tool-related-message';
 
 import type { ChatMessage } from '@/types/chat';
 import { getActivitySteps } from '@/utils/chat/messages';
+
+import { verifySharedChatFileAccess } from './shared-chat-file-service';
 
 type SharedChatFile = { id: string; name: string; type: string; size: number };
 
@@ -128,15 +128,7 @@ export async function prepareSharedChatConversation({
     if (uploadedFiles.length !== currentFileIds.length) {
       throw new ForbiddenError('Not authorized to access this file');
     }
-    verify.filesDoNotBelongToAnyUser(uploadedFiles);
-    const mappedHere = new Set(
-      (await dbGetSharedChatFileConversationIds(currentFileIds))
-        .filter((mapping) => mapping.conversationId === sharedSessionId)
-        .map((mapping) => mapping.fileId),
-    );
-    if (currentFileIds.some((fileId) => !mappedHere.has(fileId))) {
-      throw new ForbiddenError('Not authorized to access this file');
-    }
+    await verifySharedChatFileAccess(uploadedFiles, sharedSessionId);
   }
 
   const { previousMessages, userMessageOrderNumber } = await prepareSharedChatMessageForProcessing({

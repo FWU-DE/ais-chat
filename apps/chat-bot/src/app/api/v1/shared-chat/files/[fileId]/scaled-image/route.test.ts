@@ -17,8 +17,8 @@ vi.mock('@/app/api/file-operations/scaled-image-service', () => ({
 import { GET } from './route';
 
 const params = Promise.resolve({ fileId: 'file-1' });
-const validQuery =
-  '?inviteCode=invite-1&entityType=character&entityId=character-1&sharedSessionId=session-1&width=100&height=200';
+const sharedSessionId = '14b32860-fdf5-4dbf-8db7-9c84686e8a7b';
+const validQuery = `?inviteCode=invite-1&entityType=character&entityId=character-1&sharedSessionId=${sharedSessionId}&width=100&height=200`;
 
 function buildRequest(searchParams: string) {
   return new NextRequest(
@@ -46,7 +46,7 @@ describe('GET /api/v1/shared-chat/files/[fileId]/scaled-image', () => {
       inviteCode: 'invite-1',
       entityType: 'character',
       entityId: 'character-1',
-      sharedSessionId: 'session-1',
+      sharedSessionId,
       fileId: 'file-1',
       width: 100,
       height: 200,

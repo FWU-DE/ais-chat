@@ -17,6 +17,7 @@ export const sharedChatUploadFormSchema = sharedChatCommonRequestSchema.extend({
 });
 
 export const sharedChatImageRequestSchema = sharedChatCommonRequestSchema.extend({
+  sharedSessionId: z.uuid(),
   fileId: requiredNonEmptyString('fileId is required'),
   width: z.coerce.number().int().positive().max(MAX_SCALED_IMAGE_DIMENSION),
   height: z.coerce.number().int().positive().max(MAX_SCALED_IMAGE_DIMENSION),
