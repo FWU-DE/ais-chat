@@ -93,9 +93,10 @@ describe('generateImageWithBilling', () => {
     });
   });
 
-  it('does not bill a result arriving after the request was cancelled', async () => {
+  it('bills a generated image even if the request was cancelled', async () => {
     const controller = new AbortController();
     mockGetImageModelById.mockResolvedValue(mockModel);
+    mockBillImageGenerationUsageToApiKey.mockResolvedValue(50);
     mockGenerateImage.mockImplementationOnce(async () => {
       controller.abort(new Error('Chat timed out'));
       return mockImageResponse;
@@ -106,8 +107,12 @@ describe('generateImageWithBilling', () => {
         size: 'auto',
         signal: controller.signal,
       }),
-    ).rejects.toThrow('Chat timed out');
-    expect(mockBillImageGenerationUsageToApiKey).not.toHaveBeenCalled();
+    ).resolves.toMatchObject({ data: mockImageResponse.data, priceInCents: 50 });
+    expect(mockBillImageGenerationUsageToApiKey).toHaveBeenCalledWith(
+      'api-key-123',
+      mockModel,
+      mockImageResponse.usage,
+    );
   });
 
   it('does not bill a provider response with no image data', async () => {

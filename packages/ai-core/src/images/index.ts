@@ -48,7 +48,6 @@ export async function generateImageWithBilling(
 
     options?.signal?.throwIfAborted();
     const imageResponse = await generateImage(model, prompt, options);
-    options?.signal?.throwIfAborted();
 
     if (!imageResponse.data[0]) {
       throw new Error('No image data received from provider');
