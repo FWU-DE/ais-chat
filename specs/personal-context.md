@@ -83,7 +83,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - AC-23: The suggestion contains only information about the teacher, their teaching situation and preferences. It contains no preferred characters, assistants or learning scenarios and no usage information such as online times.
 - AC-24: While the context generation runs, the button shows a loading state and the free text field is disabled.
 - AC-25: Given the context generation succeeds, the suggestion replaces the content of the free text field, is saved automatically, and a toast shows "Persönlicher Kontext wurde generiert".
-- AC-26: The suggestion is at most 20,000 characters long.
+- AC-26: The suggestion is at most 20,000 characters long. The model is told this limit. Given the model's output is longer than 20,000 characters, the output is passed to the model once more with the instruction to shorten it to at most 20,000 characters. Given the shortened output is still longer than 20,000 characters, the free text stays unchanged and a toast shows the text of `common.generic-error`. Output that is too long is never cut off or saved.
 - AC-27: After the context generation, the teacher can edit or delete the generated text like manually entered text.
 - AC-28: Given no general chats or assistant chats were started in the last 90 days and the free text is empty, the free text stays unchanged and a toast shows "Keine aktiven Chats in den letzten 90 Tagen gefunden". Nothing is charged.
 - AC-29: Given the teacher's budget is used up, the free text stays unchanged and a toast shows the text of `common.rate-limit-error`. Nothing is generated.
@@ -93,7 +93,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 
 ### Costs
 
-- AC-32: A context generation uses the strong auxiliary model of the federal state. Its tokens are charged to the federal state's API key and counted in the teacher's budget, and appear in the teacher's usage.
+- AC-32: A context generation uses the strong auxiliary model of the federal state. Its tokens, including those of a shortening retry (AC-26), are charged to the federal state's API key and counted in the teacher's budget, and appear in the teacher's usage. This also applies when the generation fails because the output is still too long.
 - AC-33: Using the personal context in a general chat is charged as part of the normal chat request, as with any other part of the prompt.
 
 ### Monitoring
@@ -134,7 +134,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - Unit tests: selection of conversations for context generation (started within 90 days, including a chat started earlier with recent messages as a negative case, only general chats and assistant chats, only user messages, most recently started first), and the empty case.
   - Unit tests: billing of context generation, no billing on the empty case or on budget exhaustion.
   - Unit tests: closing the dialog during generation aborts the call when possible and never saves the result; a call that finishes is still charged.
-  - Unit tests: length limit of the suggestion.
+  - Unit tests: the limit is part of the prompt; output within the limit needs no retry; output that is too long triggers exactly one shortening retry; a retry within the limit is saved; a retry that is still too long shows the generic error, saves nothing and charges both calls.
   - E2E: toggle and free text are saved automatically and survive reload; generation shows the loading state, replaces the text and shows the toast.
   - Manual check: the metrics appear in local Grafana.
 - **Documentation impact:**
@@ -155,6 +155,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - Generation may be used while the context toggle is off, and does not switch it on.
 - The basis for context generation is the current free text (weighted strongly) and the teacher's own messages in general chats and assistant chats started in the last 90 days, most recently started first. The 90 days are measured from the start of the chat, not its latest message. Characters, learning scenarios, the help assistant and the LLM's answers are excluded because role play, student tasks or AI text would distort the information about the teacher.
 - Context generation uses the strong auxiliary model and is charged to the teacher's budget.
+- The 20,000 character limit is given to the model. Output that is too long gets exactly one shortening retry; if it is still too long, the generation fails with the generic error. Output is never cut off, so the teacher never gets an incomplete context.
 - When there is nothing to generate from, the budget is used up or generation fails, the button stays active and a toast explains the reason. The text stays unchanged.
 - Closing the dialog during context generation cancels it in the backend if possible. Otherwise it finishes and is charged, but the result is not saved.
 - Errors use fixed toasts: `common.rate-limit-error` for a used-up budget, "Keine aktiven Chats in den letzten 90 Tagen gefunden" when there is nothing to generate from, and `common.generic-error` for everything else.
