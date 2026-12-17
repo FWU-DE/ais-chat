@@ -47,6 +47,7 @@ describe('constructToolGuidelines', () => {
 
     expect(guidelines).toContain('![Description](attachment://...)');
     expect(guidelines).toContain('<img src="attachment://..." alt="Description">');
+    expect(guidelines).toContain('attachment://<fileId>');
     expect(guidelines).toContain('$...$');
   });
 

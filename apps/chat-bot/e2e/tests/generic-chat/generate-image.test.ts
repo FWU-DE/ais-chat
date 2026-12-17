@@ -60,13 +60,18 @@ test(
   },
 );
 
-async function expectWordDownloadWithImage(page: Page, button: Locator) {
+async function readDownload(page: Page, button: Locator) {
   const downloading = page.waitForEvent('download');
   await button.click();
   const download = await downloading;
-  expect(download.suggestedFilename()).toMatch(/\.docx$/);
+  return { name: download.suggestedFilename(), bytes: await readFile(await download.path()) };
+}
 
-  const zip = await JSZip.loadAsync(await readFile(await download.path()));
+async function expectWordDownloadWithImage(page: Page, button: Locator) {
+  const { name, bytes } = await readDownload(page, button);
+  expect(name).toMatch(/\.docx$/);
+
+  const zip = await JSZip.loadAsync(bytes);
   expect(zip.file(/^word\/media\/[^/]+\.png$/)).toHaveLength(1);
   expect(await zip.file('word/document.xml')?.async('text')).toContain('<w:drawing>');
 }
@@ -116,3 +121,40 @@ test(
     await deleteChat(page, path.basename(page.url()));
   },
 );
+
+for (const format of ['docx', 'pdf'] as const) {
+  test(
+    `embeds a stored chat image in a generated ${format} on the next turn`,
+    { tag: '@smoke' },
+    async ({ page }) => {
+      await generateImageInChat(page);
+      const conversationId = path.basename(page.url());
+      const files = await dbGetAllFileIdByConversationId(conversationId);
+      expect(files).toMatchObject([{ metadata: { generatedImage: true } }]);
+      const image = files[0]!;
+
+      await sendMessage(
+        page,
+        MOCK_LLM_COMMANDS.CALL_TOOL('generate_document', {
+          format,
+          title: 'Bildtest',
+          content: `# Bildtest\n\n![Waldbild](attachment://${image.id})`,
+        }),
+      );
+      const name = `Bildtest.${format}`;
+      const button = page.getByRole('button', { name: `${name} herunterladen` });
+      if (format === 'docx') {
+        await expectWordDownloadWithImage(page, button);
+      } else {
+        const download = await readDownload(page, button);
+        expect(download.name).toBe(name);
+        const pdf = download.bytes.toString('latin1');
+        expect(pdf).toMatch(/^%PDF-/);
+        // Chromium writes the image as a PDF image object and preserves its alt text in the tagged PDF.
+        expect(pdf).toMatch(/\/Subtype\s*\/Image\b/);
+        expect(pdf).toContain('/Alt (Waldbild)');
+      }
+      await deleteChat(page, conversationId);
+    },
+  );
+}

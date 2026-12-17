@@ -23,13 +23,11 @@ export function getMarkdownImageUrl(node: Nodes, definitions: ReadonlyMap<string
 }
 
 // Get all image targets used in the Markdown, so only those uploads are loaded.
-export function getReferencedImageSources(root: Root) {
+export function getReferencedImageSources(root: Root, definitions = getMarkdownDefinitions(root)) {
   const sources = new Set<string>();
-  visit(root, 'image', (node) => {
-    sources.add(node.url);
-  });
-  visit(root, 'definition', (node) => {
-    sources.add(node.url);
+  visit(root, (node) => {
+    const url = getMarkdownImageUrl(node, definitions);
+    if (url !== undefined) sources.add(url);
   });
   return sources;
 }

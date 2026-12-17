@@ -2,6 +2,7 @@ import { PPTX_IMAGE_SIZE } from '@shared/document-generation/constants';
 import {
   arrayBufferToBase64,
   type DocumentImageReferences,
+  getMarkdownDefinitions,
   getReferencedImageSources,
   loadDocumentImage,
   type LoadedDocumentImage,
@@ -26,14 +27,10 @@ import type {
   SlideDraft,
   Unit,
 } from '@shared/document-generation/pptx/pptx-types';
+import { createMarkdownProcessor } from '@shared/markdown';
 import JSZip from 'jszip';
-import type { Definition, PhrasingContent, Root } from 'mdast';
+import type { PhrasingContent, Root } from 'mdast';
 import PptxGenJS from 'pptxgenjs';
-import remarkGfm from 'remark-gfm';
-import RemarkMathPlugin from 'remark-math-extended';
-import remarkParse from 'remark-parse';
-import { unified } from 'unified';
-import { visit } from 'unist-util-visit';
 
 import { remarkPlotImages } from '../document-plots/plot-image-plugin';
 
@@ -174,11 +171,11 @@ function addSlides(pptx: PptxGenJS, drafts: SlideDraft[], context: BuildContext)
 }
 
 async function loadImages(
-  root: Root,
+  sources: ReadonlySet<string>,
   imageReferences: DocumentImageReferences,
 ): Promise<Map<string, ImageSource>> {
   const entries = await Promise.all(
-    [...getReferencedImageSources(root)]
+    [...sources]
       .flatMap((source) => {
         // Rendered plots are embedded as data urls.
         const url = source.startsWith('data:') ? source : imageReferences.get(source);
@@ -198,17 +195,10 @@ export async function markdownToPptxBlob(
   imageReferences: DocumentImageReferences = new Map(),
   title = 'Dokument',
 ): Promise<Blob> {
-  const processor = unified()
-    .use(remarkParse)
-    .use(RemarkMathPlugin)
-    .use(remarkGfm)
-    .use(remarkPlotImages);
+  const processor = createMarkdownProcessor().use(remarkPlotImages);
   const root = (await processor.run(processor.parse(markdown))) as Root;
-  const images = await loadImages(root, imageReferences);
-  const definitions = new Map<string, string>();
-  visit(root, 'definition', (node: Definition) => {
-    definitions.set(node.identifier, node.url);
-  });
+  const definitions = getMarkdownDefinitions(root);
+  const images = await loadImages(getReferencedImageSources(root, definitions), imageReferences);
 
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_WIDE';

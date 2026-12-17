@@ -272,6 +272,19 @@ describe('markdownToPptxBlob', () => {
     expect(slides().flatMap(({ images }) => images)).toHaveLength(1);
   });
 
+  it('loads and displays only the first definition of a repeated image label', async () => {
+    await markdownToPptxBlob(
+      '# Bild\n\n![Foto][ref]\n\n[ref]: attachment://first\n[REF]: attachment://second',
+      new Map([
+        ['attachment://first', '/files/first'],
+        ['attachment://second', '/files/second'],
+      ]),
+    );
+
+    expect(mocks.loadDocumentImage).toHaveBeenCalledExactlyOnceWith('/files/first', 1000);
+    expect(slides()[0]?.images).toHaveLength(1);
+  });
+
   it('ignores images without an upload reference', async () => {
     await markdownToPptxBlob('# Bild\n\n![Foto](https://example.com/a.png)');
 

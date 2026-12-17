@@ -23,7 +23,9 @@ const CONFIRMATION_AND_DESIGN = `- For **DOCX, PDF and PPTX**: Before calling th
 
 const HTML = `- For **HTML**: Use a complete HTML document that starts with \`<!doctype html>\` and contains an \`<html>\` element. Use inline JavaScript if interactivity is needed.`;
 
-const IMAGES = `- For uploaded images, use exactly the reference from the respective \`<attachment ref="...">\` attribute: for DOCX, PDF and PPTX as Markdown image target, e.g. \`![Description](attachment://...)\`, and for HTML as \`src\` of an \`<img>\` element, e.g. \`<img src="attachment://..." alt="Description">\`; do not use the file name as image target. Other file formats (Excel, images etc.) cannot be created.`;
+const IMAGES = `- To embed an uploaded image, use its exact <attachment ref="..."> value. When the user requests a generated image in the document, use attachment://<fileId> with the file ID from the image result.
+  - Embed the reference as Markdown in DOCX, PDF and PPTX, e.g. ![Description](attachment://...), or as an image source in HTML, e.g. <img src="attachment://..." alt="Description">.
+  - This document tool creates DOCX, PDF, PPTX and HTML files only.`;
 
 export function buildGenerateDocumentGuidelines({ includePlots }: { includePlots: boolean }) {
   return [
