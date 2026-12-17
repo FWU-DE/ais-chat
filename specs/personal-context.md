@@ -64,7 +64,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 
 - AC-11: Changes to the free text are saved automatically while typing, in the same way as in the edit forms of assistants, characters and learning scenarios. A save status is shown.
 - AC-12: Given saving fails, the save status shows an error and the entered text stays in the field.
-- AC-13: Given the teacher closes the settings dialog with unsaved changes, the changes are saved.
+- AC-13: Given the teacher closes the settings dialog with unsaved changes, the dialog closes and the changes are saved. Given this saving fails, the dialog still closes and a toast shows "Die Einstellungen konnten nicht gespeichert werden." (`settings.toasts.save-error`), as for the existing settings.
 
 ### Use in chats
 
@@ -117,7 +117,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - **Interfaces and errors:**
   - Changes the settings dialog: navigation, the new section, autosave for this section. The existing "Allgemein" settings keep their current behavior.
   - Changes the system prompt of general chats.
-  - New server action(s) to save the personal context and to generate it. Errors are shown as described in AC-12 and AC-28 to AC-30. The toasts reuse the existing keys `common.rate-limit-error` and `common.generic-error`; only the "no chats" toast needs a new key.
+  - New server action(s) to save the personal context and to generate it. Errors are shown as described in AC-12, AC-13, AC-26 and AC-28 to AC-30. The toasts reuse the existing keys `common.rate-limit-error` and `common.generic-error`; only the "no chats" toast needs a new key.
   - No public API changes.
 - **Access control:**
   - Only the logged-in user can read, change and generate their own personal context. There is no role check: only teachers can log in, students use shared chats via invite code (AC-18).
