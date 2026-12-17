@@ -23,7 +23,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - Using the active personal context in general chats.
   - Context generation from the teacher's general chats and assistant chats of the last 90 days and the current free text.
   - Billing of context generation to the teacher's budget.
-  - Anonymous metrics for Grafana.
+  - An anonymous metric for context generations.
   - A feature toggle per federal state.
 - Out of scope:
   - Using the personal context in chats with assistants, characters, learning scenarios, the help assistant, shared chats or the image generation page.
@@ -33,6 +33,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - A persistent "AI-generated" marker on the free text.
   - Structured fields (subjects, grade levels as separate inputs).
   - Translations beyond `de.json`.
+  - The Grafana dashboard showing the number of teachers with an active personal context per federal state. Grafana reads this directly from the App DB; the application exports no metric for it.
 
 ## Acceptance criteria
 
@@ -105,18 +106,18 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - Given the generation is cancelled after the dialog was closed (AC-31) before the model returns a response, the counter is not incremented.
   - A shortening retry is not counted separately.
   - Saving the generated text has no effect on the counter: a valid output that fails to save still counts as success.
-- AC-35: A metric shows the current number of teachers with an active personal context per federal state, and it can be displayed in Grafana.
 
 ## Requirements and impact
 
 - **Non-functional requirements:**
   - Accessibility: The context toggle, the button, the info tooltip and the free text field have accessible labels. The save status, the loading state and the toasts are announced to screen readers. The section can be used with the keyboard only.
   - Responsiveness: The settings dialog with navigation works on mobile, tablet and desktop.
-  - Privacy: The personal context is personal data. Only the teacher can see it. It is not logged, not sent to Sentry, and not part of metric attributes. Metrics contain no user identifiers, only the federal state (AC-35).
+  - Privacy: The personal context is personal data. Only the teacher can see it in the application. It is not logged, not sent to Sentry, and not part of metric attributes. The generation metric contains no user identifiers.
   - Privacy: Context generation only reads the teacher's own conversations that still exist under the federal state's chat retention.
 - **Data model:**
   - App DB: store the free text and the context toggle per user, for example as part of the existing user settings. The plan decides the schema.
   - App DB: a new feature toggle in the federal state's feature toggles.
+  - The stored context toggle must be readable from the App DB per user, so that a Grafana dashboard can count teachers with an active personal context per federal state without changes to the application.
   - Deleting the user deletes the personal context with the user settings.
   - The personal context is not deleted by the chat retention.
   - Usage of context generation is tracked in the existing usage tables.
@@ -131,7 +132,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - Saving and generation are rejected when the feature toggle is off.
 - **Side effects:**
   - Context generation calls the strong auxiliary model through the AI gateway and is billed (AC-32).
-  - Metrics are exported via OTLP (AC-34, AC-35).
+  - The generation metric is exported via OTLP (AC-34).
 - **Other criteria:**
   - All new UI text goes into `de.json` only.
 - **Tests:**
@@ -143,10 +144,10 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - Unit tests: the limit is part of the prompt; output within the limit needs no retry; output that is too long triggers exactly one shortening retry; a retry within the limit is saved; a retry that is still too long shows the generic error, saves nothing and charges both calls.
   - E2E: toggle and free text are saved automatically and survive reload; generation shows the loading state, replaces the text and shows the toast.
   - Unit tests: the generation counter is not incremented when the model is not called; it is incremented once with success for a valid output, also after a retry, after the dialog was closed and when saving fails; it is incremented once with error for a model error and for output that is still too long; it is not incremented for a generation cancelled before the model returned a response.
-  - Manual check: the metrics appear in local Grafana.
+  - Manual check: the generation metric appears in local Grafana.
 - **Documentation impact:**
   - Update the [architecture docs](../docs/README.md): the domain model (user settings), the chat runtime flow (system prompt) and the glossary (personal context).
-  - Update `docs/concepts/observability.md` with the new metrics.
+  - Update `docs/concepts/observability.md` with the new generation metric.
   - No user guide changes are known.
 
 ## Decisions
@@ -166,4 +167,4 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - When there is nothing to generate from, the budget is used up or generation fails, the button stays active and a toast explains the reason. The text stays unchanged.
 - Closing the dialog during context generation cancels it in the backend if possible. Otherwise it finishes and is charged, but the result is not saved.
 - Errors use fixed toasts: `common.rate-limit-error` for a used-up budget, "Keine aktiven Chats in den letzten 90 Tagen gefunden" when there is nothing to generate from, and `common.generic-error` for everything else.
-- Monitoring: a counter for context generations (success/failure) and the number of teachers with an active personal context per federal state. Switching the context toggle is not counted separately. The generation counter only counts generations that called the model, once per generation, by the result of the generation, not of saving. A generation cancelled before the model returned a response is not counted, so cancelling doesn't distort the error rate. No user identifiers.
+- Monitoring: a counter for context generations (success/failure). The number of teachers with an active personal context per federal state is not a metric: a Grafana dashboard outside the application reads it from the App DB, where the context toggle is stored with the user and the user's federal state. Switching the context toggle is not counted separately. The generation counter only counts generations that called the model, once per generation, by the result of the generation, not of saving. A generation cancelled before the model returned a response is not counted, so cancelling doesn't distort the error rate. The metric has no user identifiers.
