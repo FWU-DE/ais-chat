@@ -22,7 +22,6 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - Autosave with a save status for the personal context.
   - Using the active personal context in general chats.
   - Context generation from the teacher's general chats and assistant chats of the last 90 days and the current free text.
-  - Billing of context generation to the teacher's budget.
   - An anonymous metric for context generations.
   - A feature toggle per federal state.
 - Out of scope:
@@ -33,6 +32,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - A persistent "AI-generated" marker on the free text.
   - Structured fields (subjects, grade levels as separate inputs).
   - Translations beyond `de.json`.
+  - Billing the costs of context generation to the teacher's budget or usage. Costs are currently tied to conversations; this is handled in a separate ticket.
   - The Grafana dashboard showing the number of teachers with an active personal context per federal state. Grafana reads this directly from the App DB; the application exports no metric for it.
 
 ## Acceptance criteria
@@ -86,15 +86,15 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - AC-25: Given the context generation succeeds, the suggestion replaces the content of the free text field, is saved automatically, and a toast shows "Persönlicher Kontext wurde generiert".
 - AC-26: The suggestion is at most 20,000 characters long. The model is told this limit. Given the model's output is longer than 20,000 characters, the output is passed to the model once more with the instruction to shorten it to at most 20,000 characters. Given the shortened output is still longer than 20,000 characters, the free text stays unchanged and a toast shows the text of `common.generic-error`. Output that is too long is never cut off or saved.
 - AC-27: After the context generation, the teacher can edit or delete the generated text like manually entered text.
-- AC-28: Given no general chats or assistant chats were started in the last 90 days and the free text is empty, the free text stays unchanged and a toast shows "Keine aktiven Chats in den letzten 90 Tagen gefunden". Nothing is charged.
+- AC-28: Given no general chats or assistant chats were started in the last 90 days and the free text is empty, the free text stays unchanged and a toast shows "Keine aktiven Chats in den letzten 90 Tagen gefunden".
 - AC-29: Given the teacher's budget is used up, the free text stays unchanged and a toast shows the text of `common.rate-limit-error`. Nothing is generated.
 - AC-30: Given the context generation fails for any other reason, the free text stays unchanged and a toast shows the text of `common.generic-error`. The button and the free text field can be used again.
 
-- AC-31: Given the teacher closes the settings dialog while the context generation runs, the context generation is cancelled if the model call can still be aborted. If it can't be aborted, it finishes and its costs are charged. In both cases, the free text stays unchanged.
+- AC-31: Given the teacher closes the settings dialog while the context generation runs, the context generation is cancelled if the model call can still be aborted. If it can't be aborted, it finishes. In both cases, the free text stays unchanged.
 
-### Costs
+### Model and costs
 
-- AC-32: A context generation uses the strong auxiliary model of the federal state. Its tokens, including those of a shortening retry (AC-26), are charged to the federal state's API key and counted in the teacher's budget, and appear in the teacher's usage. This also applies when the generation fails because the output is still too long.
+- AC-32: A context generation, including a shortening retry (AC-26), uses the strong auxiliary model of the federal state. Its costs are not counted in the teacher's budget and do not appear in the teacher's usage.
 - AC-33: Using the personal context in a general chat is charged as part of the normal chat request, as with any other part of the prompt.
 
 ### Monitoring
@@ -120,7 +120,6 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - The stored context toggle must be readable from the App DB per user, so that a Grafana dashboard can count teachers with an active personal context per federal state without changes to the application.
   - Deleting the user deletes the personal context with the user settings.
   - The personal context is not deleted by the chat retention.
-  - Usage of context generation is tracked in the existing usage tables.
 - **Interfaces and errors:**
   - Changes the settings dialog: navigation, the new section, autosave for this section. The existing "Allgemein" settings keep their current behavior.
   - Changes the system prompt of general chats.
@@ -131,7 +130,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - Context generation reads only the teacher's own conversations.
   - Saving and generation are rejected when the feature toggle is off.
 - **Side effects:**
-  - Context generation calls the strong auxiliary model through the AI gateway and is billed (AC-32).
+  - Context generation calls the strong auxiliary model through the AI gateway (AC-32). It is not billed to the teacher.
   - The generation metric is exported via OTLP (AC-34).
 - **Other criteria:**
   - All new UI text goes into `de.json` only.
@@ -139,9 +138,9 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - Unit tests: the personal context is in the system prompt only for general chats with feature toggle on, context toggle on and non-empty text. Negative cases for each condition and for each custom chat type and the help assistant.
   - Unit tests: input validation (20,000 characters), saving, and rejection when the feature toggle is off.
   - Unit tests: selection of conversations for context generation (started within 90 days, including a chat started earlier with recent messages as a negative case, only general chats and assistant chats, only user messages, most recently started first), and the empty case.
-  - Unit tests: billing of context generation, no billing on the empty case or on budget exhaustion.
-  - Unit tests: closing the dialog during generation aborts the call when possible and never saves the result; a call that finishes is still charged.
-  - Unit tests: the limit is part of the prompt; output within the limit needs no retry; output that is too long triggers exactly one shortening retry; a retry within the limit is saved; a retry that is still too long shows the generic error, saves nothing and charges both calls.
+  - Unit tests: the model is not called in the empty case or when the budget is used up.
+  - Unit tests: closing the dialog during generation aborts the call when possible and never saves the result.
+  - Unit tests: the limit is part of the prompt; output within the limit needs no retry; output that is too long triggers exactly one shortening retry; a retry within the limit is saved; a retry that is still too long shows the generic error, and saves nothing.
   - E2E: toggle and free text are saved automatically and survive reload; generation shows the loading state, replaces the text and shows the toast.
   - Unit tests: the generation counter is not incremented when the model is not called; it is incremented once with success for a valid output, also after a retry, after the dialog was closed and when saving fails; it is incremented once with error for a model error and for output that is still too long; it is not incremented for a generation cancelled before the model returned a response.
   - Manual check: the generation metric appears in local Grafana.
@@ -162,9 +161,9 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - The AI origin is made transparent by the info tooltip and the toast. There is no persistent "AI-generated" marker.
 - Generation may be used while the context toggle is off, and does not switch it on.
 - The basis for context generation is the current free text (weighted strongly) and the teacher's own messages in general chats and assistant chats started in the last 90 days, most recently started first. The 90 days are measured from the start of the chat, not its latest message. Characters, learning scenarios, the help assistant and the LLM's answers are excluded because role play, student tasks or AI text would distort the information about the teacher.
-- Context generation uses the strong auxiliary model and is charged to the teacher's budget.
+- Context generation uses the strong auxiliary model. Its costs are not billed to the teacher's budget, because costs are currently tied to conversations. Billing is a separate ticket.
 - The 20,000 character limit is given to the model. Output that is too long gets exactly one shortening retry; if it is still too long, the generation fails with the generic error. Output is never cut off, so the teacher never gets an incomplete context.
 - When there is nothing to generate from, the budget is used up or generation fails, the button stays active and a toast explains the reason. The text stays unchanged.
-- Closing the dialog during context generation cancels it in the backend if possible. Otherwise it finishes and is charged, but the result is not saved.
+- Closing the dialog during context generation cancels it in the backend if possible. Otherwise it finishes, but the result is not saved.
 - Errors use fixed toasts: `common.rate-limit-error` for a used-up budget, "Keine aktiven Chats in den letzten 90 Tagen gefunden" when there is nothing to generate from, and `common.generic-error` for everything else.
 - Monitoring: a counter for context generations (success/failure). The number of teachers with an active personal context per federal state is not a metric: a Grafana dashboard outside the application reads it from the App DB, where the context toggle is stored with the user and the user's federal state. Switching the context toggle is not counted separately. The generation counter only counts generations that called the model, once per generation, by the result of the generation, not of saving. A generation cancelled before the model returned a response is not counted, so cancelling doesn't distort the error rate. The metric has no user identifiers.
