@@ -1,5 +1,9 @@
 {
   "common": {
+    "open-image-fullscreen": "Открыть изображение на весь экран",
+    "image-fullscreen": "Изображение на весь экран",
+    "image-load-error": "Не удалось загрузить изображение",
+    "close": "Закрыть",
     "delete": "Удалить",
     "cancel": "Отменить",
     "information-disclaimer": "AIS.chat может допускать ошибки. Относись критически и проверяй всю информацию.",
@@ -30,6 +34,13 @@
     "playback-speed": "Скорость воспроизведения",
     "audio-playback-position": "Позиция воспроизведения аудио",
     "audio-waveform-loading": "Загрузка звуковой волны..."
+  },
+  "image-generation": {
+    "copy-image-success": "Изображение скопировано в буфер обмена",
+    "copy-image-error": "Не удалось скопировать изображение",
+    "download-image-error": "Не удалось скачать изображение",
+    "copy-image-tooltip": "Скопировать изображение",
+    "download-image-tooltip": "Скачать изображение"
   },
   "characters": {
     "shared": {

@@ -15,6 +15,9 @@
     "terms-of-use": "Nutzungsbedingungen"
   },
   "common": {
+    "open-image-fullscreen": "Bild im Vollbild öffnen",
+    "image-fullscreen": "Bild im Vollbild",
+    "image-load-error": "Bild konnte nicht geladen werden",
     "page-titles": {
       "chat": "Chat",
       "login": "Anmelden",

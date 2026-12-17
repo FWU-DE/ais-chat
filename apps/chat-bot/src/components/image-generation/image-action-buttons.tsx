@@ -1,6 +1,7 @@
 'use client';
 
 import { CopyIcon, DownloadSimpleIcon } from '@phosphor-icons/react';
+import { fetchImageBlob } from '@shared/document-generation/document-images';
 import { logError } from '@shared/logging';
 import { canvasToBlob, drawImageToCanvas } from '@shared/utils/canvas';
 import { Button } from '@ui/components/button';
@@ -12,20 +13,24 @@ import { downloadFileFromBlob } from '@/utils/files/blob-download';
 
 import { useToast } from '../common/toast';
 
+export type AiBadgeSwitchProps = {
+  checked: boolean;
+  disabled: boolean;
+  onCheckedChange: (checked: boolean) => void;
+};
+
 interface ImageActionButtonsProps {
   imageRef: React.RefObject<HTMLImageElement | null>;
   fileId: string;
   isImageReady: boolean;
-  showAiBadge: boolean;
-  onShowAiBadgeChange: (checked: boolean) => void;
+  badgeSwitch?: AiBadgeSwitchProps;
 }
 
 export function ImageActionButtons({
   imageRef,
   fileId,
   isImageReady,
-  showAiBadge,
-  onShowAiBadgeChange,
+  badgeSwitch,
 }: ImageActionButtonsProps) {
   const toast = useToast();
   const t = useTranslations('image-generation');
@@ -33,7 +38,7 @@ export function ImageActionButtons({
   async function handleCopyImage() {
     try {
       const img = imageRef.current;
-      if (!img || !img.complete) {
+      if (!img?.complete || !img.naturalWidth) {
         throw new Error('Image not loaded');
       }
 
@@ -50,18 +55,15 @@ export function ImageActionButtons({
   async function handleDownloadImage() {
     try {
       const img = imageRef.current;
-      if (!img || !img.complete || !img.currentSrc) {
+      if (!img?.complete || !img.naturalWidth || !img.currentSrc) {
         throw new Error('Image not loaded');
       }
 
-      const response = await fetch(img.currentSrc);
-      if (!response.ok) {
-        throw new Error('Failed to fetch image for download');
-      }
-      const blob = await response.blob();
-      // The marked copy is PNG. With the badge off, the provider may return JPEG or WebP.
-      const extension = ['jpeg', 'webp'].find((format) => blob.type === `image/${format}`) ?? 'png';
-      downloadFileFromBlob(blob, `AIS.chat-Bild-${fileId}.${extension}`);
+      const blob = await fetchImageBlob(img.currentSrc);
+      // Keep raster originals. Render local SVG previews to PNG just like stored uploads.
+      const format = ['png', 'jpeg', 'webp'].find((type) => blob.type === `image/${type}`);
+      const file = format ? blob : await canvasToBlob(drawImageToCanvas(img).canvas);
+      downloadFileFromBlob(file, `AIS.chat-Bild-${fileId}.${format ?? 'png'}`);
     } catch (error) {
       logError('Failed to download image', error);
       toast.error(t('download-image-error'));
@@ -94,14 +96,13 @@ export function ImageActionButtons({
           <DownloadSimpleIcon />
         </Button>
       </div>
-      <label className="flex items-center gap-2 text-sm cursor-pointer">
-        <Switch
-          checked={showAiBadge}
-          onCheckedChange={onShowAiBadgeChange}
-          disabled={!isImageReady}
-        />
-        <span>{t('ai-badge-toggle-label')}</span>
-      </label>
+      {badgeSwitch && (
+        <label className="flex items-center gap-2 text-sm cursor-pointer">
+          {/* Switching to an unavailable marked image would unmount the fullscreen dialog. */}
+          <Switch {...badgeSwitch} disabled={!isImageReady || badgeSwitch.disabled} />
+          <span>{t('ai-badge-toggle-label')}</span>
+        </label>
+      )}
     </div>
   );
 }

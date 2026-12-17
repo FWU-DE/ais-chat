@@ -1,5 +1,9 @@
 {
   "common": {
+    "open-image-fullscreen": "فتح الصورة بملء الشاشة",
+    "image-fullscreen": "الصورة بملء الشاشة",
+    "image-load-error": "تعذّر تحميل الصورة",
+    "close": "إغلاق",
     "delete": "حذف",
     "cancel": "إلغاء",
     "information-disclaimer": "قد يخطئ AIS.chat. فكّر بشكل نقدي وتحقّق من جميع المعلومات.",
@@ -30,6 +34,13 @@
     "playback-speed": "سرعة التشغيل",
     "audio-playback-position": "موضع تشغيل الصوت",
     "audio-waveform-loading": "جارٍ تحميل الموجة الصوتية..."
+  },
+  "image-generation": {
+    "copy-image-success": "تم نسخ الصورة إلى الحافظة",
+    "copy-image-error": "تعذّر نسخ الصورة",
+    "download-image-error": "تعذّر تنزيل الصورة",
+    "copy-image-tooltip": "نسخ الصورة",
+    "download-image-tooltip": "تنزيل الصورة"
   },
   "characters": {
     "shared": {

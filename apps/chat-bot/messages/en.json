@@ -1,5 +1,9 @@
 {
   "common": {
+    "open-image-fullscreen": "Open image in fullscreen",
+    "image-fullscreen": "Fullscreen image",
+    "image-load-error": "Could not load image",
+    "close": "Close",
     "delete": "Delete",
     "cancel": "Cancel",
     "information-disclaimer": "AIS.chat can make mistakes. Think critically and check all information.",
@@ -30,6 +34,13 @@
     "playback-speed": "Playback speed",
     "audio-playback-position": "Audio playback position",
     "audio-waveform-loading": "Loading waveform..."
+  },
+  "image-generation": {
+    "copy-image-success": "Image copied to clipboard",
+    "copy-image-error": "Could not copy image",
+    "download-image-error": "Could not download image",
+    "copy-image-tooltip": "Copy image",
+    "download-image-tooltip": "Download image"
   },
   "characters": {
     "shared": {
