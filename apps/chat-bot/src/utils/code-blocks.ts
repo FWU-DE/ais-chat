@@ -2,11 +2,7 @@ import {
   getFileExtension,
   limitFileNameBytes,
 } from '@shared/document-generation/document-file-name';
-import { getCodeTitle, PLOT_LANGUAGE } from '@shared/plot/code-block-meta';
 import type { Language } from 'linguist-languages';
-import MarkdownIt from 'markdown-it';
-
-const md = new MarkdownIt();
 
 const FALLBACK_EXTENSION = '.txt';
 const FALLBACK_FILE_NAME = 'code';
@@ -71,32 +67,4 @@ export async function getCodeFileName({ language, title }: { language?: string; 
     return `${FALLBACK_FILE_NAME}${extension}`;
   }
   return limitFileNameBytes(isKnownFileName(index, title) ? title : `${title}${extension}`);
-}
-
-// Replaces ```jsxgraph-json blocks with a plain-text description, e.g. for copying or reading aloud.
-export function replacePlotBlocks(markdown: string, describe: (title?: string) => string) {
-  const plotFences = md
-    .parse(markdown, {})
-    .filter(
-      (token) => token.type === 'fence' && token.info.trim().split(/\s+/)[0] === PLOT_LANGUAGE,
-    );
-  if (plotFences.length === 0) {
-    return markdown;
-  }
-
-  const lines = markdown.split('\n');
-  for (const token of plotFences.reverse()) {
-    if (token.map !== null) {
-      // The fence's first line may carry a list/blockquote prefix (e.g. `- ` or `> `) before
-      // its markup; keep it so the description stays inside the same container.
-      const firstLine = lines[token.map[0]] ?? '';
-      const prefix = firstLine.slice(0, firstLine.indexOf(token.markup));
-      lines.splice(
-        token.map[0],
-        token.map[1] - token.map[0],
-        prefix + describe(getCodeTitle(token.info)),
-      );
-    }
-  }
-  return lines.join('\n');
 }

@@ -87,10 +87,10 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 
 ### Message actions
 
-- AC-23: **Copy** on an answer with a generated image copies text, formatting and the generated image as rich content where the browser supports it. The copied image has the AI marker baked in. Plain-text pasting gives only the text.
+- AC-23: **Copy** on an answer with a generated image copies text, formatting and the marked image where the browser supports rich content. Plain-text pasting gives only the surrounding text. If rich copy is unavailable and the answer has no text to copy, the clipboard stays unchanged and no success message appears.
 - AC-24: **Message download** creates the Word file as before. The generated image is embedded at its position in the answer, with the AI marker baked in.
 - AC-25: **Regenerate** creates the answer again, as before. The new answer can contain a new generated image, and it is charged again. The previous answer's generated image is no longer shown in the conversation.
-- AC-26: **Read aloud** reads the text as before and says "Generiertes Bild" where the generated image is.
+- AC-26: **Read aloud** speaks the generated image's alt text at its position in the answer. If the description is missing or blank, it says "Generiertes Bild".
 
 ### Conversation download and generated documents
 
@@ -100,7 +100,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 ## Requirements and impact
 
 - **Non-functional requirements:**
-  - The LLM writes a short alt text in the Markdown reference of a generated image. The chat uses it when it is non-empty (trimmed, at most 200 characters); otherwise the fixed label "Generiertes Bild" applies.
+  - The LLM writes a short description when it inserts the image into the Markdown answer. The image and read-aloud use the same trimmed description of up to 200 characters, with "Generiertes Bild" as the fallback.
   - The AI marker is decorative and is not announced on its own.
   - Generated images are reachable only through short-lived signed URLs or app routes that check ownership. They are never public.
 - **Data model:**
@@ -154,7 +154,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - The default image model is chosen with the same logic as on the image generation page. That logic is reused or made reusable, not duplicated. There is no model choice in the chat.
 - The LLM picks the aspect ratio from the user's request: square, landscape or portrait, as on the image generation page. The default is square.
 - The file ID is the single identifier for images everywhere. The plan reuses the existing `attachment://<fileId>` reference if it works for this purpose.
-- The tool call has no alt text. The LLM writes the alt text in the Markdown reference of the answer, based on the prompt, without inventing details. The fixed label "Generiertes Bild" is the fallback and is used for read-aloud.
+- The tool call has no alt text. The LLM writes the alt text in the Markdown reference of the answer, based on the prompt, without inventing details.
 - Any image of the conversation can be a reference image, with at most 4 per call (not just the last 4).
 - The LLM is instructed to always show the generated image. There is no fallback if it doesn't.
 - The AI activity step appears only once the tool has finished, like all other tools. The answer shows no text or placeholder while the image is being generated.
@@ -163,7 +163,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - The LLM can call the image generation tool once per answer, whether the call succeeds or fails. This is simpler than counting only successful calls, and rules out repeated charges. The cost is that a fixable error, such as a wrong file ID, ends the attempt for that answer.
 - The safety model is out of scope. The image generation tool doesn't run a safety check.
 - The budget is checked only before and after the agent loop, as today. A slight overdraft from one generated image is accepted.
-- Copy uses the existing rich-text copy, including the generated image with the AI marker baked in. Read aloud says "Generiertes Bild" at the image position.
+- Rich copy includes the generated image with the AI marker baked in. Read aloud uses the same description as the displayed image.
 - The message download, the conversation download and generated documents embed the generated image with the AI marker baked in.
 - Failures are explained by the LLM in the answer, not shown as a general chat error.
 - Chat-generated files carry `metadata.generatedImage: true` from creation. Downloads use that flag to distinguish generated images from uploads.

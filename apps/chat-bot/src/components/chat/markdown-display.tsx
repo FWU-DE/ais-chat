@@ -1,11 +1,10 @@
 import 'katex/dist/katex.min.css';
 
+import { markdownPlugins } from '@shared/markdown';
 import katex from 'katex';
 import { type Ref, useMemo } from 'react';
 import Markdown, { type Components, defaultUrlTransform, type Options } from 'react-markdown';
 import RehypeKatex from 'rehype-katex';
-import remarkGfm from 'remark-gfm';
-import RemarkMathPlugin from 'remark-math-extended';
 
 import { cn } from '@/utils/tailwind';
 
@@ -44,7 +43,7 @@ export default function MarkdownDisplay({
     // Stable renderers keep images mounted while the rest of the answer streams.
     (): Options => {
       return {
-        remarkPlugins: [RemarkMathPlugin, remarkGfm],
+        remarkPlugins: markdownPlugins,
         rehypePlugins: [[RehypeKatex, KATEX_RENDER_OPTIONS], rehypeJsxGraphPlot],
         urlTransform: renderImage ? transformImageUrl : defaultUrlTransform,
         components: {

@@ -12,7 +12,7 @@ import { useToast } from './toast';
 
 type CopyToClipboardButtonProps = {
   text: string;
-  getHtml?: () => string | undefined;
+  getHtml?: () => string | Promise<string> | undefined;
   className?: string;
   children?: ReactNode;
   variant?: ComponentProps<typeof Button>['variant'];
@@ -61,17 +61,20 @@ export default function CopyToClipboardButton({
 
   const handleCopy = async () => {
     const clipboard = navigator.clipboard;
-    const richClipboardAvailable = supportsRichClipboard(clipboard);
     try {
-      const html = richClipboardAvailable ? getHtml?.() : undefined;
+      const html = supportsRichClipboard(clipboard) ? getHtml?.() : undefined;
       if (html) {
-        await clipboard.write([
-          new ClipboardItem({
-            'text/html': new Blob([html], { type: 'text/html' }),
-            'text/plain': new Blob([text], { type: 'text/plain' }),
-          }),
-        ]);
+        const htmlBlob = Promise.resolve(html).then(
+          (value) => new Blob([value], { type: 'text/html' }),
+        );
+        const item = new ClipboardItem({
+          'text/html': htmlBlob,
+          'text/plain': new Blob([text], { type: 'text/plain' }),
+        });
+        // Write during the click and catch failures even before the browser reads the HTML.
+        await Promise.all([htmlBlob, clipboard.write([item])]);
       } else {
+        if (!text.trim()) return;
         await clipboard.writeText(text);
       }
       setIsCopied(true);

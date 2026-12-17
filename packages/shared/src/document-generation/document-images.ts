@@ -1,9 +1,23 @@
-import type { Root } from 'mdast';
+import type { Nodes, Root } from 'mdast';
 import { visit } from 'unist-util-visit';
 
 const MAX_DOCUMENT_IMAGE_SIZE = 240;
 
 export type DocumentImageReferences = ReadonlyMap<string, string>;
+
+export function getMarkdownDefinitions(root: Root): ReadonlyMap<string, string> {
+  const definitions = new Map<string, string>();
+  visit(root, 'definition', (node) => {
+    // CommonMark uses the first definition when a label appears more than once.
+    if (!definitions.has(node.identifier)) definitions.set(node.identifier, node.url);
+  });
+  return definitions;
+}
+
+export function getMarkdownImageUrl(node: Nodes, definitions: ReadonlyMap<string, string>) {
+  if (node.type === 'image') return node.url;
+  if (node.type === 'imageReference') return definitions.get(node.identifier);
+}
 
 // Get all image targets used in the Markdown, so only those uploads are loaded.
 export function getReferencedImageSources(root: Root) {
@@ -37,17 +51,20 @@ export type LoadedDocumentImage = {
   height: number;
 };
 
+export async function fetchImageBlob(url: string) {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Failed to load image: ${response.status}`);
+  }
+  return response.blob();
+}
+
 // Scales images down to the page width and converts formats the document libraries can't embed.
 export async function loadDocumentImage(
   url: string,
   maxSize = MAX_DOCUMENT_IMAGE_SIZE,
 ): Promise<LoadedDocumentImage> {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Failed to load image: ${response.status}`);
-  }
-
-  const blob = await response.blob();
+  const blob = await fetchImageBlob(url);
   const bitmap = await createImageBitmap(blob);
   const scale = Math.min(1, maxSize / bitmap.width, maxSize / bitmap.height);
   const mimeType = blob.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
