@@ -19,14 +19,18 @@ export function constructIonosImageGenerationFn(llmModel: AiModel): ImageGenerat
   return async function getIonosImageGeneration({
     prompt,
     model,
+    options,
   }: Parameters<ImageGenerationFn>[0]) {
-    const result = await client.images.generate({
-      model,
-      prompt,
-      n: 1,
-      size: '1024x1024',
-      response_format: 'b64_json',
-    });
+    const result = await client.images.generate(
+      {
+        model,
+        prompt,
+        n: 1,
+        size: '1024x1024',
+        response_format: 'b64_json',
+      },
+      { signal: options?.signal },
+    );
 
     if (!result.data || result.data.length === 0) {
       throw new AiGenerationError('No image data received from IONOS');

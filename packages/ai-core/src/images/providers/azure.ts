@@ -114,6 +114,7 @@ export function constructAzureImageGenerationFn(model: AiModel): ImageGeneration
                     ),
                   },
                   {
+                    signal: params.options?.signal,
                     path: `/openai/deployments/${deployment}/images/edits`,
                   },
                 )
@@ -125,6 +126,7 @@ export function constructAzureImageGenerationFn(model: AiModel): ImageGeneration
                     quality: 'medium',
                   },
                   {
+                    signal: params.options?.signal,
                     path: `/openai/deployments/${deployment}/images/generations`,
                   },
                 );

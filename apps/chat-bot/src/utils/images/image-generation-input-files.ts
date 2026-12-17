@@ -1,7 +1,7 @@
 import { ImageGenerationInputImage } from '@ais-chat/ai-core/images/types';
 import type { LlmModel } from '@ais-chat/api-database';
 import { dbGetFilesInIds } from '@shared/db/functions/files';
-import { NotFoundError } from '@shared/error';
+import { InvalidArgumentError, NotFoundError } from '@shared/error';
 import { getFileFromS3 } from '@shared/s3';
 
 import { IMAGE_GENERATION_INPUT_LIMIT } from '@/configuration-text-inputs/const';
@@ -11,17 +11,17 @@ export function validateInputFiles({
   model,
   inputFileIds,
 }: {
-  model: LlmModel;
+  model: Pick<LlmModel, 'supportedImageFormats'>;
   inputFileIds: string[];
 }) {
   const modelSupportsImageInput = (model.supportedImageFormats?.length ?? 0) > 0;
   if (inputFileIds.length > 0 && !modelSupportsImageInput) {
-    throw new Error('Selected image model does not support image inputs');
+    throw new InvalidArgumentError('The image model does not support reference images.');
   }
 
   if (inputFileIds.length > IMAGE_GENERATION_INPUT_LIMIT) {
-    throw new Error(
-      `Too many input images: ${inputFileIds.length} exceeds the limit of ${IMAGE_GENERATION_INPUT_LIMIT}`,
+    throw new InvalidArgumentError(
+      `At most ${IMAGE_GENERATION_INPUT_LIMIT} reference images are allowed.`,
     );
   }
 }

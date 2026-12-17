@@ -56,7 +56,7 @@ vi.mock('@ais-chat/ai-core', async () => {
     TokenPointsExceededError,
   };
 });
-vi.mock('./image-generation-input-files', () => ({
+vi.mock('@/utils/images/image-generation-input-files', () => ({
   fetchInputImages: mocks.fetchInputImages,
   validateInputFiles: vi.fn(),
 }));
@@ -107,6 +107,15 @@ const imageModel = {
   reasoning: null,
 } as LlmModel;
 
+const request = {
+  prompt: 'Make it blue',
+  modelId: imageModel.id,
+  userId: 'user-id',
+  federalStateId: 'DE-TEST',
+  options: { aspectRatio: 'quadratic' },
+  conversationId: 'conversation-id',
+} as const;
+
 function prepareExistingConversation() {
   mocks.dbGetConversationAndMessages.mockResolvedValue({
     conversation: { id: 'conversation-id', type: 'image-generation' },
@@ -125,6 +134,7 @@ function prepareExistingConversation() {
   mocks.userHasReachedTokenPointsLimit.mockResolvedValue(false);
   mocks.generateImageWithBilling.mockResolvedValue({
     data: [Buffer.from('image').toString('base64')],
+    output_format: 'webp',
     priceInCents: 1,
     provider: 'azure',
     modelName: 'real-image-model',
@@ -133,12 +143,12 @@ function prepareExistingConversation() {
   mocks.dbInsertChatContent
     .mockResolvedValueOnce({ id: 'new-user-message' })
     .mockResolvedValueOnce({ id: 'new-assistant-message' });
-  mocks.getReadOnlySignedUrl.mockResolvedValue('https://example.com/generated.png');
+  mocks.getReadOnlySignedUrl.mockResolvedValue('https://example.com/generated.webp');
 }
 
 describe('handleImageGeneration', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     prepareExistingConversation();
   });
 
@@ -146,13 +156,8 @@ describe('handleImageGeneration', () => {
     mocks.getSafetyModel.mockResolvedValue({ name: 'safety-model' });
 
     const result = await handleImageGeneration({
-      prompt: 'Make it blue',
-      modelId: imageModel.id,
-      userId: 'user-id',
-      federalStateId: 'DE-TEST',
-      options: { aspectRatio: 'quadratic' },
+      ...request,
       inputFileIds: ['previous-generated-file'],
-      conversationId: 'conversation-id',
     });
 
     expect(mocks.linkFilesToConversation).toHaveBeenNthCalledWith(1, {
@@ -167,6 +172,13 @@ describe('handleImageGeneration', () => {
       { inputImages: [], size: '1024x1024' },
       'safety-model',
     );
+    expect(mocks.uploadFileToS3).toHaveBeenCalledWith(
+      expect.objectContaining({ contentType: 'image/webp' }),
+    );
+    expect(mocks.getReadOnlySignedUrl).toHaveBeenCalledWith({
+      key: 'message_attachments/file_generated-file',
+      attachment: false,
+    });
     // The event should carry the real upstream provider/model reported by generateImageWithBilling,
     // not the configured (always 'bifrost') model's own provider/name.
     expect(mocks.constructNewMessageEvent).toHaveBeenCalledWith(
@@ -191,16 +203,7 @@ describe('handleImageGeneration', () => {
   it('removes the generated file when signing its URL fails', async () => {
     mocks.getReadOnlySignedUrl.mockRejectedValueOnce(new Error('Signing failed'));
 
-    await expect(
-      handleImageGeneration({
-        prompt: 'Make it blue',
-        modelId: imageModel.id,
-        userId: 'user-id',
-        federalStateId: 'DE-TEST',
-        options: { aspectRatio: 'quadratic' },
-        conversationId: 'conversation-id',
-      }),
-    ).rejects.toThrow('Signing failed');
+    await expect(handleImageGeneration(request)).rejects.toThrow('Signing failed');
 
     expect(mocks.deleteFileFromS3).toHaveBeenCalledWith({
       key: 'message_attachments/file_generated-file',
@@ -218,16 +221,24 @@ describe('handleImageGeneration', () => {
     });
   });
 
+  it('records the image cost once even when the upload fails', async () => {
+    mocks.uploadFileToS3.mockRejectedValueOnce(new Error('Upload failed'));
+
+    await expect(handleImageGeneration(request)).rejects.toThrow('Upload failed');
+
+    expect(mocks.dbInsertConversationUsage).toHaveBeenCalledExactlyOnceWith({
+      conversationId: request.conversationId,
+      userId: request.userId,
+      modelId: request.modelId,
+      completionTokens: 0,
+      promptTokens: 0,
+      costsInCent: 1,
+    });
+  });
+
   it('throws NotFoundError when the model is not available for the federal state', async () => {
     await expect(
-      handleImageGeneration({
-        prompt: 'Make it blue',
-        modelId: 'unassigned-model-id',
-        userId: 'user-id',
-        federalStateId: 'DE-TEST',
-        options: { aspectRatio: 'quadratic' },
-        conversationId: 'conversation-id',
-      }),
+      handleImageGeneration({ ...request, modelId: 'unassigned-model-id' }),
     ).rejects.toBeInstanceOf(NotFoundError);
 
     expect(mocks.generateImageWithBilling).not.toHaveBeenCalled();
@@ -236,16 +247,7 @@ describe('handleImageGeneration', () => {
   it('throws TokenPointsExceededError when the monthly budget is exhausted', async () => {
     mocks.userHasReachedTokenPointsLimit.mockResolvedValue(true);
 
-    await expect(
-      handleImageGeneration({
-        prompt: 'Make it blue',
-        modelId: imageModel.id,
-        userId: 'user-id',
-        federalStateId: 'DE-TEST',
-        options: { aspectRatio: 'quadratic' },
-        conversationId: 'conversation-id',
-      }),
-    ).rejects.toBeInstanceOf(TokenPointsExceededError);
+    await expect(handleImageGeneration(request)).rejects.toBeInstanceOf(TokenPointsExceededError);
 
     expect(mocks.generateImageWithBilling).not.toHaveBeenCalled();
   });

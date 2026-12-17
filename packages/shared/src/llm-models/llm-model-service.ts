@@ -24,15 +24,9 @@ export type StaticModelConfigurationInput = StaticModelsConfiguration;
 export async function getStaticModelConfiguration() {
   const [models, configuration] = await Promise.all([
     dbGetAllLlmModels(),
-    dbGetConfiguration(STATIC_MODELS_CONFIGURATION_KEY),
+    getStaticModelAssignments(),
   ]);
-  const parsedConfiguration = configuration
-    ? staticModelsConfigurationSchema.safeParse(configuration.value)
-    : undefined;
-  return {
-    models,
-    configuration: parsedConfiguration?.success ? parsedConfiguration.data : undefined,
-  };
+  return { models, configuration };
 }
 
 /** Validates and persists a complete set of static model role assignments. */
@@ -76,7 +70,7 @@ export async function findStaticModelByRoleAndFederalStateId({
   role: StaticModelRole;
   federalStateId: string;
 }) {
-  const configuration = await getStaticModelsConfiguration();
+  const configuration = await getStaticModelAssignments();
   if (!configuration) {
     return undefined;
   }
@@ -92,7 +86,7 @@ export async function findStaticModelByRoleAndFederalStateId({
 }
 
 export async function findStaticModelByRole(role: StaticModelRole) {
-  const configuration = await getStaticModelsConfiguration();
+  const configuration = await getStaticModelAssignments();
   const modelId = configuration?.[role];
   return modelId ? dbGetLlmModelById({ modelId }) : undefined;
 }
@@ -121,7 +115,7 @@ export async function getDefaultModel({
   );
 }
 
-async function getStaticModelsConfiguration() {
+export async function getStaticModelAssignments() {
   const configuration = await dbGetConfiguration(STATIC_MODELS_CONFIGURATION_KEY);
   const parsedConfiguration = configuration
     ? staticModelsConfigurationSchema.safeParse(configuration.value)

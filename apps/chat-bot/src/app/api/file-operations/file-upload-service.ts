@@ -1,7 +1,7 @@
 import { dbInsertFileWithChunks } from '@shared/db/functions/files';
 import { FileMetadata } from '@shared/db/schema';
 import { InvalidArgumentError } from '@shared/error';
-import { uploadMessageAttachment } from '@shared/files/fileService';
+import { storeImageAttachment, uploadMessageAttachment } from '@shared/files/fileService';
 import { cnanoid } from '@shared/random/randomService';
 
 import { isSupportedImageExtension, MAX_FILE_SIZE } from '@/const';
@@ -44,13 +44,11 @@ export async function uploadFile({
     );
   }
 
-  const fileId = `file_${cnanoid()}`;
   const bytes = await file.arrayBuffer();
   const buffer = Buffer.from(bytes);
 
   if (isSupportedImageExtension(fileExtension)) {
     return uploadImageFile({
-      fileId,
       file,
       fileExtension,
       buffer,
@@ -60,7 +58,7 @@ export async function uploadFile({
   }
 
   return uploadDocumentFile({
-    fileId,
+    fileId: `file_${cnanoid()}`,
     file,
     fileExtension,
     buffer,
@@ -71,14 +69,12 @@ export async function uploadFile({
 }
 
 async function uploadImageFile({
-  fileId,
   file,
   fileExtension,
   buffer,
   fileMetadata,
   userId,
 }: {
-  fileId: string;
   file: File;
   fileExtension: string;
   buffer: Buffer;
@@ -91,25 +87,18 @@ async function uploadImageFile({
     type: processedType,
   } = await preprocessImage(buffer, fileExtension);
 
-  const combinedMetadata = { ...metadata, ...fileMetadata };
-
   const processedName =
     processedType === fileExtension
       ? file.name
       : `${file.name.replace(/\.[^.]+$/, '')}.${processedType}`;
 
-  await uploadMessageAttachment({ fileId, fileExtension: processedType, buffer: imageBuffer });
-  await dbInsertFileWithChunks(
-    {
-      id: fileId,
-      name: processedName,
-      size: imageBuffer.length,
-      type: processedType,
-      metadata: combinedMetadata,
-      userId: userId,
-    },
-    [],
-  );
+  const { fileId } = await storeImageAttachment({
+    buffer: imageBuffer,
+    name: processedName,
+    type: processedType,
+    metadata: { ...metadata, ...fileMetadata },
+    userId,
+  });
 
   return fileId;
 }
@@ -135,7 +124,7 @@ async function uploadDocumentFile({
 
   const [chunks] = await Promise.all([
     chunkAndEmbed({ text: content, fileId, federalStateId }),
-    uploadMessageAttachment({ fileId, fileExtension, buffer }),
+    uploadMessageAttachment({ fileId, contentType: fileExtension, buffer }),
   ]);
 
   await dbInsertFileWithChunks(

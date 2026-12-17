@@ -107,13 +107,16 @@ describe('constructBifrostImageGenerationFn', () => {
       baseURL: 'http://localhost:8089/openai/v1',
       defaultHeaders: { 'x-bf-vk': 'bifrost-api-key' },
     });
-    expect(generateMock).toHaveBeenCalledWith({
-      model: 'image-model',
-      prompt: 'a cat',
-      n: 1,
-      size: 'auto',
-      quality: 'medium',
-    });
+    expect(generateMock).toHaveBeenCalledWith(
+      {
+        model: 'image-model',
+        prompt: 'a cat',
+        n: 1,
+        size: 'auto',
+        quality: 'medium',
+      },
+      { signal: undefined },
+    );
     expect(result).toEqual({
       data: ['base64-bifrost-image'],
       output_format: 'png',
@@ -187,9 +190,16 @@ describe('constructBifrostImageGenerationFn', () => {
     } as AiModel;
 
     const generateImage = constructBifrostImageGenerationFn(model);
-    await generateImage({ prompt: 'a cat', model: model.name, options: { size: '1536x1024' } });
+    const signal = new AbortController().signal;
+    await generateImage({
+      prompt: 'a cat',
+      model: model.name,
+      options: { size: '1536x1024', signal },
+    });
 
-    expect(generateMock).toHaveBeenCalledWith(expect.objectContaining({ size: '1536x1024' }));
+    expect(generateMock).toHaveBeenCalledWith(expect.objectContaining({ size: '1536x1024' }), {
+      signal,
+    });
   });
 
   it('preserves logical image model names containing a slash', async () => {
@@ -221,6 +231,7 @@ describe('constructBifrostImageGenerationFn', () => {
 
     expect(generateMock).toHaveBeenCalledWith(
       expect.objectContaining({ model: 'anthropic/claude-3-5-sonnet-v2@20241022' }),
+      { signal: undefined },
     );
   });
 
@@ -281,10 +292,12 @@ describe('constructBifrostImageGenerationFn', () => {
       editMock.mockReturnValue(mockResponseWithHeaders(successfulEditResponse));
 
       const generateImage = constructBifrostImageGenerationFn(model);
+      const signal = new AbortController().signal;
       const result = await generateImage({
         prompt: 'make it cyberpunk',
         model: model.name,
         options: {
+          signal,
           size: '1024x1024',
           inputImages: [{ data: Buffer.from('img-a'), mimeType: 'image/png', filename: 'a.png' }],
         },
@@ -301,6 +314,7 @@ describe('constructBifrostImageGenerationFn', () => {
           quality: 'medium',
           image: expect.any(Array),
         }),
+        { signal },
       );
       expect(result).toEqual({
         data: ['base64-edited-image'],

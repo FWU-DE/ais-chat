@@ -1,38 +1,22 @@
 import type { LlmModel } from '@ais-chat/api-database';
 import { dbGetLlmModelsByFederalStateId } from '@shared/db/functions/llm-model';
-import { findStaticModelByRoleAndFederalStateId } from '@shared/llm-models/llm-model-service';
+import { getStaticModelAssignments } from '@shared/llm-models/llm-model-service';
 
-/**
- * Fetches available image generation models from database
- * Filters models by priceMetadata.type === 'image'
- * and returns only image generation models available to the user's federal state
- */
 export async function getAvailableImageModelsForFederalState({
   federalStateId,
 }: {
   federalStateId: string;
 }): Promise<LlmModel[]> {
-  const allModels = await dbGetLlmModelsByFederalStateId({ federalStateId });
-
-  // Filter for image generation models
-  const imageModels = allModels.filter((model) => model.priceMetadata.type === 'image');
-
-  return imageModels;
+  const models = await dbGetLlmModelsByFederalStateId({ federalStateId });
+  return models.filter((model) => model.priceMetadata.type === 'image');
 }
 
-/**
- * Returns the default image generation model if it is included in the provided list,
- * otherwise returns the first model in the list or undefined if the list is empty.
- */
-export async function getDefaultImageModel({
-  imageModels,
-  federalStateId,
-}: {
-  imageModels: LlmModel[];
-  federalStateId: string;
-}): Promise<LlmModel | undefined> {
-  return (
-    (await findStaticModelByRoleAndFederalStateId({ role: 'default-image', federalStateId })) ??
-    imageModels[0]
-  );
+export async function getImageModelsWithDefault(federalStateId: string) {
+  const [imageModels, configuration] = await Promise.all([
+    getAvailableImageModelsForFederalState({ federalStateId }),
+    getStaticModelAssignments(),
+  ]);
+  const defaultImageModel =
+    imageModels.find((model) => model.id === configuration?.['default-image']) ?? imageModels[0];
+  return { imageModels, defaultImageModel };
 }

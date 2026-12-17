@@ -71,7 +71,7 @@ describe('validateInputFiles', () => {
         model: { ...imageModel, supportedImageFormats: [] },
         inputFileIds: ['file-1'],
       }),
-    ).toThrow('Selected image model does not support image inputs');
+    ).toThrow('The image model does not support reference images.');
   });
 
   it('rejects when the number of input files exceeds IMAGE_GENERATION_INPUT_LIMIT', async () => {
@@ -83,7 +83,7 @@ describe('validateInputFiles', () => {
         model: imageModel,
         inputFileIds: tooMany,
       }),
-    ).toThrow(`exceeds the limit of ${IMAGE_GENERATION_INPUT_LIMIT}`);
+    ).toThrow(`At most ${IMAGE_GENERATION_INPUT_LIMIT} reference images are allowed.`);
   });
 });
 

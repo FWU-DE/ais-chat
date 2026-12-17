@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   preprocessImageMock: vi.fn(),
   dbInsertFileWithChunksMock: vi.fn(),
   uploadMessageAttachmentMock: vi.fn(),
+  storeImageAttachmentMock: vi.fn(),
   cnanoidMock: vi.fn(),
   dbGetOrCreateSharedChatConversationMock: vi.fn(),
   linkFileToSharedChatConversationMock: vi.fn(),
@@ -52,6 +53,7 @@ vi.mock('@shared/db/functions/shared-chat-conversation', () => ({
 
 vi.mock('@shared/files/fileService', () => ({
   uploadMessageAttachment: mocks.uploadMessageAttachmentMock,
+  storeImageAttachment: mocks.storeImageAttachmentMock,
 }));
 
 vi.mock('@shared/random/randomService', () => ({
@@ -77,6 +79,7 @@ beforeEach(() => {
   mocks.linkFileToSharedChatConversationMock.mockResolvedValue(undefined);
   mocks.dbInsertFileWithChunksMock.mockResolvedValue(undefined);
   mocks.uploadMessageAttachmentMock.mockResolvedValue(undefined);
+  mocks.storeImageAttachmentMock.mockResolvedValue({ fileId: 'file_abc123' });
   mocks.preprocessImageMock.mockResolvedValue({
     buffer: Buffer.from('processed-image'),
     metadata: { width: 10, height: 10 },
@@ -110,20 +113,13 @@ describe('uploadSharedChatFile', () => {
       conversationId: 'session-1',
     });
     expect(mocks.preprocessImageMock).toHaveBeenCalled();
-    expect(mocks.uploadMessageAttachmentMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        fileId: 'file_abc123',
-        fileExtension: 'png',
-      }),
-    );
-    expect(mocks.dbInsertFileWithChunksMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: 'file_abc123',
-        userId: null,
-        metadata: { width: 10, height: 10 },
-      }),
-      [],
-    );
+    expect(mocks.storeImageAttachmentMock).toHaveBeenCalledWith({
+      buffer: Buffer.from('processed-image'),
+      name: 'upload.png',
+      type: 'png',
+      userId: null,
+      metadata: { width: 10, height: 10 },
+    });
   });
 
   it('stores shared non-image uploads with chunks and userId=null', async () => {
@@ -226,6 +222,7 @@ describe('uploadSharedChatFile', () => {
     ).rejects.toThrow('Not authorized to access this shared chat conversation');
 
     expect(mocks.uploadMessageAttachmentMock).not.toHaveBeenCalled();
+    expect(mocks.storeImageAttachmentMock).not.toHaveBeenCalled();
     expect(mocks.linkFileToSharedChatConversationMock).not.toHaveBeenCalled();
   });
 });
