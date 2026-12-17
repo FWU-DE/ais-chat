@@ -77,15 +77,15 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 ### Context generation
 
 - AC-19: The info tooltip next to the "Kontext generieren" button shows "Lassen Sie sich Ihren persönlichen Kontext per KI generieren. Auf Basis ihrer bisherigen Chats und Ihres bisherigen persönlichen Kontextes."
-- AC-20: Clicking "Kontext generieren" creates a suggestion based on the current free text and the teacher's own messages in general chats and assistant chats of the last 90 days.
-- AC-21: The suggestion keeps the information from the current free text unless recent chats clearly contradict it. When not all chats fit into the request, the newest chats are used.
+- AC-20: Clicking "Kontext generieren" creates a suggestion based on the current free text and the teacher's own messages in general chats and assistant chats that were started in the last 90 days. A chat counts by the time it was started, not by its latest message: a chat started more than 90 days ago is not used, even if it has recent messages. All of the teacher's messages in a chat started within the 90 days are used.
+- AC-21: The suggestion keeps the information from the current free text unless recent chats clearly contradict it. When not all chats fit into the request, the most recently started chats are used.
 - AC-22: Chats with characters, learning scenarios and the help assistant, image generation conversations, shared chats and the answers of the LLM are not used for context generation.
 - AC-23: The suggestion contains only information about the teacher, their teaching situation and preferences. It contains no preferred characters, assistants or learning scenarios and no usage information such as online times.
 - AC-24: While the context generation runs, the button shows a loading state and the free text field is disabled.
 - AC-25: Given the context generation succeeds, the suggestion replaces the content of the free text field, is saved automatically, and a toast shows "Persönlicher Kontext wurde generiert".
 - AC-26: The suggestion is at most 20,000 characters long.
 - AC-27: After the context generation, the teacher can edit or delete the generated text like manually entered text.
-- AC-28: Given there are no general chats or assistant chats in the last 90 days and the free text is empty, the free text stays unchanged and a toast shows "Keine aktiven Chats in den letzten 90 Tagen gefunden". Nothing is charged.
+- AC-28: Given no general chats or assistant chats were started in the last 90 days and the free text is empty, the free text stays unchanged and a toast shows "Keine aktiven Chats in den letzten 90 Tagen gefunden". Nothing is charged.
 - AC-29: Given the teacher's budget is used up, the free text stays unchanged and a toast shows the text of `common.rate-limit-error`. Nothing is generated.
 - AC-30: Given the context generation fails for any other reason, the free text stays unchanged and a toast shows the text of `common.generic-error`. The button and the free text field can be used again.
 
@@ -131,7 +131,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - **Tests:**
   - Unit tests: the personal context is in the system prompt only for general chats with feature toggle on, context toggle on and non-empty text. Negative cases for each condition and for each custom chat type and the help assistant.
   - Unit tests: input validation (20,000 characters), saving, and rejection when the feature toggle is off.
-  - Unit tests: selection of conversations for context generation (90 days, only general chats and assistant chats, only user messages, newest first), and the empty case.
+  - Unit tests: selection of conversations for context generation (started within 90 days, including a chat started earlier with recent messages as a negative case, only general chats and assistant chats, only user messages, most recently started first), and the empty case.
   - Unit tests: billing of context generation, no billing on the empty case or on budget exhaustion.
   - Unit tests: closing the dialog during generation aborts the call when possible and never saves the result; a call that finishes is still charged.
   - Unit tests: length limit of the suggestion.
@@ -153,7 +153,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - **Conflict with the story:** the story says the AI suggestion "kann vor der Nutzung geprüft, bearbeitet oder verworfen werden". It was decided that the suggestion replaces the free text without preview and is saved automatically. The teacher can review, edit or delete it afterwards. Reviewing before use is still possible because the context toggle is off by default and generating does not change it.
 - The AI origin is made transparent by the info tooltip and the toast. There is no persistent "AI-generated" marker.
 - Generation may be used while the context toggle is off, and does not switch it on.
-- The basis for context generation is the current free text (weighted strongly) and the teacher's own messages in general chats and assistant chats of the last 90 days, newest first. Characters, learning scenarios, the help assistant and the LLM's answers are excluded because role play, student tasks or AI text would distort the information about the teacher.
+- The basis for context generation is the current free text (weighted strongly) and the teacher's own messages in general chats and assistant chats started in the last 90 days, most recently started first. The 90 days are measured from the start of the chat, not its latest message. Characters, learning scenarios, the help assistant and the LLM's answers are excluded because role play, student tasks or AI text would distort the information about the teacher.
 - Context generation uses the strong auxiliary model and is charged to the teacher's budget.
 - When there is nothing to generate from, the budget is used up or generation fails, the button stays active and a toast explains the reason. The text stays unchanged.
 - Closing the dialog during context generation cancels it in the backend if possible. Otherwise it finishes and is charged, but the result is not saved.
