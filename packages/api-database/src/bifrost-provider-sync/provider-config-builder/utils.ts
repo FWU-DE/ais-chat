@@ -21,6 +21,11 @@ export function stripTrailingV1(value: string): string {
   return value.replace(/\/v1\/?$/i, '');
 }
 
+// TODO(TD-1484): Remove this helper in the follow-up PR after model names and upstream mappings are updated in admin.
+export function getBifrostModelName(modelName: string): string {
+  return modelName.replace(/^anthropic\//, '');
+}
+
 export function buildKey(
   provider: string,
   providerKey: LlmProviderKeyWithModels,
@@ -29,7 +34,10 @@ export function buildKey(
 ): BifrostKey {
   const activeMappings = providerKey.models.filter(({ model }) => !model.isDeleted);
   const modelMappings = activeMappings.flatMap(({ model, upstreamModelName }) => {
-    return [[model.name, upstreamModelName]] as const;
+    // TODO(TD-1484): Use the saved names directly in the prefix-helper removal PR.
+    const bifrostModelName = getBifrostModelName(model.name);
+    const bifrostUpstreamModelName = getBifrostModelName(upstreamModelName);
+    return [[bifrostModelName, bifrostUpstreamModelName]] as const;
   });
   return {
     name: providerKey.name.toLowerCase(),

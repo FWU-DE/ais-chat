@@ -18,7 +18,7 @@ import {
   buildCustomOpenAiProviderId,
   buildOpenAiCompatibleProviderConfig,
 } from './openai-compatible';
-import { buildKey, getOrigin } from './utils';
+import { buildKey, getBifrostModelName, getOrigin } from './utils';
 
 /**
  * Azure AI Speech speaks SSML at `{endpoint}/tts/cognitiveservices/v1`, not the Azure OpenAI
@@ -32,7 +32,8 @@ function withSpeechEndpointAliases(
   const azureSpeechModelNames = new Set(
     providerKey.models
       .filter(({ model }) => model.modelConfig?.useAzureSpeechEndpoint === true)
-      .map(({ model }) => model.name),
+      // TODO(TD-1484): Use model.name directly when the follow-up PR removes prefix translation.
+      .map(({ model }) => getBifrostModelName(model.name)),
   );
   if (azureSpeechModelNames.size === 0 || !key.aliases) return key;
 
