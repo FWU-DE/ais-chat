@@ -1,44 +1,72 @@
 'use client';
 
 import { CheckIcon } from 'lucide-react';
-import { Checkbox as CheckboxPrimitive } from 'radix-ui';
 import * as React from 'react';
 
 import { cn } from '../lib/utils';
 
+type CheckboxProps = Omit<
+  React.ComponentProps<'input'>,
+  'type' | 'checked' | 'defaultChecked' | 'onChange'
+> & {
+  checked?: boolean;
+  defaultChecked?: boolean;
+  onCheckedChange?: (checked: boolean) => void;
+  onChange?: React.ChangeEventHandler<HTMLInputElement>;
+};
+
+/**
+ * Native checkbox (`<input type="checkbox">`), so that it is correctly associated with its
+ * `<label>` and announced by assistive technologies. `className` is applied to the wrapper.
+ */
 function Checkbox({
   className,
+  checked,
+  defaultChecked,
+  onChange,
+  onCheckedChange,
   onKeyDown,
   ...props
-}: React.ComponentProps<typeof CheckboxPrimitive.Root>) {
-  const handleKeyDown: React.KeyboardEventHandler<HTMLButtonElement> = (event) => {
+}: CheckboxProps) {
+  const handleKeyDown: React.KeyboardEventHandler<HTMLInputElement> = (event) => {
     onKeyDown?.(event);
 
     if (event.defaultPrevented || event.key !== 'Enter') {
       return;
     }
 
+    // Toggle on Enter as well instead of submitting the surrounding form
     event.preventDefault();
     event.currentTarget.click();
   };
 
   return (
-    <CheckboxPrimitive.Root
-      data-slot="checkbox"
-      onKeyDown={handleKeyDown}
-      className={cn(
-        'border-(--dark-gray) border dark:bg-input/30 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-white dark:data-[state=checked]:border-primary dark:data-[state=checked]:bg-primary aria-invalid:data-[state=checked]:border-primary aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 flex size-4 items-center justify-center rounded-[2px] transition-colors group-has-disabled/field:opacity-50 focus-visible:ring-3 aria-invalid:ring-3 peer relative shrink-0 outline-none after:absolute after:-inset-x-3 after:-inset-y-2 disabled:cursor-not-allowed disabled:opacity-50',
-        className,
-      )}
-      {...props}
-    >
-      <CheckboxPrimitive.Indicator
-        data-slot="checkbox-indicator"
-        className="[&>svg]:size-3.5 grid place-content-center text-current transition-none"
-      >
-        <CheckIcon />
-      </CheckboxPrimitive.Indicator>
-    </CheckboxPrimitive.Root>
+    <span data-slot="checkbox-wrapper" className={cn('relative inline-flex shrink-0', className)}>
+      <input
+        type="checkbox"
+        data-slot="checkbox"
+        // Controlled unless a default value is given, also when `checked` is still undefined
+        checked={defaultChecked === undefined ? checked === true : undefined}
+        defaultChecked={defaultChecked}
+        onChange={(event) => {
+          onChange?.(event);
+          onCheckedChange?.(event.target.checked);
+        }}
+        onKeyDown={handleKeyDown}
+        className={cn(
+          'peer size-4 shrink-0 appearance-none rounded-[2px] border border-(--dark-gray) outline-none transition-colors dark:bg-input/30',
+          'checked:border-primary checked:bg-primary dark:checked:border-primary dark:checked:bg-primary',
+          'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
+          'aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 aria-invalid:checked:border-primary dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40',
+          'group-has-disabled/field:opacity-50 disabled:cursor-not-allowed disabled:opacity-50',
+        )}
+        {...props}
+      />
+      <CheckIcon
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 m-auto hidden size-3.5 text-white peer-checked:block"
+      />
+    </span>
   );
 }
 

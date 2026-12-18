@@ -44,7 +44,7 @@ export function HeaderMainMenuItem({
       <span className="min-w-0 wrap-break-word line-clamp-2" data-testid={selectedMenuItemTestId}>
         {triggerLabel}
       </span>
-      {isGreen && <GreenLeafIcon aria-hidden="true" />}
+      {isGreen && <GreenLeafIcon />}
       {isNew && <NewBadge />}
       {isDropdownEnabled && <CaretDownIcon aria-hidden="true" className="shrink-0" />}
     </span>

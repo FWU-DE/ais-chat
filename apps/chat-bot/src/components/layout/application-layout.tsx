@@ -8,6 +8,7 @@ import { HeaderExtensionProvider } from '@/components/hooks/use-header-extension
 import ActiveInfoBanners from '@/components/info-banners/active-info-banners';
 import { ApplicationHeader } from '@/components/layout/application-header';
 import { ChatOverlayRootContext } from '@/components/layout/chat-overlay-root-context';
+import { MAIN_CONTENT_ID } from '@/components/navigation/skip-to-content-link';
 import { useCustomPathname } from '@/hooks/use-custom-pathname';
 
 export function ApplicationLayout({
@@ -41,8 +42,10 @@ export function ApplicationLayout({
           <ApplicationHeader userAndContext={userAndContext} daysUntilRenewal={daysUntilRenewal} />
           <div className="relative min-h-0 flex-1">
             <main
+              id={MAIN_CONTENT_ID}
+              tabIndex={-1}
               ref={mainScrollContainerRef}
-              className="min-h-0 w-full mx-auto h-full overflow-auto"
+              className="min-h-0 w-full mx-auto h-full overflow-auto focus:outline-none"
             >
               {children}
             </main>

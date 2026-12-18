@@ -59,10 +59,10 @@ async function waitForSharingSettled(page: Page) {
 
 async function setSharingState(page: Page, locator: Locator, checked: boolean) {
   await waitForSharingSettled(page);
-  if ((await locator.getAttribute('aria-checked')) !== String(checked)) {
+  if ((await locator.isChecked()) !== checked) {
     await locator.click();
   }
-  await expect(locator).toHaveAttribute('aria-checked', String(checked));
+  await expect(locator).toBeChecked({ checked });
   await waitForSharingSettled(page);
 }
 

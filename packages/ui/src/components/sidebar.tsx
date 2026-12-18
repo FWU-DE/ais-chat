@@ -149,6 +149,9 @@ function Sidebar({
   collapsible?: 'offcanvas' | 'icon' | 'none';
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  // An offcanvas sidebar that is collapsed is moved out of view but stays in the DOM.
+  // Mark it inert so its links and buttons are not reachable via keyboard or screen readers.
+  const isHiddenOffcanvas = state === 'collapsed' && collapsible === 'offcanvas';
 
   if (collapsible === 'none') {
     return (
@@ -217,6 +220,7 @@ function Sidebar({
       <div
         data-slot="sidebar-container"
         data-side={side}
+        inert={isHiddenOffcanvas}
         className={cn(
           'fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] sm:flex',
           // Adjust the padding for floating and inset variants.

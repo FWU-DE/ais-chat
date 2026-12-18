@@ -19,9 +19,14 @@ import SidebarCloseIcon from '@/components/icons/sidebar-close';
 import Footer from '@/components/navigation/footer';
 import type { SharePollingData } from '@/hooks/use-share-data-polling';
 import { useShareDataPolling } from '@/hooks/use-share-data-polling';
+import { cn } from '@/utils/tailwind';
 
 import CustomChatHeader from './custom-chat-header';
 import { CustomChatShareWarning } from './share-with-learners/custom-chat-share-warning';
+
+// Same focus ring as the buttons, so text links do not fall back to the browser outline.
+const linkFocusClassName =
+  'rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50';
 
 type CustomChatSharePageContentProps = {
   backHref: string;
@@ -135,12 +140,17 @@ export default function CustomChatSharePageContent({
           void refetchShareData();
         }}
       />
-      <main className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] w-full gap-6 mt-6 sm:mt-8 mb-12 sm:mb-16">
+      <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] w-full gap-6 mt-6 sm:mt-8 mb-12 sm:mb-16">
         <section className="flex flex-col justify-between gap-4 items-center">
           <div className="flex flex-col items-center gap-4">
             <p className="text-2xl sm:text-3xl">{tGoTo}</p>
-            <Link href={baseUrl} target="_blank" rel="noopener noreferrer">
-              <p className="text-3xl sm:text-5xl text-primary font-bold">{host}</p>
+            <Link
+              href={baseUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(linkFocusClassName, 'text-3xl sm:text-5xl text-primary font-bold')}
+            >
+              {host}
             </Link>
           </div>
           <div className="flex flex-col items-center gap-4">
@@ -179,7 +189,7 @@ export default function CustomChatSharePageContent({
             aria-hidden="true"
           />
         </section>
-      </main>
+      </div>
     </>
   );
 
@@ -187,8 +197,11 @@ export default function CustomChatSharePageContent({
     <div className="w-full px-4 sm:px-8 overflow-auto flex flex-col h-full">
       <CollapseSidebar />
       <CustomChatHeader />
-      <Link href={backHref} className="flex gap-2 items-center text-primary w-full">
-        <SidebarCloseIcon className="w-4 h-4" />
+      <Link
+        href={backHref}
+        className={cn(linkFocusClassName, 'flex gap-2 items-center self-start text-primary')}
+      >
+        <SidebarCloseIcon className="w-4 h-4" aria-hidden="true" />
         <span className="text-base font-normal hover:underline">{tBackButton}</span>
       </Link>
       <div className="mx-auto mt-2 flex flex-col justify-center items-center text-center w-full">

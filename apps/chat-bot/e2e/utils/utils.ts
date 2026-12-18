@@ -35,7 +35,11 @@ export async function waitForToast(page: Page, msg?: string) {
 }
 
 export async function waitForToastDisappear(page: Page) {
-  await expect(page.getByLabel('Notifications (F8)').locator('li')).toBeHidden();
+  const toast = page.getByLabel('Notifications (F8)').locator('li');
+  if (await toast.isVisible()) {
+    await toast.getByTestId('toast-close-button').click();
+  }
+  await expect(toast).toBeHidden();
 }
 
 export async function waitForChatHistory(page: Page) {

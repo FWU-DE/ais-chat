@@ -216,4 +216,30 @@ function InfoTooltip({
   );
 }
 
-export { InfoTooltip, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger };
+/**
+ * Shows the label of an icon-only control on hover and keyboard focus.
+ * Use it instead of the native `title` attribute, which only appears after a long OS delay
+ * and is not shown on keyboard focus. The control itself still needs an `aria-label`.
+ */
+function LabelTooltip({
+  label,
+  children,
+  side,
+}: {
+  label: string;
+  children: React.ReactElement;
+  side?: React.ComponentProps<typeof TooltipPrimitive.Content>['side'];
+}) {
+  return (
+    <TooltipProvider>
+      <TooltipPrimitive.Root data-slot="tooltip">
+        <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
+        <TooltipContent side={side} sideOffset={4}>
+          {label}
+        </TooltipContent>
+      </TooltipPrimitive.Root>
+    </TooltipProvider>
+  );
+}
+
+export { InfoTooltip, LabelTooltip, Tooltip, TooltipContent, TooltipProvider, TooltipTrigger };
