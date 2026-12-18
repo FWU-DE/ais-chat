@@ -1,10 +1,23 @@
 import { dbGetFilesInIds } from '@shared/db/functions/files';
-import { dbGetSharedChatFileConversationIds } from '@shared/db/functions/shared-chat-conversation';
+import { dbGetMappedSharedChatFileIds } from '@shared/db/functions/shared-chat-conversation';
 import { FileModel } from '@shared/db/schema';
 import { ForbiddenError } from '@shared/error';
 import { SharedSessionId, verify } from '@shared/shared-chat';
 
 type SharedRelatedFile = FileModel & { conversationMessageId?: string };
+
+export async function verifySharedChatFileAccess(
+  files: FileModel[],
+  conversationId: SharedSessionId,
+) {
+  verify.filesDoNotBelongToAnyUser(files);
+  const fileIds = files.map((file) => file.id);
+  const mappings = await dbGetMappedSharedChatFileIds({ conversationId, fileIds });
+  const mappedHere = new Set(mappings.map(({ fileId }) => fileId));
+  if (fileIds.some((id) => !mappedHere.has(id))) {
+    throw new ForbiddenError('Not authorized to access this file');
+  }
+}
 
 /**
  * Combines entity-related files with files uploaded for the current shared chat turn.
@@ -29,15 +42,7 @@ export async function combineSharedRelatedFiles({
   verify.sharedSessionIdIsNotEmpty(sharedSessionId);
 
   const uploadedFiles = await dbGetFilesInIds(fileIds);
-  verify.filesDoNotBelongToAnyUser(uploadedFiles);
-  const mappedToThisConversation = new Set(
-    (await dbGetSharedChatFileConversationIds(fileIds))
-      .filter((mapping) => mapping.conversationId === sharedSessionId)
-      .map((mapping) => mapping.fileId),
-  );
-  if (uploadedFiles.some((file) => !mappedToThisConversation.has(file.id))) {
-    throw new ForbiddenError('Not authorized to access this file');
-  }
+  await verifySharedChatFileAccess(uploadedFiles, sharedSessionId);
 
   const uploadedFilesWithMessageId: SharedRelatedFile[] = uploadedFiles.map((file) => ({
     ...file,

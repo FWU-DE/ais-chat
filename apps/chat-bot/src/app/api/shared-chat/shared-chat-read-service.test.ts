@@ -13,6 +13,11 @@ vi.mock('@shared/db/functions/files', () => ({
   dbGetFilesInIds: mocks.dbGetFilesInIdsMock,
 }));
 
+vi.mock('@shared/db/functions/shared-chat-conversation', () => ({
+  dbGetSharedChatConversation: vi.fn().mockResolvedValue({ id: 'session-1' }),
+  dbGetMappedSharedChatFileIds: vi.fn().mockResolvedValue([{ fileId: 'file-1' }]),
+}));
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.getSharedChatEntityMock.mockResolvedValue({
