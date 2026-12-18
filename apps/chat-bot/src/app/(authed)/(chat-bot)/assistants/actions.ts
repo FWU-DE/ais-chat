@@ -18,6 +18,7 @@ import {
   sendMessageToEditor,
 } from '@shared/community-templates/community-template-service';
 import { AssistantInsertModel } from '@shared/db/schema';
+import { getEditableChatSettings } from '@shared/entities/editable-chat-settings';
 
 import { requireAuth } from '@/auth/requireAuth';
 
@@ -164,7 +165,7 @@ export async function updateAssistantAction({
   assistantId,
   ...assistant
 }: Partial<AssistantInsertModel> & { assistantId: string }) {
-  const { user } = await requireAuth();
+  const { user, federalState } = await requireAuth();
 
   return runServerAction(
     'updateAssistantAction',
@@ -172,7 +173,7 @@ export async function updateAssistantAction({
   )({
     assistantId,
     user,
-    assistantProps: assistant,
+    assistantProps: getEditableChatSettings(assistant, federalState.featureToggles),
   });
 }
 

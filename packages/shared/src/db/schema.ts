@@ -118,6 +118,7 @@ export const conversationTable = pgTable(
     createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
     deletedAt: timestamp('deleted_at', { mode: 'date', withTimezone: true }),
     type: conversationTypeEnum('type').notNull().default('chat'),
+    imageGenerationCount: integer('image_generation_count').notNull().default(0),
   },
   (table) => [
     index().on(table.userId),
@@ -130,12 +131,14 @@ export const conversationTable = pgTable(
 
 export const conversationSelectSchema = createSelectSchema(conversationTable);
 export const conversationInsertSchema = createInsertSchema(conversationTable).omit({
+  imageGenerationCount: true,
   id: true,
   createdAt: true,
   deletedAt: true,
 });
 export const conversationUpdateSchema = createUpdateSchema(conversationTable)
   .omit({
+    imageGenerationCount: true,
     createdAt: true,
   })
   .extend({
@@ -423,6 +426,9 @@ export type WebSearchModel = {
 
 export const webSearchIncludedDomainsSchema = z.array(z.string());
 
+// A null limit disables image generation for this custom chat.
+export const imageGenerationLimitSchema = z.int32().positive().nullable();
+
 export const suspensionRequestReasonSchema = z.enum([
   'copyright_violation',
   'false_or_outdated_information',
@@ -599,6 +605,7 @@ export const characterTable = pgTable(
     isCommunityShared: boolean('is_community_shared').notNull().default(false),
     isGlobal: boolean('is_global').notNull().default(false),
     hasLinkAccess: boolean('has_link_access').notNull().default(false),
+    imageGenerationLimit: integer('image_generation_limit'),
     isWebSearchEnabled: boolean('is_web_search_enabled').notNull().default(false),
     webSearchScope: webSearchScopeEnum('web_search_scope').notNull().default('all-web'),
     webSearchIncludedDomains: text('web_search_included_domains')
@@ -644,6 +651,7 @@ export const characterInsertSchema = createInsertSchema(characterTable)
   })
   .extend({
     filterGroup: filterGroupSchema.optional(),
+    imageGenerationLimit: imageGenerationLimitSchema.optional(),
     webSearchScope: webSearchScopeSchema.optional(),
     webSearchIncludedDomains: webSearchIncludedDomainsSchema.optional(),
   });
@@ -658,6 +666,7 @@ export const characterUpdateSchema = createUpdateSchema(characterTable)
   .extend({
     id: z.string(),
     filterGroup: filterGroupSchema.optional(),
+    imageGenerationLimit: imageGenerationLimitSchema.optional(),
     webSearchScope: webSearchScopeSchema.optional(),
     webSearchIncludedDomains: webSearchIncludedDomainsSchema.optional(),
   });
@@ -841,6 +850,7 @@ export const learningScenarioTable = pgTable(
     originalLearningScenarioId: uuid('original_learning_scenario_id'),
     popularity: integer('popularity').notNull().default(0),
     hasLinkAccess: boolean('has_link_access').notNull().default(false),
+    imageGenerationLimit: integer('image_generation_limit'),
     isWebSearchEnabled: boolean('is_web_search_enabled').notNull().default(false),
     webSearchScope: webSearchScopeEnum('web_search_scope').notNull().default('all-web'),
     webSearchIncludedDomains: text('web_search_included_domains')
@@ -872,6 +882,7 @@ export const learningScenarioInsertSchema = createInsertSchema(learningScenarioT
   })
   .extend({
     filterGroup: filterGroupSchema.optional(),
+    imageGenerationLimit: imageGenerationLimitSchema.optional(),
     webSearchScope: webSearchScopeSchema.optional(),
     webSearchIncludedDomains: webSearchIncludedDomainsSchema.optional(),
   });
@@ -886,6 +897,7 @@ export const learningScenarioUpdateSchema = createUpdateSchema(learningScenarioT
   .extend({
     id: z.string(),
     filterGroup: filterGroupSchema.optional(),
+    imageGenerationLimit: imageGenerationLimitSchema.optional(),
     webSearchScope: webSearchScopeSchema.optional(),
     webSearchIncludedDomains: webSearchIncludedDomainsSchema.optional(),
   });
@@ -1001,6 +1013,7 @@ export const sharedChatEntityTypeEnum = pgEnum(
 export const sharedChatConversationTable = pgTable('shared_chat_conversation', {
   id: uuid('id').defaultRandom().primaryKey(),
   entityType: sharedChatEntityTypeEnum('entity_type').notNull(),
+  imageGenerationCount: integer('image_generation_count').notNull().default(0),
   shareId: uuid('share_id').notNull(),
   createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
 });
@@ -1355,6 +1368,7 @@ export const assistantTable = pgTable(
     isCommunityShared: boolean('is_community_shared').notNull().default(false),
     isGlobal: boolean('is_global').notNull().default(false),
     hasLinkAccess: boolean('has_link_access').notNull().default(false),
+    imageGenerationLimit: integer('image_generation_limit'),
     isWebSearchEnabled: boolean('is_web_search_enabled').notNull().default(false),
     webSearchScope: webSearchScopeEnum('web_search_scope').notNull().default('all-web'),
     webSearchIncludedDomains: text('web_search_included_domains')
@@ -1402,6 +1416,7 @@ export const assistantInsertSchema = createInsertSchema(assistantTable)
   .omit({ id: true, createdAt: true, updatedAt: true, suspended: true, popularity: true })
   .extend({
     filterGroup: filterGroupSchema.optional(),
+    imageGenerationLimit: imageGenerationLimitSchema.optional(),
     webSearchScope: webSearchScopeSchema.optional(),
     webSearchIncludedDomains: webSearchIncludedDomainsSchema.optional(),
   });
@@ -1416,6 +1431,7 @@ export const assistantUpdateSchema = createUpdateSchema(assistantTable)
   .extend({
     id: z.string(),
     filterGroup: filterGroupSchema.optional(),
+    imageGenerationLimit: imageGenerationLimitSchema.optional(),
     webSearchScope: webSearchScopeSchema.optional(),
     webSearchIncludedDomains: webSearchIncludedDomainsSchema.optional(),
   });

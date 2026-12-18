@@ -8,6 +8,7 @@ import {
   federalStatesSchema,
   FileModel,
   gradeRangesSchema,
+  imageGenerationLimitSchema,
   languagesSchema,
   LearningScenarioOptionalShareDataModel,
   schoolTypesSchema,
@@ -22,7 +23,7 @@ import { FieldGroup } from '@ui/components/field';
 import { FormField } from '@ui/components/form/form-field';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import z from 'zod';
 
@@ -37,6 +38,7 @@ import { CustomChatActionUse } from '@/components/custom-chat/custom-chat-action
 import { CustomChatActions } from '@/components/custom-chat/custom-chat-actions';
 import { CustomChatHeaderContent } from '@/components/custom-chat/custom-chat-header-content';
 import { CustomChatHeading2 } from '@/components/custom-chat/custom-chat-heading2';
+import { CustomChatImageGenerationEditView } from '@/components/custom-chat/custom-chat-image-generation';
 import { CustomChatImageUpload } from '@/components/custom-chat/custom-chat-image-upload';
 import { CustomChatInstructionsExampleDialog } from '@/components/custom-chat/custom-chat-instructions-example-dialog';
 import { CustomChatLayoutContainer } from '@/components/custom-chat/custom-chat-layout-container';
@@ -153,6 +155,7 @@ function createLearningScenarioFormValuesSchema(t: LearningScenarioTranslator) {
     isWebSearchEnabled: z.boolean(),
     webSearchScope: webSearchScopeSchema,
     webSearchIncludedDomains: z.array(z.string()),
+    imageGenerationLimit: imageGenerationLimitSchema,
     isSpeechEnabled: z.boolean(),
     voice: z.string(),
     speechOnly: z.boolean(),
@@ -235,6 +238,7 @@ export function LearningScenarioEdit({
     isWebSearchEnabled: learningScenario.isWebSearchEnabled,
     webSearchScope: learningScenario.webSearchScope,
     webSearchIncludedDomains: learningScenario.webSearchIncludedDomains,
+    imageGenerationLimit: learningScenario.imageGenerationLimit,
     isSpeechEnabled: learningScenario.isSpeechEnabled,
     voice: resolveInitialVoice(learningScenario.voice, speechVoices),
     speechOnly: learningScenario.speechOnly,
@@ -267,12 +271,13 @@ export function LearningScenarioEdit({
         });
       },
       validate: trigger,
-      saveValues: async (data) => {
+      saveValues: async (data, changedValue) => {
         const updateResult = await updateLearningScenarioAction({
           learningScenarioId: learningScenario.id,
           data: {
-            ...learningScenario,
+            id: learningScenario.id,
             ...data,
+            imageGenerationLimit: changedValue('imageGenerationLimit'),
             name: data.name.trim(),
             author: data.author,
             description: data.description ?? '',
@@ -280,7 +285,6 @@ export function LearningScenarioEdit({
             didacticCommentary: data.didacticCommentary.trimEnd(),
             licenseInformation: data.licenseInformation.trimEnd(),
             filterGroup: toFilterGroup(data),
-            attachedLinks: attachedLinksRef.current,
           },
         });
 
@@ -323,7 +327,6 @@ export function LearningScenarioEdit({
   const categories = useWatch({ control, name: 'categories' });
   const federalStates = useWatch({ control, name: 'federalStates' });
   const languages = useWatch({ control, name: 'languages' });
-  const attachedLinksRef = useRef(learningScenario.attachedLinks);
   const isSchoolShared = useWatch({ control, name: 'isSchoolShared' });
   const isCommunityShared = useWatch({ control, name: 'isCommunityShared' });
   const hasLinkAccess = useWatch({ control, name: 'hasLinkAccess' });
@@ -414,17 +417,10 @@ export function LearningScenarioEdit({
   };
 
   const handleLinksChange = async (links: string[]) => {
-    const result = await updateLearningScenarioAction({
+    return updateLearningScenarioAction({
       learningScenarioId: learningScenario.id,
-      data: {
-        ...learningScenario,
-        attachedLinks: links,
-      },
+      data: { id: learningScenario.id, attachedLinks: links },
     });
-    if (result.success) {
-      attachedLinksRef.current = links;
-    }
-    return result;
   };
 
   async function handleUploadPicture(croppedImageBlob: Blob) {
@@ -642,6 +638,8 @@ export function LearningScenarioEdit({
                 }}
               />
             )}
+
+            <CustomChatImageGenerationEditView control={control} onSave={flushAutoSave} />
 
             {isSpeechAvailable && (
               <CustomChatSpeechEditView

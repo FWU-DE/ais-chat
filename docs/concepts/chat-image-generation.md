@@ -5,6 +5,15 @@ enables image generation and has an image model. Chat uses the same default mode
 The normal chat input checks still apply. The tool skips the image tab's additional safety check
 on the generated prompt and reference images, as specified in the [scope](../../specs/chat-image-generation.md#scope).
 
+## Custom chats
+
+Teachers can enable image generation on an assistant, character or learning scenario by setting a
+positive limit. Each conversation starts with its own allowance. The model sees how many images
+remain or whether generation is disabled or exhausted. Only conversations with images left get the tool.
+
+The tool reserves one slot atomically before calling the provider. A failed call releases the slot.
+A billed image counts even if storage fails or the user later regenerates the reply.
+
 ## From tool call to answer
 
 1. The model gets one attempt per reply and can select up to four images from this conversation by file ID.

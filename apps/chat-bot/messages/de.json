@@ -772,6 +772,14 @@
       "presets-domain-count": "{count, plural, =1 {# Webseite} other {# Webseiten}}",
       "presets-add-preset-button": "Paket hinzufügen"
     },
+    "image-generation": {
+      "heading": "Bildgenerierung",
+      "heading-tooltip": "Die KI kann Bilder erstellen und bearbeiten. Das Limit gilt für jeden neuen Chat einzeln.",
+      "limit-label": "Maximale Anzahl an Bildern pro Chat",
+      "invalid-limit": "Bitte gib eine positive ganze Zahl ein.",
+      "activated": "Aktiviert · maximal {count, plural, one {# Bild} other {# Bilder}} pro Chat",
+      "deactivated": "Deaktiviert"
+    },
     "speech": {
       "heading": "Sprachausgabe",
       "heading-tooltip": "Falls aktiviert, können Antworten als Sprache ausgegeben werden.",

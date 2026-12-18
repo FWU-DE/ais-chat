@@ -9,7 +9,10 @@ type UseFormAutosaveOptions<T> = {
   isDirty: boolean;
   getValues: () => T;
   reset: (values: T) => void;
-  saveValues: (values: T) => Promise<boolean>;
+  saveValues: (
+    values: T,
+    changedValue: <K extends keyof T>(field: K) => T[K] | undefined,
+  ) => Promise<boolean>;
   validate?: () => Promise<boolean>;
 };
 
@@ -54,7 +57,10 @@ export function useFormAutosave<T>({
 
     setIsSaving(true);
     try {
-      const updateResult = await saveValues(data);
+      // Omit unchanged settings so an unrelated edit cannot undo a change in another tab.
+      const updateResult = await saveValues(data, (field) =>
+        deepEqual(data[field], lastSavedValuesRef.current[field]) ? undefined : data[field],
+      );
       if (updateResult) {
         setHasSaveError(false);
         lastSavedValuesRef.current = data;

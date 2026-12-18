@@ -24,6 +24,7 @@ Domain terms used in code, specs and documentation. Code and docs are in English
 | Character         | Dialogpartner | `character`                                 | Custom chat in which the LLM acts as a person or thing, e.g. a historical figure. Can be shared with students. |
 | Learning scenario | Lernszenario  | `learningScenario`                          | Custom chat with a task for students (`studentExercise`). Can be shared with students.                         |
 | Help assistant    | Hilfe-Chat    | `HELP_MODE_ASSISTANT_ID`                    | Built-in assistant that answers questions about the application.                                               |
+| Image limit       | Bildlimit     | `imageGenerationLimit`                      | Maximum number of generated images per conversation in a custom chat. A null value disables generation.        |
 | Shared chat       | –             | `sharedCharacter`, `sharedLearningScenario` | A character or learning scenario shared with students via invite code, with a time limit and budget cap.       |
 | AI-simulated      | KI-simuliert  | `isAiSimulated`                             | Marks custom chats in the `historical-figures` category: AI badge on the avatar, text in the chat header.      |
 | Invite code       | Code          | `inviteCode`                                | Code with which students open a shared chat.                                                                   |

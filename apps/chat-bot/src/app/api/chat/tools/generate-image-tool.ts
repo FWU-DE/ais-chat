@@ -1,5 +1,9 @@
 import { toolParameters } from '@ais-chat/ai-core/chat/tool-parameters';
 import type { ToolCall, ToolHandlerOptions, ToolOutcome } from '@ais-chat/ai-core/chat/types';
+import {
+  releaseImageGeneration,
+  reserveImageGeneration,
+} from '@shared/db/functions/image-generation-quota';
 import type { FileModel } from '@shared/db/schema';
 import { InvalidArgumentError } from '@shared/error';
 import { logError } from '@shared/logging';
@@ -12,10 +16,10 @@ import { parseJsonRecord } from '@/utils/chat/tool-result-parsing';
 import { isImageFile } from '@/utils/files/generic';
 import {
   generateAndStoreImage,
-  type ImageGenerationModel,
   prepareImageGenerationOptions,
 } from '@/utils/images/generated-image-service';
 
+import type { ChatImageGeneration } from '../image-generation';
 import { parseGenericPersistedToolResult } from './parse-persisted-tool-result';
 import type { ToolActivity, ToolDefinition, ToolRegistration } from './types';
 
@@ -45,8 +49,7 @@ export const generateImageActivity: ToolActivity<GenerateImageToolResult> = {
   parsePersistedResult: (raw) => parseGenericPersistedToolResult<GenerateImageToolResult>(raw),
 };
 
-type BuildGenerateImageToolParams = {
-  model: ImageGenerationModel;
+type BuildGenerateImageToolParams = ChatImageGeneration & {
   apiKeyId: string;
   userId: string;
   relatedFileEntities: Pick<FileModel, 'id' | 'name'>[];
@@ -54,6 +57,7 @@ type BuildGenerateImageToolParams = {
 
 export function buildGenerateImageTool({
   model,
+  quota,
   apiKeyId,
   userId,
   relatedFileEntities,
@@ -105,6 +109,8 @@ export function buildGenerateImageTool({
       return { error: 'A reference file is not an image of this conversation.' };
     }
 
+    let reserved = false;
+    let billed = false;
     try {
       const imageOptions = await prepareImageGenerationOptions({
         model,
@@ -112,12 +118,20 @@ export function buildGenerateImageTool({
         inputFileIds: referenceIds,
         userId,
       });
+      if (quota) {
+        reserved = await reserveImageGeneration(quota);
+        if (!reserved) return { error: 'The image allowance for this conversation is exhausted.' };
+      }
+
       const { fileId } = await generateAndStoreImage({
         modelId: model.id,
         prompt,
         apiKeyId,
         options: { ...imageOptions, signal: options?.abortSignal },
-        reportUsage: (usage) => options?.reportUsage?.(usage),
+        reportUsage: (usage) => {
+          billed = true;
+          return options?.reportUsage?.(usage);
+        },
         userId,
         metadata: { generatedImage: true },
       });
@@ -126,6 +140,15 @@ export function buildGenerateImageTool({
       if (error instanceof InvalidArgumentError) return { error: error.message };
       logError('Error generating image in chat', error);
       return { error: 'The image could not be generated.' };
+    } finally {
+      // A billed image counts even if storage or response persistence fails.
+      if (quota && reserved && !billed) {
+        try {
+          await releaseImageGeneration(quota);
+        } catch (error) {
+          logError('Failed to release image generation slot', error);
+        }
+      }
     }
   };
 
