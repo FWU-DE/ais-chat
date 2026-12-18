@@ -35,7 +35,6 @@ describe('reasoningConfigSchema', () => {
 describe('llmModelPublicSchema reasoning', () => {
   const model = {
     id: 'id',
-    provider: 'bifrost',
     name: 'name',
     displayName: 'Name',
     description: '',
@@ -47,7 +46,6 @@ describe('llmModelPublicSchema reasoning', () => {
     additionalParameters: {},
     isNew: false,
     isDeleted: false,
-    useBifrost: true,
     safetyFilterEnabled: true,
     vendor: null,
   };

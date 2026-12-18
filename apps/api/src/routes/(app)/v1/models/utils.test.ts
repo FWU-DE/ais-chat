@@ -5,11 +5,9 @@ import { obscureModels } from './utils';
 
 const baseModel: LlmModelWithSecrets = {
   id: 'model-1',
-  provider: 'openai',
   name: 'gpt-4',
   displayName: 'GPT-4',
   description: 'A test model',
-  setting: { apiKey: 'sk-secret', baseUrl: 'https://api.openai.com/v1', provider: 'openai' },
   priceMetadata: {
     type: 'text',
     completionTokenPriceInCentPer1MillionTokens: 1,
@@ -22,26 +20,18 @@ const baseModel: LlmModelWithSecrets = {
   additionalParameters: {},
   isNew: false,
   isDeleted: false,
-  useBifrost: true,
   safetyFilterEnabled: true,
   vendor: null,
   reasoning: null,
 };
 
 describe('obscureModels', () => {
-  it('removes setting from each model', () => {
-    const result = obscureModels([baseModel]);
-    expect(result).toHaveLength(1);
-    expect(result[0]).not.toHaveProperty('setting');
-  });
-
   it('preserves all other model fields', () => {
     const [obscured] = obscureModels([baseModel]);
     expect(obscured).toMatchObject({
       id: 'model-1',
       name: 'gpt-4',
       displayName: 'GPT-4',
-      provider: 'openai',
       description: 'A test model',
     });
   });

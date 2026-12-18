@@ -57,3 +57,6 @@ export function stripBifrostProviderPrefix(
     ? deployment.slice(provider.length + 1)
     : deployment;
 }
+
+/** Reported as the provider when Bifrost doesn't name the upstream provider that served a request. */
+export const BIFROST_FALLBACK_PROVIDER = 'bifrost';

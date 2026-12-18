@@ -21,7 +21,6 @@ vi.mock('@shared/logging', () => ({
 
 const baseModel: LlmModel = {
   id: 'model-1',
-  provider: 'test',
   name: 'test-model',
   displayName: 'Test Model',
   description: 'Good for everything',

@@ -35,7 +35,7 @@ const mockAssertApiKeyCanUseModel = vi.mocked(assertApiKeyCanUseModel);
 const mockGetTextModelById = vi.mocked(getTextModelById);
 
 describe('generateAgenticStreamWithBilling', () => {
-  const mockModel = { id: 'model-123', name: 'test-model', provider: 'ionos' } as AiModel;
+  const mockModel = { id: 'model-123', name: 'test-model' } as AiModel;
   const selection: ModelSelection = { modelIds: ['model-123'], modelName: 'test-model' };
   const messages = [{ role: 'user' as const, content: 'Hello' }];
   const usage: TokenUsage = { completionTokens: 50, promptTokens: 100, totalTokens: 150 };
