@@ -36,6 +36,7 @@ export function formatConversationExport({
   fileMapping,
   imageUrl,
   images = getConversationImages({ messages, fileMapping, imageUrl }),
+  hiddenBadgeFileIds,
   createdAt,
   modelName,
   conversationTitle,
@@ -45,6 +46,7 @@ export function formatConversationExport({
   fileMapping?: ReadonlyMap<string, readonly ConversationDownloadFile[]>;
   imageUrl?: (file: ConversationDownloadFile) => string;
   images?: ConversationImages;
+  hiddenBadgeFileIds?: ReadonlySet<string>;
   createdAt: string;
   modelName: string;
   conversationTitle?: string;
@@ -56,7 +58,7 @@ export function formatConversationExport({
     timeZone: 'Europe/Berlin',
   }).format(new Date(createdAt));
   const markdownBlocks: ConversationExport['markdownBlocks'] = [];
-  const imageReferences = createDocumentImageReferences(images, 'docx');
+  const imageReferences = createDocumentImageReferences(images, 'docx', hiddenBadgeFileIds);
 
   if (conversationTitle !== undefined) {
     markdownBlocks.push({ markdown: `# Konversation: ${conversationTitle}` });
