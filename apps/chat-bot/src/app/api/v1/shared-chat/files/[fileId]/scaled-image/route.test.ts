@@ -58,21 +58,37 @@ describe('GET /api/v1/shared-chat/files/[fileId]/scaled-image', () => {
     });
   });
 
-  it('returns 400 when request parameters are invalid', async () => {
-    const response = await GET(buildRequest(''), { params });
+  it('requests export access only for an explicit export', async () => {
+    const response = await GET(buildRequest(`${validQuery}&export=true`), { params });
 
-    expect(response.status).toBe(400);
-    expect(mocks.createScaledImageMock).not.toHaveBeenCalled();
-  });
-
-  it('returns 403 when shared access is rejected', async () => {
-    mocks.verifySharedChatImageAccessMock.mockRejectedValue(
-      new ForbiddenError('Not authorized to access this file'),
+    expect(response.status).toBe(200);
+    expect(mocks.verifySharedChatImageAccessMock).toHaveBeenCalledWith(
+      expect.objectContaining({ allowExport: true, sharedSessionId, fileId: 'file-1' }),
     );
-
-    const response = await GET(buildRequest(validQuery), { params });
-
-    expect(response.status).toBe(403);
-    expect(mocks.createScaledImageMock).not.toHaveBeenCalled();
   });
+
+  it.each(['', validQuery.replace(sharedSessionId, 'invalid')])(
+    'returns 400 for invalid parameters: %s',
+    async (query) => {
+      const response = await GET(buildRequest(query), { params });
+
+      expect(response.status).toBe(400);
+      expect(mocks.verifySharedChatImageAccessMock).not.toHaveBeenCalled();
+      expect(mocks.createScaledImageMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['', '&export=true'])(
+    'returns 403 when shared access is rejected: %s',
+    async (suffix) => {
+      mocks.verifySharedChatImageAccessMock.mockRejectedValue(
+        new ForbiddenError('Not authorized to access this file'),
+      );
+
+      const response = await GET(buildRequest(validQuery + suffix), { params });
+
+      expect(response.status).toBe(403);
+      expect(mocks.createScaledImageMock).not.toHaveBeenCalled();
+    },
+  );
 });
