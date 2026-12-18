@@ -36,7 +36,7 @@ describe('getChatReplyHtml', () => {
     const html = await copyHtml(
       '<span data-chat-image-source="/upload" data-chat-image-alt="Foto"><img data-chat-image src="blob:upload"></span>' +
         '<span data-chat-image-source="/source" data-chat-image-alt="Katze">' +
-        '<img data-chat-image src="blob:ready" srcset="/source 2x"></span>',
+        '<button><img data-chat-image src="blob:ready" srcset="/source 2x"></button></span>',
     );
 
     expect(fetch).toHaveBeenCalledWith('blob:upload');

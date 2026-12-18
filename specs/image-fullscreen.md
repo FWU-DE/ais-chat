@@ -4,15 +4,13 @@
 
 Users who work with images in AIS.chat want to look at an image in full size and copy or download it from there. For AI-generated images they also want to decide whether the AI label („KI-Kennzeichnung“) stays on the image before reusing it.
 
-Current behavior: no image has a fullscreen view. The image generation page has copy, download and an AI-label switch below the image. Generated images in the chat (see [Image generation in the chat](chat-image-generation.md)) always show the AI label.
-
 ## Scope
 
 - In scope:
   - A fullscreen view for AI-generated images in the chat history, with copy, download, an AI-label switch and close. These images only appear in normal chats.
   - A fullscreen view for images that users uploaded and sent in any chat (normal chats, custom chats and shared chats), with copy, download and close.
   - A fullscreen view on the image generation page for the generated result image (with the AI-label switch) and for the attached input images (copy, download and close only).
-  - Applying the per-image AI-label choice in the chat history and in every copy and export of that image during the current page session.
+  - Applying the per-image AI-label choice to chat history, image actions, reply copy and Word downloads of a reply or the whole conversation during the current page session.
 - Out of scope:
   - Storing the AI-label choice. A reload restores the label on every image.
   - One AI-label switch for the whole chat.
@@ -20,13 +18,14 @@ Current behavior: no image has a fullscreen view. The image generation page has 
   - Images that are still in the chat input and haven't been sent yet.
   - Avatars of custom chats. The story only covers images in conversations.
   - Zoom, pan, rotate, or browsing between images inside the fullscreen view.
+  - Changing the AI marker on separately generated documents. These retain the marker under TD-1711 AC-28.
 
 ## Acceptance criteria
 
 ### Open and layout
 
 - AC-1: In the chat history, each AI-generated image shows a fullscreen button at its top right. Clicking the button or the image opens the fullscreen view of that image.
-- AC-2: Clicking an image that a user uploaded and sent in a normal chat, a custom chat or a shared chat opens the fullscreen view of that image. Each of these images also shows the fullscreen button at its top right.
+- AC-2: In normal, custom and shared chats, clicking an uploaded image after it has been sent opens it in fullscreen. For small uploads, the whole thumbnail is a focusable button that opens with Enter or Space and has no separate fullscreen icon.
 - AC-3: On the image generation page, clicking the generated result image or its fullscreen button, or one of the attached input images, opens the fullscreen view of that image.
 - AC-4: In the fullscreen view, the whole image is visible without page or dialog scrollbars, at the largest size that fits the window and keeps its aspect ratio. This holds for portrait, landscape and square images, and when the window is resized.
 
@@ -37,7 +36,7 @@ Current behavior: no image has a fullscreen view. The image generation page has 
 - AC-7: **Bild kopieren** puts the image shown in the fullscreen view on the clipboard and shows the existing success message. For a generated image, the copied image has the AI label if and only if the switch is on.
 - AC-8: **Bild herunterladen** downloads the image shown in the fullscreen view as a file. For a generated image, the file has the AI label if and only if the switch is on.
 - AC-9: If copying or downloading fails, the view stays open and shows the existing error message („Bild konnte nicht kopiert werden“ or „Bild konnte nicht heruntergeladen werden“).
-- AC-10: Copy, download and the AI-label switch are disabled until the image in the fullscreen view has loaded.
+- AC-10: Copy, download and the AI-label switch are disabled until the image in the fullscreen view has loaded. If the unmarked image is visible and the marked version is unavailable, copy and download work while the switch stays disabled.
 
 ### AI label
 
@@ -50,6 +49,7 @@ Current behavior: no image has a fullscreen view. The image generation page has 
   - the DOCX download of the whole chat
 - AC-15: Reloading the page shows every generated image with the AI label again.
 - AC-16: On the image generation page, the switch in the fullscreen view and the existing **KI-Kennzeichnung** switch under the image always show the same state. Changing either one updates the image, copy and download in both places.
+- AC-19: If the AI label cannot be applied on the image generation page, both views show the original image with the switch off and disabled. The choice for other versions stays unchanged.
 
 ### Close and keyboard
 
@@ -91,20 +91,20 @@ Current behavior: no image has a fullscreen view. The image generation page has 
   - Check every way to close the view, and that a click on the image or action bar doesn't close it (AC-17).
   - Check keyboard and focus behavior (AC-18).
   - Negative case: an anonymous shared-chat viewer can't open images from outside that chat.
-- **Documentation impact:** No user guide in the repository describes image actions. No concept doc needs updating.
+- **Documentation impact:** Explain the per-image choice and the separate document tool in the [chat image concept](../docs/concepts/chat-image-generation.md).
 
 ## Decisions
 
 - The AI-label switch applies to one image at a time and can be switched back on. This matches the image generation page, and the label stays on images the user hasn't looked at.
-- A removed AI label applies everywhere for that image during the session:
+- The following actions and views use the same label choice for that image during the session:
   - chat history
   - copy and download of the image
   - **Antwort kopieren**
   - DOCX of a single reply
   - DOCX of the whole chat
 
-  What the user sees is what gets exported. This deliberately changes AC-10 of [Image generation in the chat](chat-image-generation.md), where every generated image shows the AI label.
+  This updates AC-10 of [Image generation in the chat](chat-image-generation.md). The separate document tool always includes the label.
 
 - Uploaded images get the fullscreen view in every chat where they appear, including shared chats.
 - On the image generation page, the switch in the view and the switch under the image are one state. Input images also open in the fullscreen view, with copy and download only.
-- Switching the label off shows no notice, the same as on the image generation page today.
+- Switching the label off shows no notice.

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +10,7 @@ import { bakeAiBadge } from '@/utils/images/bake-ai-badge';
 import { getConversationImages } from '@/utils/images/conversation-images';
 
 import { ChatImage, ConversationImagesContext } from './chat-image';
+import { ChatImageLabelsProvider, useChatImageLabels } from './chat-image-labels';
 import MarkdownDisplay from './markdown-display';
 
 vi.mock('next-intl', () => ({
@@ -18,6 +19,7 @@ vi.mock('next-intl', () => ({
 }));
 vi.mock('@/utils/images/bake-ai-badge', () => ({ bakeAiBadge: vi.fn() }));
 vi.mock('@shared/logging', () => ({ logError: vi.fn() }));
+vi.mock('../common/toast', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
 
 describe('conversation images in Markdown', () => {
   let container: HTMLDivElement;
@@ -25,7 +27,7 @@ describe('conversation images in Markdown', () => {
 
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     vi.mocked(bakeAiBadge).mockResolvedValue(new Blob(['baked']));
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:baked');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
@@ -69,15 +71,76 @@ describe('conversation images in Markdown', () => {
     ]),
   });
 
-  function renderAnswer(markdown = '![](attachment://file_1)') {
+  function renderAnswer(markdown = '![](attachment://file_1)', controls?: ReactNode) {
     return act(async () =>
       root.render(
         <ConversationImagesContext value={images}>
-          <MarkdownDisplay renderImage={ChatImage}>{markdown}</MarkdownDisplay>
+          <ChatImageLabelsProvider>
+            {controls}
+            <MarkdownDisplay renderImage={ChatImage}>{markdown}</MarkdownDisplay>
+          </ChatImageLabelsProvider>
         </ConversationImagesContext>,
       ),
     );
   }
+
+  function HideLabelButton() {
+    const { setBadgeVisible } = useChatImageLabels();
+    return <button onClick={() => setBadgeVisible('file_1', false)}>Hide label</button>;
+  }
+
+  async function openRepeatedImage() {
+    const original = '![](attachment://file_1)';
+    await renderAnswer(original, <HideLabelButton />);
+    await act(async () => container.querySelector('button')!.click());
+
+    let resolve!: (blob: Blob) => void;
+    let reject!: (error: Error) => void;
+    vi.mocked(bakeAiBadge).mockReturnValueOnce(
+      new Promise((done, fail) => {
+        resolve = done;
+        reject = fail;
+      }),
+    );
+    await renderAnswer(`${original} ![Again](attachment://file_1)`);
+    await act(async () => container.querySelector<HTMLImageElement>('img[alt="Again"]')!.click());
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    const toggle = dialog.querySelector<HTMLButtonElement>('[role="switch"]')!;
+    const image = dialog.querySelector('img')!;
+    expect(image.src).toBe(new URL(getScaledImageUrl('file_1'), document.baseURI).href);
+    Object.defineProperties(image, { naturalWidth: { value: 800 }, naturalHeight: { value: 800 } });
+    await act(async () => {
+      image.dispatchEvent(new Event('load'));
+    });
+    return { dialog, image, toggle, resolve, reject };
+  }
+
+  it('keeps the viewer open and enables the switch when a repeated image finishes marking', async () => {
+    const { dialog, image, toggle, resolve } = await openRepeatedImage();
+    expect(toggle.disabled).toBe(true);
+    await act(async () => resolve(new Blob(['marked'])));
+    expect(toggle.disabled).toBe(false);
+    await act(async () => toggle.click());
+    expect(dialog.isConnected).toBe(true);
+    expect(image.src).toBe('blob:baked');
+    expect(Array.from(container.querySelectorAll('img'), (img) => img.src)).toEqual([
+      'blob:baked',
+      'blob:baked',
+    ]);
+  });
+
+  it('keeps copy and download enabled for the unmarked image if marking fails', async () => {
+    const { dialog, toggle, reject } = await openRepeatedImage();
+    await act(async () => reject(new Error('canvas unavailable')));
+    expect(dialog.isConnected).toBe(true);
+    expect(toggle.disabled).toBe(true);
+    expect(
+      dialog.querySelector<HTMLButtonElement>('[data-testid="image-copy-button"]')?.disabled,
+    ).toBe(false);
+    expect(
+      dialog.querySelector<HTMLButtonElement>('[data-testid="image-download-button"]')?.disabled,
+    ).toBe(false);
+  });
 
   it('keeps ordinary images alongside allowed attachments and marks only generated images', async () => {
     await renderAnswer(
