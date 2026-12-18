@@ -38,8 +38,9 @@ function createBifrostClient(model: AiModel): { client: OpenAI; modelName: strin
   };
 }
 
+// TODO(TD-1484): Remove this translation in the follow-up PR after models are renamed in admin and synced.
 function getBifrostModelName(model: AiModel): string {
-  return model.name;
+  return model.name.replace(/^anthropic\//, '');
 }
 
 type BifrostUsageInfo = {
