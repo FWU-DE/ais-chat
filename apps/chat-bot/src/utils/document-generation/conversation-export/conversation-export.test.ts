@@ -65,7 +65,7 @@ describe('formatConversationExport', () => {
 
   it('resolves an image immediately after generation, before file metadata arrives', () => {
     const content = '![](attachment://picture)';
-    const { markdownBlocks } = formatConversationExport({
+    const options = {
       ...header,
       messages: [
         {
@@ -82,8 +82,19 @@ describe('formatConversationExport', () => {
           ],
         },
       ],
-    });
+    } satisfies Parameters<typeof formatConversationExport>[0];
+    const { markdownBlocks } = formatConversationExport(options);
     const answer = markdownBlocks.find((block) => block.markdown === content);
     expect(answer?.imageReferences?.get('attachment://picture')).toBeTypeOf('function');
+
+    const shared = formatConversationExport({
+      ...options,
+      imageUrl: (id) => `/shared/${id}?sharedSessionId=session&export=true`,
+      hiddenBadgeFileIds: new Set(['picture']),
+    });
+    const sharedAnswer = shared.markdownBlocks.find((block) => block.markdown === content);
+    expect(sharedAnswer?.imageReferences?.get('attachment://picture')).toContain(
+      '/shared/picture?sharedSessionId=session&export=true',
+    );
   });
 });

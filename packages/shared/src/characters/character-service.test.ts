@@ -470,6 +470,18 @@ describe('character-service', () => {
       expect(mockDbSet).toHaveBeenCalledWith({ id: characterId, author: '' });
     });
 
+    it('persists an explicit null when disabling image generation', async () => {
+      const user = mockUser();
+      const id = generateUUID();
+      const character = { id, userId: user.id, imageGenerationLimit: 2 };
+      vi.mocked(dbGetCharacterById).mockResolvedValue(character as never);
+      mockDbReturning.mockResolvedValue([{ ...character, imageGenerationLimit: null }]);
+
+      await updateCharacter({ id, user, imageGenerationLimit: null });
+
+      expect(mockDbSet).toHaveBeenCalledWith({ id, imageGenerationLimit: null });
+    });
+
     it('ignores a popularity value sent by the owner', async () => {
       const userId = generateUUID();
       const characterId = generateUUID();
