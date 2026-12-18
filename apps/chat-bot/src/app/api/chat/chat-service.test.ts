@@ -345,7 +345,7 @@ beforeEach(() => {
   mocks.convertToAiCoreMessagesMock.mockImplementation(
     (_systemPrompt: unknown, messages: unknown[]) => messages,
   );
-  mocks.constructChatSystemPromptMock.mockResolvedValue('system-prompt');
+  mocks.constructChatSystemPromptMock.mockReturnValue('system-prompt');
   mocks.determineImageAttachmentTypeForModelMock.mockImplementation(() => 'url');
   mocks.dbInsertChatContentMock.mockResolvedValue(undefined);
   mocks.dbInsertConversationUsageMock.mockResolvedValue(undefined);
@@ -530,6 +530,53 @@ describe('sendChatMessage', () => {
       );
       expect(mocks.buildToolsMock).toHaveBeenCalledWith(
         expect.objectContaining({ imageGeneration: expected ? { model } : undefined }),
+      );
+    },
+  );
+
+  it.each([
+    { limit: null, used: 0, available: false, status: 'nicht aktiviert' },
+    { limit: 3, used: 1, available: true, status: 'Antwort: 2' },
+    { limit: 3, used: 3, available: false, status: 'aufgebraucht' },
+    { limit: 3, used: 4, available: false, status: 'aufgebraucht' },
+  ])(
+    'applies the assistant limit of $limit after $used images',
+    async ({ limit, used, available, status }) => {
+      const { sendChatMessage } = await import('./chat-service');
+      const assistantId = 'assistant-1';
+      mocks.getAssistantForNewChatMock.mockResolvedValue({
+        id: assistantId,
+        imageGenerationLimit: limit,
+      });
+      mocks.dbGetOrCreateConversationMock.mockResolvedValue({
+        ...conversation,
+        assistantId,
+        imageGenerationCount: used,
+      });
+      mocks.getImageModelsWithDefaultMock.mockResolvedValue({ defaultImageModel: { id: 'image' } });
+
+      const result = await sendChatMessage({
+        conversationId: conversation.id,
+        messages,
+        modelId: mainModel.id,
+        user: createUser(),
+        assistantId,
+      });
+      await collectStream(result.stream);
+
+      expect(mocks.buildToolsMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          imageGeneration: available
+            ? {
+                model: { id: 'image' },
+                quota: { conversationId: conversation.id, shared: false, limit },
+              }
+            : undefined,
+        }),
+      );
+      expect(mocks.convertToAiCoreMessagesMock).toHaveBeenCalledWith(
+        expect.stringContaining(status),
+        expect.any(Array),
       );
     },
   );

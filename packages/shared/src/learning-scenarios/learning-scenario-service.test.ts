@@ -529,6 +529,19 @@ describe('learning-scenario-service', () => {
       expect(mockDbSet).toHaveBeenCalledWith({ id: learningScenarioId, author: '' });
     });
 
+    it('updates links without overwriting the image limit', async () => {
+      const user = mockUser('teacher');
+      const id = generateUUID();
+      const learningScenario = { id, userId: user.id, imageGenerationLimit: 3, attachedLinks: [] };
+      const attachedLinks = ['https://example.com'];
+      vi.mocked(dbGetLearningScenarioById).mockResolvedValue(learningScenario as never);
+      mockDbReturning.mockResolvedValue([{ ...learningScenario, attachedLinks }]);
+
+      await updateLearningScenario({ learningScenarioId: id, user, data: { id, attachedLinks } });
+
+      expect(mockDbSet).toHaveBeenCalledWith({ id, attachedLinks });
+    });
+
     it('ignores a popularity value sent by the owner', async () => {
       const user = mockUser('teacher');
       const learningScenarioId = generateUUID();

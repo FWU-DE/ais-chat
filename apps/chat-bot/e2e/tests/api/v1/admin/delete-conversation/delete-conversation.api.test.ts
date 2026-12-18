@@ -13,7 +13,7 @@ import {
 import { generateInviteCode } from '@shared/sharing/generate-invite-code';
 import { addDays } from '@shared/utils/date';
 import { generateUUID } from '@shared/utils/uuid';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import type { Page } from 'playwright-core';
 
 import { authorizationHeader } from '../../../../../utils/authorizationHeader';
@@ -115,6 +115,7 @@ test('should not delete an uploaded file belonging to an active shared chat', as
   await db.insert(fileTable).values({
     id: fileId,
     name: 'shared-chat-upload.txt',
+    createdAt: addDays(new Date(), -2),
     size: 0,
     type: 'plain/text',
   });
@@ -136,6 +137,30 @@ test('should not delete an uploaded file belonging to an active shared chat', as
     await db.delete(sharedCharacter).where(eq(sharedCharacter.characterId, character.id));
     await db.delete(characterTable).where(eq(characterTable.id, character.id));
     await db.delete(userTable).where(eq(userTable.id, user.id));
+  }
+});
+
+test('deletes old unlinked image records but keeps pending uploads', async ({ request }) => {
+  const orphanId = generateUUID();
+  const pendingId = generateUUID();
+  const image = { name: 'bird.png', type: 'image/png', size: 4 };
+  const testFiles = inArray(fileTable.id, [orphanId, pendingId]);
+
+  try {
+    await db.insert(fileTable).values([
+      { ...image, id: orphanId, createdAt: addDays(new Date(), -2) },
+      { ...image, id: pendingId },
+    ]);
+
+    const response = await request.delete(deleteConversationRoute, {
+      headers: authorizationHeader,
+    });
+    expect(response.ok()).toBeTruthy();
+    expect(await db.select({ id: fileTable.id }).from(fileTable).where(testFiles)).toEqual([
+      { id: pendingId },
+    ]);
+  } finally {
+    await db.delete(fileTable).where(testFiles);
   }
 });
 

@@ -35,9 +35,7 @@ const uploadedFile = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.dbGetMappedSharedChatFileIdsMock.mockResolvedValue([
-    { fileId: uploadedFile.id, messageId: 'user-message-1' },
-  ]);
+  mocks.dbGetMappedSharedChatFileIdsMock.mockResolvedValue([{ fileId: uploadedFile.id }]);
 });
 
 describe('combineSharedRelatedFiles', () => {
@@ -67,25 +65,33 @@ describe('combineSharedRelatedFiles', () => {
     expect(mocks.dbGetFilesInIdsMock).not.toHaveBeenCalled();
   });
 
-  it('associates uploaded files with the mapped user message id', async () => {
-    mocks.dbGetFilesInIdsMock.mockResolvedValue([uploadedFile]);
+  it('keeps earlier uploads and generated images on their original messages', async () => {
+    const generated = { ...uploadedFile, id: 'generated', metadata: { generatedImage: true } };
+    mocks.dbGetFilesInIdsMock.mockResolvedValue([uploadedFile, generated]);
+    mocks.dbGetMappedSharedChatFileIdsMock.mockResolvedValue([
+      { fileId: generated.id, messageId: 'assistant-message-1' },
+      { fileId: uploadedFile.id, messageId: 'user-message-1' },
+    ]);
     const { combineSharedRelatedFiles } = await import('./shared-chat-file-service');
 
     const result = await combineSharedRelatedFiles({
       relatedFileEntities: [relatedFile],
-      fileIds: ['uploaded-file'],
+      fileIds: [uploadedFile.id, generated.id],
       sharedSessionId: 'session-1',
     });
 
-    expect(mocks.dbGetFilesInIdsMock).toHaveBeenCalledWith(['uploaded-file']);
     expect(result).toEqual([
       relatedFile,
       { ...uploadedFile, conversationMessageId: 'user-message-1' },
+      { ...generated, conversationMessageId: 'assistant-message-1' },
     ]);
   });
 
-  it('returns related files combined with uploaded files when fileIds are provided', async () => {
+  it('excludes files that have not yet been attached to a message', async () => {
     mocks.dbGetFilesInIdsMock.mockResolvedValue([uploadedFile]);
+    mocks.dbGetMappedSharedChatFileIdsMock.mockResolvedValue([
+      { fileId: uploadedFile.id, messageId: null },
+    ]);
     const { combineSharedRelatedFiles } = await import('./shared-chat-file-service');
 
     const result = await combineSharedRelatedFiles({
@@ -94,10 +100,7 @@ describe('combineSharedRelatedFiles', () => {
       sharedSessionId: 'session-1',
     });
 
-    expect(result).toEqual([
-      relatedFile,
-      { ...uploadedFile, conversationMessageId: 'user-message-1' },
-    ]);
+    expect(result).toEqual([relatedFile]);
   });
 
   it('throws when uploaded file is mapped to another conversation', async () => {
