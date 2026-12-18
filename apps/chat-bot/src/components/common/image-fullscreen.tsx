@@ -92,14 +92,16 @@ function FullscreenImageContent({ src, alt, fileId, badgeSwitch }: FullscreenIma
   const imageRef = useRef<HTMLImageElement>(null);
   const [loaded, setLoaded] = useState<{ src: string; ratio: number | null }>();
   const t = useTranslations('common');
-  const ratio = loaded?.src === src ? loaded.ratio : undefined;
+  const isCurrentSource = loaded?.src === src;
+  // Toggling the AI label changes the URL but keeps the dimensions. Hold the layout while it loads.
+  const ratio = loaded?.ratio;
   // Fit the actual image bounds so the bar aligns with its edges and empty space remains clickable.
   const maxHeight = 'calc(100dvh - 9rem)';
   const width = ratio ? `min(100%, ${maxHeight} * ${ratio})` : undefined;
 
   return (
     <>
-      {ratio === null ? (
+      {isCurrentSource && ratio === null ? (
         <p role="alert">{t('image-load-error')}</p>
       ) : (
         <Image
@@ -124,7 +126,7 @@ function FullscreenImageContent({ src, alt, fileId, badgeSwitch }: FullscreenIma
           imageRef={imageRef}
           fileId={fileId}
           badgeSwitch={badgeSwitch}
-          isImageReady={Boolean(ratio)}
+          isImageReady={isCurrentSource && Boolean(ratio)}
         />
       </div>
     </>

@@ -120,9 +120,14 @@ describe('conversation images in Markdown', () => {
     expect(toggle.disabled).toBe(true);
     await act(async () => resolve(new Blob(['marked'])));
     expect(toggle.disabled).toBe(false);
+    const width = image.style.width;
+    expect(width).not.toBe('');
     await act(async () => toggle.click());
     expect(dialog.isConnected).toBe(true);
     expect(image.src).toBe('blob:baked');
+    expect(toggle.disabled).toBe(true);
+    expect(image.style.width).toBe(width);
+    expect((image.nextElementSibling as HTMLElement).style.width).toBe(width);
     expect(Array.from(container.querySelectorAll('img'), (img) => img.src)).toEqual([
       'blob:baked',
       'blob:baked',
