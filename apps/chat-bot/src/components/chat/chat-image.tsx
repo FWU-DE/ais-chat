@@ -59,6 +59,9 @@ function AttachmentImage({ reference, alt }: { reference: string; alt?: string }
             width={MAX_SCALED_IMAGE_DIMENSION}
             height={MAX_SCALED_IMAGE_DIMENSION}
             className="h-auto w-full rounded-enterprise-md"
+            // Reuse the badge source and update offscreen copies that Firefox would leave stale.
+            crossOrigin={image.generated ? 'anonymous' : undefined}
+            loading={image.generated ? 'eager' : undefined}
             unoptimized
           />
         </ImageFullscreen>
