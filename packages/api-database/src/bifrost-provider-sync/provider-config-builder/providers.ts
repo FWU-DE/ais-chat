@@ -129,10 +129,21 @@ export function buildVertexProviderConfig(
   providerKey: LlmProviderKeyWithModels,
 ): BifrostProviderConfig | undefined {
   if (providerKey.provider !== 'google') return undefined;
+  const gatewayModels = providerKey.models.filter(
+    ({ model }) => !model.isDeleted && model.priceMetadata.type !== 'safety',
+  );
+  if (gatewayModels.length === 0) return undefined;
   const parsed = llmProviderKeyGoogleSettingsSchema.safeParse(providerKey.settings);
   if (!parsed.success) return undefined;
   const settings = parsed.data;
-  if (settings.authCredentials === undefined) return undefined;
+  if (
+    settings.authCredentials === undefined ||
+    (typeof settings.authCredentials === 'string' && settings.authCredentials.trim() === '')
+  ) {
+    throw new Error(
+      `Google provider key "${providerKey.name}" requires authCredentials for active Bifrost models`,
+    );
+  }
   const authCredentials =
     typeof settings.authCredentials === 'string'
       ? settings.authCredentials
@@ -141,7 +152,7 @@ export function buildVertexProviderConfig(
     provider: 'vertex',
     prompt_cache: VERTEX_PROMPT_CACHE,
     keys: [
-      buildKey('vertex', providerKey, '', {
+      buildKey('vertex', { ...providerKey, models: gatewayModels }, '', {
         vertex_key_config: {
           project_id: settings.projectId,
           region: settings.location,

@@ -22,7 +22,15 @@ function providerKey(
     isEnabled: overrides.isEnabled ?? true,
     createdAt: overrides.createdAt ?? new Date(),
     models: overrides.models ?? [
-      { model: { id: 'model-1', name: 'gpt-4o', isDeleted: false }, upstreamModelName: 'gpt-4o' },
+      {
+        model: {
+          id: 'model-1',
+          name: 'gpt-4o',
+          isDeleted: false,
+          priceMetadata: { type: 'text' },
+        },
+        upstreamModelName: 'gpt-4o',
+      },
     ],
     settings: overrides.settings,
   } as LlmProviderKeyWithModels;
@@ -85,6 +93,67 @@ describe('buildOpenAiProviderConfig', () => {
     );
 
     expect(config?.network_config?.base_url).toBe('https://acme.example/api');
+  });
+});
+
+describe('Google gateway credentials', () => {
+  function googleKey(types: Array<'safety' | 'text' | 'image' | 'embedding' | 'speech'>) {
+    const key = providerKey({
+      name: 'google-key',
+      provider: 'google',
+      settings: { projectId: 'project', location: 'region' },
+    });
+    key.models = types.map((type) => ({
+      model: {
+        ...key.models[0]!.model,
+        id: `${type}-id`,
+        name: `${type}-model`,
+        priceMetadata: { type },
+      } as LlmProviderKeyWithModels['models'][number]['model'],
+      upstreamModelName: `${type}-upstream`,
+    }));
+    return key;
+  }
+
+  test.each(['text', 'image', 'embedding', 'speech'] as const)(
+    'rejects missing gateway credentials for %s models with the key name',
+    (type) => {
+      expect(() => buildBifrostProviderConfigs([googleKey([type])])).toThrow(
+        'Google provider key "google-key" requires authCredentials for active Bifrost models',
+      );
+    },
+  );
+
+  test('allows guard-only keys without inline credentials', () => {
+    expect(buildBifrostProviderConfigs([googleKey(['safety'])])).toEqual([]);
+  });
+
+  test('rejects mixed guard/generation keys without gateway credentials', () => {
+    expect(() => buildBifrostProviderConfigs([googleKey(['safety', 'text'])])).toThrow(
+      'requires authCredentials',
+    );
+  });
+
+  test('syncs only gateway mappings from a mixed key with credentials', () => {
+    const key = googleKey(['safety', 'text']);
+    key.settings = { ...key.settings, authCredentials: '{}' };
+    const [config] = buildBifrostProviderConfigs([key]);
+    expect(config?.keys[0]?.models).toEqual(['text-model']);
+    expect(config?.keys[0]?.aliases).toEqual({ 'text-model': 'text-upstream' });
+  });
+
+  test('ignores deleted gateway models and disabled keys without credentials', () => {
+    const deletedKey = googleKey(['safety', 'text']);
+    deletedKey.models[1]!.model.isDeleted = true;
+    const disabledKey = googleKey(['text']);
+    disabledKey.isEnabled = false;
+    expect(buildBifrostProviderConfigs([deletedKey, disabledKey])).toEqual([]);
+  });
+
+  test('rejects blank gateway credentials', () => {
+    const key = googleKey(['text']);
+    key.settings = { ...key.settings, authCredentials: '  ' };
+    expect(() => buildBifrostProviderConfigs([key])).toThrow('requires authCredentials');
   });
 });
 

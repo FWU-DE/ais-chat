@@ -66,11 +66,12 @@ export function constructBifrostImageGenerationFn(model: AiModel): ImageGenerati
   return async function getBifrostImageGeneration({ prompt, options }) {
     const requestOptions = { signal: options?.signal };
     const request = {
+      quality: 'medium',
+      ...model.additionalParameters,
       model: modelName,
       prompt,
       n: 1,
       size: options?.size ?? 'auto',
-      quality: 'medium',
     } as const;
     const inputImages = options?.inputImages ?? [];
 
