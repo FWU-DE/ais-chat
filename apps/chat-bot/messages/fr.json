@@ -3,6 +3,7 @@
     "open-image-fullscreen": "Ouvrir l’image en plein écran",
     "image-fullscreen": "Image en plein écran",
     "image-load-error": "Impossible de charger l’image",
+    "generated-image-alt": "Image générée",
     "close": "Fermer",
     "delete": "Supprimer",
     "cancel": "Annuler",
@@ -40,7 +41,8 @@
     "copy-image-error": "Impossible de copier l’image",
     "download-image-error": "Impossible de télécharger l’image",
     "copy-image-tooltip": "Copier l’image",
-    "download-image-tooltip": "Télécharger l’image"
+    "download-image-tooltip": "Télécharger l’image",
+    "ai-badge-toggle-label": "Mention IA"
   },
   "characters": {
     "shared": {
@@ -105,7 +107,8 @@
       "mundo_search": "Recherche dans Mundo",
       "math_calculate": "Calcul effectué",
       "create_plot": "Graphique créé",
-      "generate_document": "Fichier créé"
+      "generate_document": "Fichier créé",
+      "generate_image": "Image générée"
     }
   }
 }

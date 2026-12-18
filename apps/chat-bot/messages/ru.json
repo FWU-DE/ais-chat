@@ -3,6 +3,7 @@
     "open-image-fullscreen": "Открыть изображение на весь экран",
     "image-fullscreen": "Изображение на весь экран",
     "image-load-error": "Не удалось загрузить изображение",
+    "generated-image-alt": "Сгенерированное изображение",
     "close": "Закрыть",
     "delete": "Удалить",
     "cancel": "Отменить",
@@ -40,7 +41,8 @@
     "copy-image-error": "Не удалось скопировать изображение",
     "download-image-error": "Не удалось скачать изображение",
     "copy-image-tooltip": "Скопировать изображение",
-    "download-image-tooltip": "Скачать изображение"
+    "download-image-tooltip": "Скачать изображение",
+    "ai-badge-toggle-label": "Метка ИИ"
   },
   "characters": {
     "shared": {
@@ -105,7 +107,8 @@
       "mundo_search": "Поиск в Mundo",
       "math_calculate": "Выполнено вычисление",
       "create_plot": "Изображение создано",
-      "generate_document": "Файл создан"
+      "generate_document": "Файл создан",
+      "generate_image": "Изображение сгенерировано"
     }
   }
 }

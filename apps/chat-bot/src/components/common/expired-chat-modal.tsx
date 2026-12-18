@@ -22,7 +22,7 @@ type ExpiredChatModalProps = {
   conversationMessages: Message[];
   title: string;
   fileMapping: ReadonlyMap<string, ConversationDownloadFile[]>;
-  imageUrl: (file: ConversationDownloadFile) => string;
+  imageUrl: (fileId: string) => string;
   exercise?: ConversationExportExercise;
   handleRetry: () => void;
 };
