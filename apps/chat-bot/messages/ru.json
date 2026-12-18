@@ -50,6 +50,9 @@
     "copy-link": "Скопировать ссылку"
   },
   "custom-chat": {
+    "ai-label": {
+      "ai-simulated": "Симулировано ИИ"
+    },
     "shared": {
       "join-code": "Присоединиться по коду",
       "enter-chat": "Присоединиться к диалогу",

@@ -9,6 +9,7 @@ import { useTranslations } from 'next-intl';
 
 import { BackButton } from '@/components/common/back-button';
 import { useToast } from '@/components/common/toast';
+import { isAiSimulated } from '@/components/custom-chat/ai-label/ai-label';
 import { CustomChatActionDuplicate } from '@/components/custom-chat/custom-chat-action-duplicate';
 import { CustomChatActionFavorite } from '@/components/custom-chat/custom-chat-action-favorite';
 import { CustomChatActionUse } from '@/components/custom-chat/custom-chat-action-use';
@@ -167,7 +168,10 @@ export function CharacterView({
 
         <Card className="justify-center items-center">
           <CardContent className="flex items-center justify-center">
-            <CustomChatAvatarImage pictureUrl={avatarPictureUrl} />
+            <CustomChatAvatarImage
+              pictureUrl={avatarPictureUrl}
+              isAiSimulated={isAiSimulated(character.filterGroup?.categories)}
+            />
           </CardContent>
         </Card>
 

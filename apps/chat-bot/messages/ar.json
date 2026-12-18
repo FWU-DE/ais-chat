@@ -50,6 +50,9 @@
     "copy-link": "نسخ الرابط"
   },
   "custom-chat": {
+    "ai-label": {
+      "ai-simulated": "محاكاة بالذكاء الاصطناعي"
+    },
     "shared": {
       "join-code": "الانضمام باستخدام رمز",
       "enter-chat": "إلى الحوار",

@@ -10,6 +10,7 @@ import React from 'react';
 import { AVATAR_MAX_SIZE } from '@/const';
 
 import { useToast } from '../common/toast';
+import { AiBadge } from './ai-label/ai-badge';
 import AvatarCropModal from './custom-chat-avatar-crop-modal';
 
 type AvatarUploadResult = {
@@ -19,9 +20,11 @@ type AvatarUploadResult = {
 
 export function CustomChatImageUpload({
   avatarPictureUrl,
+  isAiSimulated,
   onUploadPicture,
 }: {
   avatarPictureUrl?: string;
+  isAiSimulated: boolean;
   onUploadPicture: (croppedImageBlob: Blob) => Promise<ServerActionResult<AvatarUploadResult>>;
 }) {
   const [file, setFile] = React.useState<File | null>(null);
@@ -79,22 +82,24 @@ export function CustomChatImageUpload({
   return (
     <Card className="justify-center items-center">
       <CardContent className="flex items-center gap-4 flex-wrap justify-center">
-        <div className="relative w-35 h-35 justify-center items-center flex">
-          {displayedAvatarUrl ? (
-            <Image
-              src={displayedAvatarUrl}
-              fill
-              unoptimized
-              alt={tCommon('profile-picture')}
-              className="rounded-full"
-              priority
-            />
-          ) : (
-            <div className="rounded-full bg-primary/7 flex items-center justify-center w-full h-full">
-              <ImageSquareIcon className="text-primary/30 rounded-full size-18" weight="thin" />
-            </div>
-          )}
-        </div>
+        <AiBadge isAiSimulated={isAiSimulated && Boolean(displayedAvatarUrl)} size="lg">
+          <div className="relative w-35 h-35 justify-center items-center flex">
+            {displayedAvatarUrl ? (
+              <Image
+                src={displayedAvatarUrl}
+                fill
+                unoptimized
+                alt={tCommon('profile-picture')}
+                className="rounded-full"
+                priority
+              />
+            ) : (
+              <div className="rounded-full bg-primary/7 flex items-center justify-center w-full h-full">
+                <ImageSquareIcon className="text-primary/30 rounded-full size-18" weight="thin" />
+              </div>
+            )}
+          </div>
+        </AiBadge>
         <div className="flex flex-col gap-2">
           <Input
             type="file"

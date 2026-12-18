@@ -49,6 +49,7 @@ function ChatPageHeader({
     <ChatHeaderBar
       chatId={layoutConfig.headerConfig.chatId}
       title={layoutConfig.headerConfig.title}
+      isAiSimulated={layoutConfig.headerConfig.isAiSimulated}
       downloadConversationEnabled={layoutConfig.headerConfig.downloadConversationEnabled}
     />
   );

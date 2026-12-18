@@ -602,6 +602,9 @@
     }
   },
   "custom-chat": {
+    "ai-label": {
+      "ai-simulated": "KI-simuliert"
+    },
     "shared": {
       "join-code": "Mit Code beitreten",
       "enter-chat": "Zum Dialog",
@@ -871,6 +874,7 @@
     "grade-filter": "Klassenstufe",
     "subject-filter": "Fach",
     "category-filter": "Kategorie",
+    "category-historical-figures-description": "(KI-Kennzeichnung in Chat und Übersicht)",
     "federal-state-filter": "Bundesland",
     "language-filter": "Sprache",
     "selected-count": "{count} ausgewählt",

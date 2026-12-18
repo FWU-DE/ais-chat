@@ -3,8 +3,9 @@
 import { CaretDownIcon } from '@phosphor-icons/react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { CheckIcon } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 
+import { cn } from '../lib/utils';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -15,7 +16,7 @@ import { Field, FieldLabel } from './field';
 
 export type MultipleSelectDropdownOptionGroup<T extends string = string> = {
   title?: string;
-  options: Array<{ value: T; label: string }>;
+  options: Array<{ value: T; label: string; description?: string }>;
 };
 
 const multipleSelectDropdownTriggerVariants = cva(
@@ -67,6 +68,7 @@ export function MultipleSelectDropdown<T extends string = string>({
   size = 'default',
   disabled = false,
 }: MultipleSelectDropdownProps<T>) {
+  const optionIdPrefix = useId();
   const [isOpen, setIsOpenState] = useState(false);
   // The trigger click and Radix can both report the same close in one event.
   const isOpenRef = useRef(false);
@@ -201,6 +203,10 @@ export function MultipleSelectDropdown<T extends string = string>({
                   <ul className="space-y-2">
                     {group.options.map((option) => {
                       const checked = value.includes(option.value);
+                      const optionId = `${optionIdPrefix}-${option.value}`;
+                      const descriptionId = option.description
+                        ? `${optionId}-description`
+                        : undefined;
 
                       return (
                         <li key={option.value}>
@@ -209,16 +215,33 @@ export function MultipleSelectDropdown<T extends string = string>({
                             showIndicator={false}
                             onCheckedChange={() => toggleValue(option.value)}
                             onSelect={(event) => event.preventDefault()}
-                            className="focus-visible:ring-ring/50 flex cursor-pointer items-center gap-2 rounded px-1 py-0.5 text-sm text-gray-700 outline-none focus-visible:ring-3"
+                            aria-labelledby={descriptionId ? `${optionId}-label` : undefined}
+                            aria-describedby={descriptionId}
+                            className={cn(
+                              'focus-visible:ring-ring/50 flex cursor-pointer gap-2 rounded px-1 py-0.5 text-sm text-gray-700 outline-none focus-visible:ring-3',
+                              descriptionId ? 'items-start' : 'items-center',
+                            )}
                           >
                             <span
                               aria-hidden="true"
-                              className="border-dark-gray data-[checked=true]:border-primary data-[checked=true]:bg-primary data-[checked=true]:text-white flex size-4 shrink-0 items-center justify-center rounded-xs border"
+                              className={cn(
+                                'border-dark-gray data-[checked=true]:border-primary data-[checked=true]:bg-primary data-[checked=true]:text-white flex size-4 shrink-0 items-center justify-center rounded-xs border',
+                                descriptionId && 'mt-0.5',
+                              )}
                               data-checked={checked}
                             >
                               {checked ? <CheckIcon className="size-3" /> : null}
                             </span>
-                            <span>{option.label}</span>
+                            {descriptionId ? (
+                              <span className="flex flex-col">
+                                <span id={`${optionId}-label`}>{option.label}</span>
+                                <span id={descriptionId} className="text-xs text-gray-500 pt-0.5">
+                                  {option.description}
+                                </span>
+                              </span>
+                            ) : (
+                              <span>{option.label}</span>
+                            )}
                           </DropdownMenuCheckboxItem>
                         </li>
                       );

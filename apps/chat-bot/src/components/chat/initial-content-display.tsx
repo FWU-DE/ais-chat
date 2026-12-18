@@ -2,11 +2,13 @@ import { Button } from '@ui/components/button';
 import { useTranslations } from 'next-intl';
 
 import AvatarPicture from '../common/avatar-picture';
+import { AiBadge } from '../custom-chat/ai-label/ai-badge';
 import MarkdownDisplay from './markdown-display';
 
 export function InitialChatContentDisplay({
   title,
   imageSource,
+  isAiSimulated = false,
   description,
   exerciseDescription,
   setDialogStarted,
@@ -14,6 +16,7 @@ export function InitialChatContentDisplay({
 }: {
   title: string;
   imageSource?: string;
+  isAiSimulated?: boolean;
   description?: string;
   exerciseDescription?: string;
   setDialogStarted?: (dialogStarted: boolean) => void;
@@ -23,7 +26,11 @@ export function InitialChatContentDisplay({
 
   return (
     <div className="flex flex-col items-center justify-center h-full mx-auto p-4 gap-1">
-      {imageSource && <AvatarPicture src={imageSource} alt={title} variant="normal" />}
+      {imageSource && (
+        <AiBadge isAiSimulated={isAiSimulated}>
+          <AvatarPicture src={imageSource} alt={title} variant="normal" />
+        </AiBadge>
+      )}
       <h1 className="text-2xl font-medium mt-8 text-center">{title}</h1>
       {description !== undefined && description.trim() !== '' && (
         <p className="max-w-full text-center">{description}</p>

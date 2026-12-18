@@ -12,6 +12,7 @@ const shared = {
   speechOnly: false,
   expiredAt: new Date('2026-01-01'),
   manuallyStoppedAt: null,
+  filterGroup: { categories: ['writing'] },
   didacticCommentary: 'secret',
   privateSentinel: 'private',
 };
@@ -34,6 +35,7 @@ describe('shared chat client DTO projections', () => {
       expiredAt: shared.expiredAt,
       manuallyStoppedAt: null,
       inviteCode: 'invite',
+      isAiSimulated: false,
     });
   });
 
@@ -54,6 +56,25 @@ describe('shared chat client DTO projections', () => {
       expiredAt: shared.expiredAt,
       manuallyStoppedAt: null,
       inviteCode: 'invite',
+      isAiSimulated: false,
     });
   });
+
+  it.each([
+    ['character', toSharedCharacterDto],
+    ['learning scenario', toSharedLearningScenarioDto],
+  ])(
+    'marks a shared %s in the historical-figures category as AI-simulated without exposing categories',
+    (_name, project) => {
+      const source = {
+        ...shared,
+        id: 'entity-id',
+        name: 'Entity',
+        filterGroup: { categories: ['historical-figures'], subjects: ['history'] },
+      } as never;
+      const dto = project(source, 'invite');
+      expect(dto.isAiSimulated).toBe(true);
+      expect(dto).not.toHaveProperty('filterGroup');
+    },
+  );
 });

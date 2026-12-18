@@ -17,6 +17,7 @@ import { downloadFileFromBlob } from '@/utils/files/blob-download';
 import { cn } from '@/utils/tailwind';
 import { reductionBreakpoint } from '@/utils/tailwind/layout';
 
+import { AiTextLabel } from '../custom-chat/ai-label/ai-text-label';
 import useBreakpoints from '../hooks/use-breakpoints';
 import ProfileMenu from '../navigation/profile-menu';
 import {
@@ -34,6 +35,7 @@ export function SharedChatHeader({
   title,
   messages,
   imageSource,
+  isAiSimulated,
   dialogStarted,
   fileMapping,
   imageUrl,
@@ -47,6 +49,7 @@ export function SharedChatHeader({
   title: string;
   messages: Message[];
   imageSource?: string;
+  isAiSimulated: boolean;
   dialogStarted: boolean;
   fileMapping: ReadonlyMap<string, ConversationDownloadFile[]>;
   imageUrl: (file: ConversationDownloadFile) => string;
@@ -129,7 +132,12 @@ export function SharedChatHeader({
             unoptimized
           />
         )}
-        {dialogStarted && <span className="truncate">{title}</span>}
+        {dialogStarted && (
+          <span className="flex min-w-0 flex-col items-center">
+            <span className="w-full truncate">{title}</span>
+            {isAiSimulated && <AiTextLabel />}
+          </span>
+        )}
       </span>
       <div className="grow"></div>
 

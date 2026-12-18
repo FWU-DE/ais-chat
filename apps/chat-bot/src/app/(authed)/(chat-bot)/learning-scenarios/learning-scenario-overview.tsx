@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import React from 'react';
 
 import { RichText } from '@/components/common/rich-text';
+import { isAiSimulated } from '@/components/custom-chat/ai-label/ai-label';
 import EntityCard from '@/components/entity-overview/entity-card';
 import EntityOverview from '@/components/entity-overview/entity-overview';
 
@@ -41,6 +42,7 @@ export default function LearningScenarioOverview({ currentUserId }: LearningScen
             name={scenario.name}
             description={scenario.description}
             avatarUrl={scenario.maybeSignedPictureUrl}
+            isAiSimulated={isAiSimulated(scenario.filterGroup?.categories)}
             isOwned={isOwned}
             href={
               isOwned

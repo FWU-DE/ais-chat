@@ -50,6 +50,9 @@
     "copy-link": "Copier le lien"
   },
   "custom-chat": {
+    "ai-label": {
+      "ai-simulated": "Simulé par IA"
+    },
     "shared": {
       "join-code": "Rejoindre avec un code",
       "enter-chat": "Accéder au dialogue",

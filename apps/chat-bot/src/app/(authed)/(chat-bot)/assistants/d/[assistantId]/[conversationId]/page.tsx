@@ -10,6 +10,7 @@ import { requireAuth } from '@/auth/requireAuth';
 import Chat from '@/components/chat/chat';
 import { toChatAssistantDto } from '@/components/chat/chat-client-dto';
 import Logo from '@/components/common/logo';
+import { isAiSimulated } from '@/components/custom-chat/ai-label/ai-label';
 import { DefaultPageLayout } from '@/components/layout/default-page-layout';
 import { LlmModelsProvider } from '@/components/providers/llm-model-provider';
 import { handleErrorInServerComponent } from '@/error/handle-error-in-server-component';
@@ -69,6 +70,7 @@ export default async function Page(
           headerConfig: {
             chatId: conversation.id,
             title: assistant.name,
+            isAiSimulated: isAiSimulated(assistant.filterGroup?.categories),
             downloadConversationEnabled: chatMessages.length > 0,
           },
         }}

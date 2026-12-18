@@ -9,6 +9,7 @@ import { useTranslations } from 'next-intl';
 
 import { BackButton } from '@/components/common/back-button';
 import { useToast } from '@/components/common/toast';
+import { isAiSimulated } from '@/components/custom-chat/ai-label/ai-label';
 import { CustomChatActionDuplicate } from '@/components/custom-chat/custom-chat-action-duplicate';
 import { CustomChatActionFavorite } from '@/components/custom-chat/custom-chat-action-favorite';
 import { CustomChatActionUse } from '@/components/custom-chat/custom-chat-action-use';
@@ -190,7 +191,10 @@ export function LearningScenarioView({
 
         <Card>
           <CardContent className="flex justify-center items-center">
-            <CustomChatAvatarImage pictureUrl={pictureUrl} />
+            <CustomChatAvatarImage
+              pictureUrl={pictureUrl}
+              isAiSimulated={isAiSimulated(learningScenario.filterGroup?.categories)}
+            />
           </CardContent>
         </Card>
 

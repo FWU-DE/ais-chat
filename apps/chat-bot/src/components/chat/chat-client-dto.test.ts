@@ -23,6 +23,7 @@ describe('chat client DTO projections', () => {
       isSpeechEnabled: true,
       speechOnly: false,
       voice: 'voice',
+      filterGroup: { categories: ['writing'] },
       didacticCommentary: 'secret',
       privateSentinel: 'private',
     } as never;
@@ -33,6 +34,7 @@ describe('chat client DTO projections', () => {
       isSpeechEnabled: true,
       speechOnly: false,
       voice: 'voice',
+      isAiSimulated: false,
     });
   });
 
@@ -45,6 +47,7 @@ describe('chat client DTO projections', () => {
       speechOnly: false,
       voice: 'voice',
       studentExercise: 'Exercise',
+      filterGroup: { categories: ['writing'] },
       didacticCommentary: 'secret',
       privateSentinel: 'private',
     } as unknown as LearningScenarioSelectModel;
@@ -56,6 +59,26 @@ describe('chat client DTO projections', () => {
       speechOnly: false,
       voice: 'voice',
       studentExercise: 'Exercise',
+      isAiSimulated: false,
     });
   });
+
+  it.each([
+    ['assistant', toChatAssistantDto],
+    ['character', toChatCharacterDto],
+    ['learning scenario', toChatLearningScenarioDto],
+  ])(
+    'marks a %s in the historical-figures category as AI-simulated without exposing categories',
+    (_name, project) => {
+      const source = {
+        id: 'entity-id',
+        name: 'Entity',
+        description: 'Description',
+        filterGroup: { categories: ['historical-figures'], subjects: ['history'] },
+      } as never;
+      const dto = project(source);
+      expect(dto.isAiSimulated).toBe(true);
+      expect(dto).not.toHaveProperty('filterGroup');
+    },
+  );
 });

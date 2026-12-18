@@ -11,7 +11,13 @@ import { regenerateMessage, sendMessage } from '../../utils/chat';
 import { AUTH_FILES, MOCK_LLM_COMMANDS } from '../../utils/const';
 import { verifyDidacticCommentary } from '../../utils/didactic-commentary';
 import { verifyLicenseInformation } from '../../utils/license-information';
-import { stopShare, waitForAutosave, waitForToast, waitForToastDisappear } from '../../utils/utils';
+import {
+  stopShare,
+  uploadAvatar,
+  waitForAutosave,
+  waitForToast,
+  waitForToastDisappear,
+} from '../../utils/utils';
 
 test.use({ storageState: AUTH_FILES.teacher });
 
@@ -37,6 +43,22 @@ test.describe('create, share, chat, delete', () => {
         description: `Er ist bekannt für seinen Spruch „You can't see me“ und seine Wrestling-Karriere.`,
         instructions: 'John Cena soll über seine Karriere und Erfolge sprechen.',
       });
+
+      // AI label: no badge until the historical-figures category is selected
+      await uploadAvatar(page, './e2e/fixtures/file-upload/sample.png');
+      await expect(page.getByTestId('ai-badge')).toHaveCount(0);
+
+      await page.getByTestId('filter-category-select').click();
+      const historicalFiguresOption = page.getByRole('menuitemcheckbox', {
+        name: 'Historische Persönlichkeiten & Zeitzeugen',
+      });
+      await expect(historicalFiguresOption).toHaveAccessibleDescription(
+        '(KI-Kennzeichnung in Chat und Übersicht)',
+      );
+      await historicalFiguresOption.click();
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('ai-badge')).toHaveCount(1);
+      await waitForAutosave(page);
 
       await page.goto('/characters');
 
@@ -69,6 +91,8 @@ test.describe('create, share, chat, delete', () => {
       const card = page.getByTestId('entity-card').filter({ hasText: characterName }).first();
       await expect(card).toBeVisible();
       await expect(card.getByRole('timer')).toBeVisible();
+      await expect(card.getByTestId('ai-badge')).toBeVisible();
+      await expect(card.getByTestId('entity-link')).toHaveAccessibleDescription(/KI-simuliert/);
 
       // join chat as teacher
       await page.goto('/logout');
@@ -82,10 +106,17 @@ test.describe('create, share, chat, delete', () => {
 
       await page.waitForURL('/ua/characters/**/dialog?inviteCode=*');
 
+      // The initial message starts the dialog, so the header and the message avatar are shown.
+      const header = page.locator('header');
+      await expect(header.getByTestId('ai-text-label')).toHaveText('KI-simuliert');
+      await expect(header.getByRole('img', { name: 'Profilbild' })).toBeVisible();
+      await expect(header.getByTestId('ai-badge')).toHaveCount(0);
+
       // send first message
       await sendMessage(page, `${MOCK_LLM_COMMANDS.RETURN_SYSTEM_PROMPT} Wer bist du?`);
       // The character's initial message precedes the response, so target the latest one.
       const assistantResponse = page.getByLabel(/^assistant message /).last();
+      await expect(assistantResponse.getByTestId('ai-badge')).toBeVisible();
       await assistantResponse.getByTestId('copy-to-clipboard').click();
 
       // 'John Cena' is the character name and is included in the system prompt;
