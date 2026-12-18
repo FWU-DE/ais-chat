@@ -43,6 +43,14 @@ function getBifrostModelName(model: AiModel): string {
   return model.name.replace(/^anthropic\//, '');
 }
 
+function getTemperatureRequestParams(model: AiModel, temperature?: number) {
+  const modelName = getBifrostModelName(model).split('/').at(-1) ?? '';
+  if (temperature === undefined || /^(?:gpt-5(?:[.-]|$)|o[134](?:[.-]|$))/i.test(modelName)) {
+    return {};
+  }
+  return { temperature };
+}
+
 type BifrostUsageInfo = {
   modelId?: string;
   /** The real upstream provider that served the request, as reported by Bifrost. */
@@ -91,7 +99,7 @@ export function constructBifrostTextStreamFn(model: AiModel): TextStreamFn {
   const { client, modelName } = createBifrostClient(model);
 
   return async function* getBifrostTextStream(
-    { messages, maxTokens, fallbackModels, abortSignal },
+    { messages, maxTokens, temperature, fallbackModels, abortSignal },
     onComplete,
   ) {
     const { data: stream, response: httpResponse } = await client.responses
@@ -102,6 +110,7 @@ export function constructBifrostTextStreamFn(model: AiModel): TextStreamFn {
           stream: true,
           max_output_tokens: maxTokens,
           ...model.additionalParameters,
+          ...getTemperatureRequestParams(model, temperature),
           ...getReasoningRequestParams(model),
           ...(fallbackModels?.length ? { fallbacks: fallbackModels.map(getBifrostModelName) } : {}),
         },
@@ -157,6 +166,7 @@ export function constructBifrostAgenticStreamFn(model: AiModel): AgenticStreamFn
   return async function* getBifrostAgenticStream({
     messages,
     maxTokens,
+    temperature,
     tools,
     toolChoice,
     abortSignal,
@@ -173,6 +183,7 @@ export function constructBifrostAgenticStreamFn(model: AiModel): AgenticStreamFn
       providerName: 'Bifrost',
       additionalParameters: {
         ...(model.additionalParameters as Record<string, unknown>),
+        ...getTemperatureRequestParams(model, temperature),
         ...getReasoningRequestParams(model),
         ...(fallbackModels?.length ? { fallbacks: fallbackModels.map(getBifrostModelName) } : {}),
       },
@@ -191,6 +202,7 @@ export function constructBifrostTextGenerationFn(model: AiModel): TextGeneration
   return async function getBifrostTextGeneration({
     messages,
     maxTokens,
+    temperature,
     fallbackModels,
     abortSignal,
   }) {
@@ -202,6 +214,7 @@ export function constructBifrostTextGenerationFn(model: AiModel): TextGeneration
           stream: false,
           max_output_tokens: maxTokens,
           ...model.additionalParameters,
+          ...getTemperatureRequestParams(model, temperature),
           ...getReasoningRequestParams(model),
           ...(fallbackModels?.length ? { fallbacks: fallbackModels.map(getBifrostModelName) } : {}),
         },

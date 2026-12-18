@@ -223,8 +223,53 @@ describe('constructBifrostImageGenerationFn', () => {
 
     expect(generateMock).toHaveBeenCalledWith(
       expect.objectContaining({ model: 'org/image-model' }),
+      { signal: undefined },
     );
   });
+
+  it.each([false, true])(
+    'forwards configured image parameters with input images: %s',
+    async (edit) => {
+      const response = mockResponseWithHeaders({ data: [{ b64_json: 'image' }] });
+      generateMock.mockReturnValue(response);
+      editMock.mockReturnValue(response);
+      const model = {
+        id: 'image-model',
+        name: 'configured-model',
+        additionalParameters: {
+          quality: 'high',
+          output_format: 'webp',
+          model: 'wrong-model',
+          prompt: 'wrong-prompt',
+          n: 5,
+          size: 'wrong-size',
+        },
+      } as unknown as AiModel;
+
+      await constructBifrostImageGenerationFn(model)({
+        prompt: 'a cat',
+        model: model.name,
+        options: {
+          size: '1024x1024',
+          inputImages: edit
+            ? [{ data: Buffer.from('image'), filename: 'image.png', mimeType: 'image/png' }]
+            : [],
+        },
+      });
+
+      expect(edit ? editMock : generateMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          quality: 'high',
+          output_format: 'webp',
+          model: 'configured-model',
+          prompt: 'a cat',
+          n: 1,
+          size: '1024x1024',
+        }),
+        { signal: undefined },
+      );
+    },
+  );
 
   it('throws when Bifrost returns no image data after mapping', async () => {
     generateMock.mockReturnValue(

@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AiModel } from '../types';
-import { constructBifrostTextGenerationFn, constructBifrostTextStreamFn } from './bifrost';
+import {
+  constructBifrostAgenticStreamFn,
+  constructBifrostTextGenerationFn,
+  constructBifrostTextStreamFn,
+} from './bifrost';
 
 const { responsesCreateMock, openAiConstructorMock, instrumentOpenAiClientMock, MockOpenAI } =
   vi.hoisted(() => {
@@ -173,6 +177,48 @@ describe('Bifrost chat provider', () => {
     expect(chunks).toEqual([]);
     expect(onComplete).toHaveBeenCalledWith(expected);
   });
+
+  it.each(['generation', 'stream', 'agentic'] as const)(
+    'forwards caller temperature for supported models in %s requests',
+    async (mode) => {
+      const usage = { input_tokens: 1, output_tokens: 2, total_tokens: 3 };
+      responsesCreateMock.mockReturnValue(
+        mockResponseWithHeaders({
+          output: [{ type: 'message', content: [{ type: 'output_text', text: 'Hi' }] }],
+          usage,
+          [Symbol.asyncIterator]: async function* () {
+            yield { type: 'response.completed', response: { usage } };
+          },
+        }),
+      );
+      const model = {
+        ...createBifrostModel(),
+        name: 'gpt-4o',
+        reasoning: null,
+        additionalParameters: { temperature: 0.9 },
+      };
+      const args = {
+        messages: [{ role: 'user' as const, content: 'Hi' }],
+        model: model.name,
+        temperature: 0,
+      };
+      if (mode === 'generation') {
+        await constructBifrostTextGenerationFn(model)(args);
+      } else {
+        const stream =
+          mode === 'stream'
+            ? constructBifrostTextStreamFn(model)(args)
+            : constructBifrostAgenticStreamFn(model)(args);
+        for await (const chunk of stream) {
+          expect(chunk).toBeDefined();
+        }
+      }
+      expect(responsesCreateMock).toHaveBeenCalledWith(
+        expect.objectContaining({ temperature: 0 }),
+        expect.anything(),
+      );
+    },
+  );
 
   it.each(['response.completed', 'response.incomplete', 'response.failed'] as const)(
     'streams text and captures usage from a %s event',
