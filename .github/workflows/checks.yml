@@ -216,7 +216,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Report bundle size
-        uses: yosuva-rv/bundle-mop@05f23b2e56181736a5a6c562503e2fb1021f9365 # v0.3.1
+        uses: yosuva-rv/bundle-mop@3689cdee9c588db3762343e946f5a259e6b89143 # v0.4.0
         with:
           working-directory: apps/chat-bot
           base-ref: HEAD^1
