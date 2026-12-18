@@ -261,7 +261,7 @@ services:
 
   # Gotenberg renders generated PDF documents, only reachable inside the compose network
   gotenberg:
-    image: gotenberg/gotenberg:9.13.0-chromium
+    image: gotenberg/gotenberg:9.14.0-chromium
     command:
       - gotenberg
       - --api-port=8002
