@@ -116,7 +116,7 @@ Unter "KI-Modelle" in der Seitenleiste lassen sich alle verfügbaren Sprachmodel
 
 Die Datenverarbeitung von AIS.chat erfolgt ausschließlich in der EU. Nutzerdaten werden nur pseudonymisiert verarbeitet.
 
-Wenn die Bildgenerierung im Bundesland freigeschaltet und ein Bildmodell eingerichtet ist, können angemeldete Nutzende im normalen Chat um ein Bild bitten oder Bilder aus diesem Chat bearbeiten lassen. Die separate Bildgenerierung bleibt über die Seitenleiste erreichbar. In Assistenten, Dialogpartnern, Lernszenarien und geteilten Chats ist das Bildwerkzeug nicht verfügbar.
+Wenn die Bildgenerierung im Bundesland freigeschaltet und ein Bildmodell eingerichtet ist, können angemeldete Nutzende im normalen Chat um ein Bild bitten oder Bilder aus diesem Chat bearbeiten lassen. Die separate Bildgenerierung bleibt über die Seitenleiste erreichbar. Für Assistenten, Dialogpartner und Lernszenarien können Lehrkräfte die Bildgenerierung aktivieren und die Anzahl der Bilder pro Unterhaltung festlegen.
 User können Chatverläufe ausschließlich im docx-Format herunterladen.
 
 Befolge folgende Anweisungen:

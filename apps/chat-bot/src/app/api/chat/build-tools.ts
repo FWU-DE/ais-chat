@@ -1,12 +1,12 @@
 import type { ModelSelection } from '@ais-chat/ai-core/chat/types';
-import type { LlmModel } from '@ais-chat/api-database';
-import type { FileModel, WebSearchModel } from '@shared/db/schema';
+import type { WebSearchModel } from '@shared/db/schema';
 
 import type { UserAndContext } from '@/auth/types';
 import type { AiActivityToolName } from '@/types/ai-activity';
 import { TOOL_NAMES } from '@/types/tool-names';
 import { isImageFile } from '@/utils/files/generic';
 
+import type { ChatImageGeneration } from './image-generation';
 import {
   buildGenerateDocumentTool,
   generateDocumentActivity,
@@ -27,6 +27,7 @@ import {
 import type { ToolActivity } from './tools/types';
 import { buildWebScraperTool, webScraperActivity } from './tools/web-scraper-tool';
 import { buildWebSearchTool, webSearchActivity } from './tools/web-search-tool';
+import type { FileWithConversationMessageId } from './utils';
 
 /**
  * Static counterpart to the real `toolRegistry` below, reused to reconstruct activity (live
@@ -53,14 +54,13 @@ type BuildToolsParams = {
   assistantId?: string;
   conversationId?: string;
   webSearchSettings?: WebSearchModel;
-  relatedFileEntities: FileModel[];
+  relatedFileEntities: FileWithConversationMessageId[];
   sourceUrls?: string[];
   attachedLinks?: string[];
   allowWebTools: boolean;
   modelSelection: ModelSelection;
   apiKeyId: string;
-  /** Default image model of the federal state. Only passed for a normal chat with image generation enabled. */
-  imageModel?: LlmModel;
+  imageGeneration?: ChatImageGeneration;
 };
 
 export function buildTools({
@@ -76,7 +76,7 @@ export function buildTools({
   allowWebTools,
   modelSelection,
   apiKeyId,
-  imageModel,
+  imageGeneration,
 }: BuildToolsParams) {
   const mathCalculateTool = user.federalState.featureToggles.isCalculatorEnabled
     ? buildMathCalculateTool()
@@ -103,12 +103,13 @@ export function buildTools({
     ? undefined
     : buildListModelsTool({ federalStateId: user.federalState.id });
 
-  const generateImageTool = imageModel
+  const generateImageTool = imageGeneration
     ? buildGenerateImageTool({
-        model: imageModel,
+        ...imageGeneration,
         apiKeyId,
         userId: user.id,
-        relatedFileEntities,
+        // Custom chat materials are separate from images sent in the conversation.
+        relatedFileEntities: relatedFileEntities.filter((file) => file.conversationMessageId),
       })
     : undefined;
 

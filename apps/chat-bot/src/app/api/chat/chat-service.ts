@@ -36,7 +36,6 @@ import type {
 } from '@shared/db/schema';
 import type { ConversationMessageModel } from '@shared/db/types';
 import { ForbiddenError, NotFoundError } from '@shared/error';
-import { getImageModelsWithDefault } from '@shared/image-generation/image-generation-service';
 import {
   getLearningScenarioForChatSession,
   getLearningScenarioForExistingConversation,
@@ -63,6 +62,7 @@ import { getChatModelSelection } from '../utils/model-circuit-breaker';
 import { getAuxiliaryModel, getModelAndApiKeyWithResult, getSafetyModel } from '../utils/utils';
 import { createAiActivityStream } from './ai-activity-stream';
 import { buildTools } from './build-tools';
+import { resolveImageGeneration } from './image-generation';
 import { prepareAgentMessages } from './prepare-agent-messages';
 import { constructChatSystemPrompt } from './system-prompt';
 import {
@@ -379,20 +379,11 @@ export async function sendChatMessage({
     federalStateId: user.federalState.id,
   });
 
-  const attachedLinks =
-    activeAssistant?.attachedLinks ??
-    activeCharacter?.attachedLinks ??
-    activeLearningScenario?.attachedLinks ??
-    [];
-
+  const customChat = activeCharacter ?? activeLearningScenario ?? activeAssistant;
   const allowWebTools =
     activeAssistant?.id === HELP_MODE_ASSISTANT_ID
       ? isWebSearchAvailable()
-      : isWebSearchEnabledForEntity(
-          activeCharacter ??
-            activeLearningScenario ??
-            activeAssistant ?? { isWebSearchEnabled: true },
-        );
+      : isWebSearchEnabledForEntity(customChat ?? { isWebSearchEnabled: true });
 
   // Update last used model
   await dbUpdateLastUsedModelByUserId({ modelName: definedModel.name, userId: user.id });
@@ -408,16 +399,15 @@ export async function sendChatMessage({
     annotateMessageAttachmentNames(fullMessages, relatedFileEntities),
   );
 
-  const isNormalChat =
-    activeConversation.type === 'chat' && !characterId && !learningScenarioId && !assistantId;
-  const imageModel =
-    isNormalChat && user.federalState.featureToggles.isImageGenerationEnabled
-      ? (await getImageModelsWithDefault(user.federalState.id)).defaultImageModel
-      : undefined;
+  const { imageGeneration, prompt: imagePrompt } = await resolveImageGeneration({
+    federalState: user.federalState,
+    conversation: activeConversation,
+    customChat,
+  });
 
   const messagesWithImages = await prepareAgentMessages({
     messages: prunedMessages,
-    includeEarlierImageIds: imageModel !== undefined,
+    includeEarlierImageIds: imageGeneration !== undefined,
     relatedFileEntities,
     model: definedModel,
     modelSelection,
@@ -433,27 +423,28 @@ export async function sendChatMessage({
     learningScenarioId,
     assistantId,
     conversationId: activeConversation.id,
-    webSearchSettings: activeCharacter ?? activeLearningScenario ?? activeAssistant,
+    webSearchSettings: customChat,
     relatedFileEntities,
-    attachedLinks,
+    attachedLinks: customChat?.attachedLinks ?? [],
     sourceUrls: ingestResult.processedUrls,
     allowWebTools,
     modelSelection,
     apiKeyId,
-    imageModel,
+    imageGeneration,
   });
   const aiActivity = createAiActivityStream(update);
   let generatedImageId: string | undefined;
 
   // Build system prompt
-  const systemPrompt = constructChatSystemPrompt({
-    character: activeCharacter,
-    learningScenario: activeLearningScenario,
-    assistant: activeAssistant,
-    isTeacher: user.userRole === 'teacher',
-    federalState: user.federalState,
-    activeToolDefinitions: Object.values(tools.toolRegistry).map((entry) => entry.definition),
-  });
+  const systemPrompt =
+    constructChatSystemPrompt({
+      character: activeCharacter,
+      learningScenario: activeLearningScenario,
+      assistant: activeAssistant,
+      isTeacher: user.userRole === 'teacher',
+      federalState: user.federalState,
+      activeToolDefinitions: Object.values(tools.toolRegistry).map((entry) => entry.definition),
+    }) + imagePrompt;
 
   const assistantMessageId = crypto.randomUUID();
   const assistantMessageOrderNumber = userMessageOrderNumber + 1;

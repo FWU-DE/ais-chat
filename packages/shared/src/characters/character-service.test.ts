@@ -1589,6 +1589,7 @@ describe('character-service', () => {
         isGlobal: false,
         hasLinkAccess: false,
         isWebSearchEnabled: false,
+        imageGenerationLimit: null,
         isSpeechEnabled: true,
         voice: '',
         speechOnly: false,

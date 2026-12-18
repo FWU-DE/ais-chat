@@ -9,6 +9,7 @@ import {
   federalStatesSchema,
   FileModel,
   gradeRangesSchema,
+  imageGenerationLimitSchema,
   languagesSchema,
   schoolTypesSchema,
   type SpeechVoice,
@@ -37,6 +38,7 @@ import { CustomChatActionUse } from '@/components/custom-chat/custom-chat-action
 import { CustomChatActions } from '@/components/custom-chat/custom-chat-actions';
 import { CustomChatHeaderContent } from '@/components/custom-chat/custom-chat-header-content';
 import { CustomChatHeading2 } from '@/components/custom-chat/custom-chat-heading2';
+import { CustomChatImageGenerationEditView } from '@/components/custom-chat/custom-chat-image-generation';
 import { CustomChatImageUpload } from '@/components/custom-chat/custom-chat-image-upload';
 import { CustomChatInstructionsExampleDialog } from '@/components/custom-chat/custom-chat-instructions-example-dialog';
 import { CustomChatLayoutContainer } from '@/components/custom-chat/custom-chat-layout-container';
@@ -150,6 +152,7 @@ function createCharacterFormValuesSchema(t: CharacterTranslator) {
     isWebSearchEnabled: z.boolean(),
     webSearchScope: webSearchScopeSchema,
     webSearchIncludedDomains: z.array(z.string()),
+    imageGenerationLimit: imageGenerationLimitSchema,
     isSpeechEnabled: z.boolean(),
     voice: z.string(),
     speechOnly: z.boolean(),
@@ -225,6 +228,7 @@ export function CharacterEdit({
     isWebSearchEnabled: character.isWebSearchEnabled,
     webSearchScope: character.webSearchScope,
     webSearchIncludedDomains: character.webSearchIncludedDomains,
+    imageGenerationLimit: character.imageGenerationLimit,
     isSpeechEnabled: character.isSpeechEnabled,
     voice: resolveInitialVoice(character.voice, speechVoices),
     speechOnly: character.speechOnly,
@@ -257,7 +261,7 @@ export function CharacterEdit({
         });
       },
       validate: trigger,
-      saveValues: async (data) => {
+      saveValues: async (data, changedValue) => {
         // isSchoolShared/isCommunityShared are handled separately in handleSharingChange
         // attachedLinks are handled separately in handleLinksChange
         const updateResult = await updateCharacterAction({
@@ -275,6 +279,7 @@ export function CharacterEdit({
           isWebSearchEnabled: data.isWebSearchEnabled,
           webSearchScope: data.webSearchScope,
           webSearchIncludedDomains: data.webSearchIncludedDomains,
+          imageGenerationLimit: changedValue('imageGenerationLimit'),
           isSpeechEnabled: data.isSpeechEnabled,
           voice: data.voice,
           speechOnly: data.speechOnly,
@@ -617,6 +622,8 @@ export function CharacterEdit({
               }}
             />
           )}
+
+          <CustomChatImageGenerationEditView control={control} onSave={flushAutoSave} />
 
           {isSpeechAvailable && (
             <CustomChatSpeechEditView

@@ -235,7 +235,7 @@ export async function updateLearningScenario({
 }: {
   learningScenarioId: string;
   user: Pick<UserModel, 'id' | 'userRole'>;
-  data: LearningScenarioSelectModel;
+  data: UpdateLearningScenarioActionModel;
 }) {
   checkParameterUUID(learningScenarioId);
   requireTeacherRole(user.userRole);

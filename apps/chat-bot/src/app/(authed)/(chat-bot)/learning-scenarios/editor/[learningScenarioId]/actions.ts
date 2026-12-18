@@ -7,7 +7,7 @@ import {
   getEntitySharingState,
   sendMessageToEditor,
 } from '@shared/community-templates/community-template-service';
-import { LearningScenarioSelectModel } from '@shared/db/schema';
+import { getEditableChatSettings } from '@shared/entities/editable-chat-settings';
 import {
   extendLearningScenarioShareExpiration,
   getActiveLearningScenarioShareData,
@@ -15,6 +15,7 @@ import {
   shareLearningScenario,
   unshareLearningScenario,
   updateLearningScenario,
+  type UpdateLearningScenarioActionModel,
   updateLearningScenarioSchoolSharing,
   updateLearningScenarioShareTokenPointsLimit,
   uploadAvatarPictureForLearningScenario,
@@ -114,9 +115,9 @@ export async function updateLearningScenarioAction({
   data,
 }: {
   learningScenarioId: string;
-  data: LearningScenarioSelectModel;
+  data: UpdateLearningScenarioActionModel;
 }) {
-  const { user } = await requireAuth();
+  const { user, federalState } = await requireAuth();
 
   return runServerAction(
     'updateLearningScenarioAction',
@@ -124,7 +125,7 @@ export async function updateLearningScenarioAction({
   )({
     learningScenarioId,
     user,
-    data,
+    data: getEditableChatSettings(data, federalState.featureToggles),
   });
 }
 

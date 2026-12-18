@@ -19,6 +19,7 @@ import { CustomChatAvatarImage } from '@/components/custom-chat/custom-chat-avat
 import { CustomChatCreateSuspensionRequestButton } from '@/components/custom-chat/custom-chat-create-suspension-request-button';
 import { CustomChatFieldInfo } from '@/components/custom-chat/custom-chat-field-info';
 import { CustomChatHeading2 } from '@/components/custom-chat/custom-chat-heading2';
+import { CustomChatImageGenerationView } from '@/components/custom-chat/custom-chat-image-generation';
 import { CustomChatLastUpdate } from '@/components/custom-chat/custom-chat-last-update';
 import { CustomChatLayoutContainer } from '@/components/custom-chat/custom-chat-layout-container';
 import { CustomChatTitle } from '@/components/custom-chat/custom-chat-title';
@@ -242,6 +243,7 @@ export function LearningScenarioView({
         onDownloadFile={handleDownloadFile}
       />
       {isWebSearchAvailable && <CustomChatWebSearchView {...learningScenario} />}
+      <CustomChatImageGenerationView imageGenerationLimit={learningScenario.imageGenerationLimit} />
       {isSpeechAvailable && <CustomChatSpeechView {...learningScenario} />}
 
       {(learningScenario.hasLinkAccess || learningScenario.isCommunityShared) && (
