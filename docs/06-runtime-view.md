@@ -80,6 +80,8 @@ Code: `sendChatMessage` in `apps/chat-bot/src/app/api/chat/chat-service.ts`, `ru
 ## Shared Chat
 
 Students use learning scenarios and characters shared by a teacher via invite code. They do not log in. The browser generates an anonymous session ID that is kept in the session storage.
+Each student conversation has its own image allowance. Image costs count toward the sharing
+teacher's budget for that invite, alongside text usage.
 
 ```mermaid
 sequenceDiagram

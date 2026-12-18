@@ -7,6 +7,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lt,
   notExists,
   or,
   type SQL,
@@ -542,7 +543,7 @@ export async function dbDeleteFilesByIds(ids: string[]) {
   return db.delete(fileTable).where(inArray(fileTable.id, ids));
 }
 
-export async function dbDeleteDanglingFiles() {
+export async function dbDeleteDanglingFiles(createdBefore: Date) {
   return await db.transaction(async (tx) => {
     const fileIds = await tx
       .select({ fileId: fileTable.id })
@@ -560,6 +561,7 @@ export async function dbDeleteDanglingFiles() {
       )
       .where(
         and(
+          lt(fileTable.createdAt, createdBefore),
           isNull(ConversationMessageFileMappingTable.fileId),
           isNull(CharacterFileMapping.fileId),
           isNull(AssistantFileMapping.fileId),

@@ -29,7 +29,7 @@ describe('formatConversationExport', () => {
           ],
         ],
       ]),
-      imageUrl: (file) => `/preview/${file.name}`,
+      imageUrl: () => '/preview/Foto (1).PNG',
     });
     const blocks = markdownBlocks.map(({ markdown }) => markdown);
     expect(blocks).toContain('# Konversation: Meine Konversation');

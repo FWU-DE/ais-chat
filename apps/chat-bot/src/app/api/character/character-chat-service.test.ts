@@ -223,7 +223,9 @@ beforeEach(() => {
   mocks.combineSharedRelatedFilesMock.mockResolvedValue([]);
   mocks.persistSharedChatResponseMock.mockResolvedValue(undefined);
   mocks.prepareSharedChatConversationMock.mockImplementation(
-    ({ userMessage }: { userMessage: ChatMessage }) => ({
+    ({ userMessage, fileIds }: { userMessage: ChatMessage; fileIds?: string[] }) => ({
+      conversation: { id: 'session-1', shareId: 'share-1', imageGenerationCount: 0 },
+      fileIds,
       messages: [userMessage],
       persistResponse: mocks.persistSharedChatResponseMock,
     }),
@@ -314,7 +316,6 @@ describe('sendCharacterMessage', () => {
       relatedFileEntities: [],
       fileIds: ['file-1', 'file-2'],
       sharedSessionId: 'session-1',
-      userMessageId: 'message-1',
     });
   });
 

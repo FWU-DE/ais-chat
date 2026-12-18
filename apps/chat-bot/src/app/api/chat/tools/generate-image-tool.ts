@@ -1,5 +1,6 @@
 import { toolParameters } from '@ais-chat/ai-core/chat/tool-parameters';
 import type { ToolCall, ToolHandlerOptions, ToolOutcome } from '@ais-chat/ai-core/chat/types';
+import { linkFileToSharedChatConversation } from '@shared/db/functions/files';
 import {
   releaseImageGeneration,
   reserveImageGeneration,
@@ -112,11 +113,14 @@ export function buildGenerateImageTool({
     let reserved = false;
     let billed = false;
     try {
+      const owner = quota?.shared
+        ? { userId: null, sharedSessionId: quota.conversationId }
+        : { userId };
       const imageOptions = await prepareImageGenerationOptions({
         model,
         aspectRatio: aspectRatio ?? 'quadratic',
         inputFileIds: referenceIds,
-        userId,
+        ...owner,
       });
       if (quota) {
         reserved = await reserveImageGeneration(quota);
@@ -132,9 +136,13 @@ export function buildGenerateImageTool({
           billed = true;
           return options?.reportUsage?.(usage);
         },
-        userId,
+        userId: owner.userId,
         metadata: { generatedImage: true },
       });
+      // The client may request the image before the final assistant message is saved.
+      if (quota?.shared) {
+        await linkFileToSharedChatConversation({ fileId, conversationId: quota.conversationId });
+      }
       return { fileId };
     } catch (error) {
       if (error instanceof InvalidArgumentError) return { error: error.message };

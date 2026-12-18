@@ -206,7 +206,10 @@ export async function dbGetMappedSharedChatFileIds({
   if (fileIds.length === 0) return [];
 
   return db
-    .select({ fileId: SharedChatConversationMessageFileMappingTable.fileId })
+    .select({
+      fileId: SharedChatConversationMessageFileMappingTable.fileId,
+      messageId: SharedChatConversationMessageFileMappingTable.conversationMessageId,
+    })
     .from(SharedChatConversationMessageFileMappingTable)
     .where(
       and(

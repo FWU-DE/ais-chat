@@ -25,5 +25,5 @@ export function getSharedChatImageUrl({
     params.set('export', 'true');
   }
 
-  return `/api/v1/shared-chat/files/${fileId}/scaled-image?${params.toString()}`;
+  return `/api/v1/shared-chat/files/${encodeURIComponent(fileId)}/scaled-image?${params.toString()}`;
 }
