@@ -1,3 +1,4 @@
+import { canvasToBlob, createImageCanvas } from '@shared/utils/canvas';
 import { convertToPixelCrop, PercentCrop, PixelCrop } from 'react-image-crop';
 
 export type CompressionOptions =
@@ -10,30 +11,19 @@ export async function getCompressedImageBlob(
   source: HTMLImageElement | HTMLCanvasElement,
   options?: CompressionOptions,
 ): Promise<Blob> {
-  const width = source instanceof HTMLImageElement ? source.width : source.width;
-  const height = source instanceof HTMLImageElement ? source.height : source.height;
+  const { newWidth, newHeight, quality } = processOptions(source, options);
+  const { canvas, context } = createImageCanvas(newWidth, newHeight);
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
 
-  const { newWidth, newHeight, quality } = processOptions(
-    { width, height } as HTMLImageElement,
-    options,
-  );
+  context.drawImage(source, 0, 0, newWidth, newHeight);
 
-  const canvas = document.createElement('canvas');
-  canvas.width = newWidth;
-  canvas.height = newHeight;
-
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error("Couldn't get the canvas context");
-
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-
-  ctx.drawImage(source, 0, 0, newWidth, newHeight);
-
-  return await canvasToBlob(canvas, quality);
+  return canvasToBlob(canvas, 'image/webp', quality);
 }
 
-function processOptions(image: HTMLImageElement, options?: CompressionOptions) {
+type ImageSize = Pick<HTMLImageElement, 'width' | 'height'>;
+
+function processOptions(image: ImageSize, options?: CompressionOptions) {
   const defaultQuality = 1;
   let quality = defaultQuality;
   let newWidth = image.width;
@@ -55,7 +45,7 @@ function processOptions(image: HTMLImageElement, options?: CompressionOptions) {
 }
 
 function calculateDimensions(
-  image: HTMLImageElement,
+  image: ImageSize,
   options: CompressionOptions,
 ): { width: number; height: number } | null {
   const originalWidth = image.width;
@@ -97,40 +87,6 @@ function validateQuality(quality: number): number {
   return quality;
 }
 
-export function createCanvasWithImage(
-  image: HTMLImageElement,
-  width: number,
-  height: number,
-): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    throw new Error('Could not get canvas context');
-  }
-  ctx.drawImage(image, 0, 0, width, height);
-
-  return canvas;
-}
-
-function canvasToBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (blob) {
-          resolve(blob);
-        } else {
-          reject(new Error('Failed to create blob from canvas'));
-        }
-      },
-      'image/webp',
-      quality,
-    );
-  });
-}
-
 export async function getCroppedImageBlob(
   image: HTMLImageElement,
   crop: PixelCrop,
@@ -147,19 +103,11 @@ function createCroppedCanvas(image: HTMLImageElement, crop: PixelCrop): HTMLCanv
   const scaleX = image.naturalWidth / image.width;
   const scaleY = image.naturalHeight / image.height;
 
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    throw new Error('Canvas context is not available');
-  }
+  const { canvas, context } = createImageCanvas(crop.width * scaleX, crop.height * scaleY);
+  context.fillStyle = 'white';
+  context.fillRect(0, 0, canvas.width, canvas.height);
 
-  canvas.width = crop.width * scaleX;
-  canvas.height = crop.height * scaleY;
-
-  ctx.fillStyle = 'white';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  ctx.drawImage(
+  context.drawImage(
     image,
     crop.x * scaleX,
     crop.y * scaleY,
