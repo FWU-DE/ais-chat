@@ -21,7 +21,11 @@ export async function seedProviderKeysForModels(models: SeedModel[]): Promise<vo
     const firstModel = providerModels[0];
     if (!firstModel) continue;
     const { provider, settings } = getProviderKeyValues(firstModel);
-    const name = `${provider}-${createHash('sha256').update(stableStringify(settings)).digest('hex').slice(0, 8)}`;
+    // Preserve existing seeded key identities even though provider is no longer stored in settings.
+    const name = `${provider}-${createHash('sha256')
+      .update(stableStringify({ ...settings, provider }))
+      .digest('hex')
+      .slice(0, 8)}`;
     const [providerKey] = await db
       .insert(llmProviderKeyTable)
       .values({
