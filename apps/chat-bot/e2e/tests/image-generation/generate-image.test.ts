@@ -67,7 +67,7 @@ test('can generate an image and use image actions', { tag: '@smoke' }, async ({ 
   await page.keyboard.press('Escape');
 
   await test.step('keeps the original usable when the AI badge cannot load', async () => {
-    await page.route('**/ai-badge*.png*', (route) => route.abort());
+    await page.route('**/ai-badge*.svg*', (route) => route.abort());
     await page.reload();
     await expect(page.getByTestId('image-copy-button')).toBeEnabled();
     await expect(inlineSwitch).not.toBeChecked();
