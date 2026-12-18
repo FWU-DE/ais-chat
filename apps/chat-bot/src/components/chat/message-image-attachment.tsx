@@ -3,8 +3,10 @@ import { FileModel } from '@shared/db/schema';
 import Image from 'next/image';
 import React from 'react';
 
-import { getScaledImageUrl } from '@/utils/files/scaled-image';
+import { getImageUrlAtSize, getScaledImageUrl } from '@/utils/files/scaled-image';
 import { cn } from '@/utils/tailwind';
+
+import { ImageFullscreen } from '../common/image-fullscreen';
 
 // Minimal type required to render an image attachment chip
 export type ImageAttachment = Pick<FileModel, 'id' | 'name'>;
@@ -47,17 +49,19 @@ export default function MessageImageAttachment({
   const imageUrl = localUrl ?? getScaledImageUrl(file.id, width, height);
 
   return (
-    <Image
-      src={imageUrl}
-      alt={file.name}
-      width={width}
-      height={height}
-      loading="eager"
-      className={cn(
-        'max-w-xs w-auto h-auto max-h-48 object-contain rounded-enterprise-md',
-        className,
-      )}
-      unoptimized
-    />
+    <ImageFullscreen src={getImageUrlAtSize(file.id, localUrl)} fileId={file.id} alt={file.name}>
+      <Image
+        src={imageUrl}
+        alt={file.name}
+        width={width}
+        height={height}
+        loading="eager"
+        className={cn(
+          'max-w-xs w-auto h-auto max-h-48 object-contain rounded-enterprise-md',
+          className,
+        )}
+        unoptimized
+      />
+    </ImageFullscreen>
   );
 }
