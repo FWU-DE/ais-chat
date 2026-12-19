@@ -26,17 +26,51 @@ const contentPartSchema = z.union([textContentPartSchema, imageUrlContentPartSch
 // Content can be either a string (legacy format) or an array of content parts (new format with image support)
 const messageContentSchema = z.union([z.string(), z.array(contentPartSchema)]);
 
+const toolCallSchema = z.object({
+  id: z.string(),
+  type: z.literal('function'),
+  function: z.object({
+    name: z.string(),
+    arguments: z.string(),
+  }),
+});
+
+const messageSchema = z.discriminatedUnion('role', [
+  z.object({
+    role: z.enum(['system', 'user', 'developer']),
+    content: messageContentSchema,
+  }),
+  z.object({
+    role: z.literal('assistant'),
+    // OpenAI clients send `null` content for assistant messages that only contain tool calls
+    content: messageContentSchema.nullish(),
+    tool_calls: z.array(toolCallSchema).optional(),
+  }),
+  z.object({
+    role: z.literal('tool'),
+    content: z.union([z.string(), z.array(textContentPartSchema)]),
+    tool_call_id: z.string(),
+  }),
+]);
+
+const toolSchema = z.object({
+  type: z.literal('function'),
+  function: z.object({
+    name: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
+    description: z.string().optional(),
+    parameters: z.record(z.string(), z.unknown()).optional(),
+    strict: z.boolean().optional().nullable(),
+  }),
+});
+
 const completionRequestSchema = z.object({
   model: z.string(),
-  messages: z.array(
-    z.object({
-      role: z.enum(['system', 'user', 'assistant', 'developer']),
-      content: messageContentSchema,
-    }),
-  ),
+  messages: z.array(messageSchema),
   max_tokens: z.number().optional().nullable(),
   temperature: z.coerce.number().optional(),
   stream: z.boolean().optional(),
+  tools: z.array(toolSchema).optional(),
+  tool_choice: z.enum(['auto', 'none', 'required']).optional(),
 });
 
 export type CompletionRequest = z.infer<typeof completionRequestSchema>;
@@ -73,6 +107,8 @@ export async function handler(request: FastifyRequest, reply: FastifyReply): Pro
         maxTokens: body.max_tokens,
         temperature: body.temperature,
         safetyModelName: safetyModel?.name,
+        tools: body.tools,
+        toolChoice: body.tool_choice,
       });
 
       reply.raw.writeHead(200, {
@@ -123,6 +159,8 @@ export async function handler(request: FastifyRequest, reply: FastifyReply): Pro
         maxTokens: body.max_tokens,
         temperature: body.temperature,
         safetyModelName: safetyModel?.name,
+        tools: body.tools,
+        toolChoice: body.tool_choice,
       });
 
       reply.status(200).send(response);

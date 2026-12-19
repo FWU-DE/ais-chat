@@ -38,7 +38,8 @@ function inferImageContentType(url: string): string {
 
 /**
  * Converts OpenAI-format messages to ai-core's Message format.
- * Handles both string content and structured content parts (text + image_url).
+ * Handles both string content and structured content parts (text + image_url),
+ * assistant tool calls and tool results.
  */
 export function convertToAiCoreMessages(messages: ChatCompletionMessageParam[]): Message[] {
   return messages
@@ -47,9 +48,32 @@ export function convertToAiCoreMessages(messages: ChatCompletionMessageParam[]):
         m.role === 'system' ||
         m.role === 'developer' ||
         m.role === 'user' ||
-        m.role === 'assistant',
+        m.role === 'assistant' ||
+        m.role === 'tool',
     )
     .map((m): Message => {
+      if (m.role === 'tool') {
+        return {
+          role: 'tool',
+          content: getTextContent(m.content),
+          toolCallId: m.tool_call_id,
+        };
+      }
+
+      if (m.role === 'assistant' && m.tool_calls?.length) {
+        return {
+          role: 'assistant',
+          content: getTextContent(m.content),
+          toolCalls: m.tool_calls
+            .filter((toolCall) => toolCall.type === 'function')
+            .map((toolCall) => ({
+              id: toolCall.id,
+              name: toolCall.function.name,
+              arguments: toolCall.function.arguments,
+            })),
+        };
+      }
+
       // Map 'developer' role to 'system' since ai-core doesn't have a developer role
       const role: Message['role'] = m.role === 'developer' ? 'system' : m.role;
 
@@ -88,4 +112,16 @@ export function convertToAiCoreMessages(messages: ChatCompletionMessageParam[]):
         content: m.content ?? '',
       };
     });
+}
+
+function getTextContent(
+  content: string | Array<{ type: string; text?: string }> | null | undefined,
+) {
+  if (typeof content === 'string') {
+    return content;
+  }
+  return (content ?? [])
+    .filter((part) => part.type === 'text')
+    .map((part) => part.text ?? '')
+    .join('\n');
 }
