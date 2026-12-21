@@ -57,6 +57,9 @@ sequenceDiagram
     App->>App: Ingest attached weblinks (if not yet ingested)
     App->>DB: Load chat history
     App->>LLM: Safety check of user input
+    opt General chat
+        App->>DB: Load personal context
+    end
     loop Agent loop
         App->>LLM: Request completion with available tools
         LLM-->>App: Stream text or tool calls
@@ -71,11 +74,40 @@ sequenceDiagram
 ```
 
 - **Budget:** the request is rejected if the user's monthly budget is used up.
+- **Personal context:** in the general chat, the teacher's personal context is loaded for every message and added to the system prompt if the feature toggle and the context toggle are on. It is never used in custom chats or shared chats.
 - **Model fallback:** if the selected model is unavailable, a configured fallback model is used.
 - **Agent loop limits:** the number of iterations and tool calls per iteration is limited. In the last iteration, tools are disabled to force a final answer.
 - **Costs:** the costs of each model call and tool call are stored per user and conversation.
 
 Code: `sendChatMessage` in `apps/chat-bot/src/app/api/chat/chat-service.ts`, `runAgentLoop` in `packages/ai-core/src/chat/agent-loop.ts`
+
+## Personal Context Generation
+
+A teacher generates a suggestion for the personal context in the settings dialog.
+
+```mermaid
+sequenceDiagram
+    actor Teacher
+    participant App as AIS.chat
+    participant DB as App DB
+    participant LLM as Auxiliary model
+
+    Teacher->>App: Kontext generieren (current text)
+    App->>DB: Check budget
+    App->>DB: Load own messages of general and assistant chats started in the last 90 days
+    App->>LLM: Generate suggestion (current text, chats, 20,000 character limit)
+    opt Suggestion too long
+        App->>LLM: Shorten once
+    end
+    App-->>Teacher: Suggestion
+    Teacher->>App: Autosave suggestion (only if the dialog is still open)
+    App->>DB: Save personal context
+```
+
+- **Not saved by the server:** the generation only returns the suggestion; closing the dialog during generation drops it.
+- **Costs:** billed to the federal state's API key, not counted in the teacher's budget.
+
+Code: `generatePersonalContext` in `packages/shared/src/personal-context/personal-context-generation-service.ts`. See [personal-context.md](concepts/personal-context.md).
 
 ## Shared Chat
 

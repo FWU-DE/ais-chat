@@ -1,14 +1,14 @@
 import { WebSource } from '@shared/db/types';
 import { logError, logWarning } from '@shared/logging';
-import {
-  incrementCrawl4aiSuccessCounter,
-  incrementReadabilitySuccessCounter,
-  incrementWebScraperFailedCounter,
-} from '@shared/metrics/web-scraper-meter';
 
 import { defaultErrorSource } from '@/components/chat/sources/const';
 
 import { webScraperCrawl4AI } from './web-scraper-crawl4ai';
+import {
+  incrementCrawl4aiSuccessCounter,
+  incrementReadabilitySuccessCounter,
+  incrementWebScraperFailedCounter,
+} from './web-scraper-meter';
 import { webScraperReadability } from './web-scraper-readability';
 
 const ALLOWED_PROTOCOLS = ['http:', 'https:'];

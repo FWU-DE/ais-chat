@@ -70,6 +70,7 @@ const mocks = vi.hoisted(() => ({
   getLearningScenarioForExistingConversationMock: vi.fn(),
   getAssistantForNewChatMock: vi.fn(),
   getAssistantForExistingConversationMock: vi.fn(),
+  getPersonalContextForChatMock: vi.fn(),
 }));
 
 vi.mock('@ais-chat/ai-core', () => ({
@@ -194,6 +195,10 @@ vi.mock('@shared/characters/character-service', () => ({
 vi.mock('@shared/learning-scenarios/learning-scenario-service', () => ({
   getLearningScenarioForChatSession: mocks.getLearningScenarioForChatSessionMock,
   getLearningScenarioForExistingConversation: mocks.getLearningScenarioForExistingConversationMock,
+}));
+
+vi.mock('@shared/users/user-settings-service', () => ({
+  getPersonalContextForChat: mocks.getPersonalContextForChatMock,
 }));
 
 vi.mock('@shared/assistants/assistant-service', () => ({
@@ -346,6 +351,7 @@ beforeEach(() => {
     (_systemPrompt: unknown, messages: unknown[]) => messages,
   );
   mocks.constructChatSystemPromptMock.mockResolvedValue('system-prompt');
+  mocks.getPersonalContextForChatMock.mockResolvedValue(undefined);
   mocks.determineImageAttachmentTypeForModelMock.mockImplementation(() => 'url');
   mocks.dbInsertChatContentMock.mockResolvedValue(undefined);
   mocks.dbInsertConversationUsageMock.mockResolvedValue(undefined);
@@ -963,5 +969,109 @@ describe('Message preparation helpers', () => {
       expect(result.userMessageOrderNumber).toBe(1); // 0 + 1
       expect(result.conversationMessages).toEqual([]);
     });
+  });
+});
+
+describe('sendChatMessage personal context', () => {
+  it('loads the personal context for a general chat and passes it to the system prompt', async () => {
+    mocks.getPersonalContextForChatMock.mockResolvedValue('- Ich unterrichte Mathe');
+    const user = createUser();
+    const { sendChatMessage } = await import('./chat-service');
+
+    const result = await sendChatMessage({
+      conversationId: conversation.id,
+      messages,
+      modelId: mainModel.id,
+      user,
+    });
+    await collectStream(result.stream);
+
+    expect(mocks.getPersonalContextForChatMock).toHaveBeenCalledWith({
+      userId: user.id,
+      featureToggles: user.federalState.featureToggles,
+    });
+    expect(mocks.constructChatSystemPromptMock).toHaveBeenCalledWith(
+      expect.objectContaining({ personalContext: '- Ich unterrichte Mathe' }),
+    );
+  });
+
+  it('loads the personal context again for every message', async () => {
+    const { sendChatMessage } = await import('./chat-service');
+    mocks.getPersonalContextForChatMock
+      .mockResolvedValueOnce('- Erste Fassung')
+      .mockResolvedValueOnce(undefined);
+
+    for (let i = 0; i < 2; i++) {
+      const result = await sendChatMessage({
+        conversationId: conversation.id,
+        messages,
+        modelId: mainModel.id,
+        user: createUser(),
+      });
+      await collectStream(result.stream);
+    }
+
+    expect(mocks.getPersonalContextForChatMock).toHaveBeenCalledTimes(2);
+    expect(mocks.constructChatSystemPromptMock).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ personalContext: '- Erste Fassung' }),
+    );
+    expect(mocks.constructChatSystemPromptMock).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ personalContext: undefined }),
+    );
+  });
+
+  it.each([
+    [
+      'an assistant',
+      { assistantId: 'assistant-1' },
+      () =>
+        mocks.getAssistantForNewChatMock.mockResolvedValue({
+          id: 'assistant-1',
+          suspended: false,
+        } as never),
+    ],
+    [
+      'a character',
+      { characterId: 'character-1' },
+      () => mocks.getCharacterForChatSessionMock.mockResolvedValue({ suspended: false } as never),
+    ],
+    [
+      'a learning scenario',
+      { learningScenarioId: 'learning-scenario-1' },
+      () =>
+        mocks.getLearningScenarioForChatSessionMock.mockResolvedValue({
+          suspended: false,
+        } as never),
+    ],
+  ])('does not load the personal context for a chat with %s', async (_name, ids, setup) => {
+    setup();
+    mocks.dbGetConversationAndMessagesMock.mockReset();
+    mocks.dbGetConversationAndMessagesMock
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValue(conversationObject as never);
+    mocks.dbGetOrCreateConversationMock.mockResolvedValue({
+      ...conversation,
+      characterId: null,
+      learningScenarioId: null,
+      assistantId: null,
+      ...ids,
+    } as never);
+    const { sendChatMessage } = await import('./chat-service');
+
+    const result = await sendChatMessage({
+      conversationId: conversation.id,
+      messages,
+      modelId: mainModel.id,
+      user: createUser(),
+      ...ids,
+    });
+    await collectStream(result.stream);
+
+    expect(mocks.getPersonalContextForChatMock).not.toHaveBeenCalled();
+    expect(mocks.constructChatSystemPromptMock).toHaveBeenCalledWith(
+      expect.objectContaining({ personalContext: undefined }),
+    );
   });
 });

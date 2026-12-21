@@ -222,6 +222,7 @@ export async function createNewAssistantAction({
 
 - **Business logic**: Keep in services (`packages/shared/src/**/*.ts`), not routes/components
 - **Cross-app utilities**: Framework-agnostic code in `packages/shared-core/src`
+- **Group by feature, not by technical type**: Put feature-specific code (services, errors, prompts, metrics, tests) in the feature's folder, e.g. `packages/shared/src/personal-context/personal-context-meter.ts`, not in a `metrics/` folder. Use technical folders only for code shared across features
 - **Example pattern**: `apps/admin/src/app/.../actions.ts` performs auth/validation, delegates to `apps/admin/src/services/*`
 
 **Component file organization**:

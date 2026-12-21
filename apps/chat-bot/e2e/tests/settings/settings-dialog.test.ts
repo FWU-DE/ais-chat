@@ -5,7 +5,7 @@ import { AUTH_FILES } from '../../utils/const';
 test.use({ storageState: AUTH_FILES.teacherWithSettings });
 
 test(
-  'persists speech settings when the settings dialog closes',
+  'saves speech settings automatically without closing the dialog',
   { tag: '@smoke' },
   async ({ page }) => {
     await page.goto('/');
@@ -29,12 +29,10 @@ test(
     });
     const expectedSpeechOnly = !(await speechOnlySwitch.isChecked());
     await speechOnlySwitch.setChecked(expectedSpeechOnly);
+    await expect(dialog.getByTestId('autosave-saved')).toBeVisible();
 
-    await dialog.getByRole('button', { name: 'Schließen' }).click();
-    const saveToast = page.getByText('Die Einstellungen wurden gespeichert.', { exact: true });
-    await expect(saveToast).toBeVisible();
-    await expect(saveToast).toBeHidden({ timeout: 10_000 });
-
+    // Reload without closing the dialog, so only the autosave can have stored the settings.
+    await page.reload();
     await page.getByTestId('profile-dropdown').click();
     await page.getByRole('menuitem', { name: 'Einstellungen' }).click();
 

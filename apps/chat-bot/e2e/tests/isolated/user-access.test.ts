@@ -13,6 +13,7 @@ const featureToggleDefaults = {
   isSharedChatEnabled: true,
   isShareTemplateWithSchoolEnabled: true,
   isImageGenerationEnabled: true,
+  isPersonalContextEnabled: true,
 };
 
 test('login as student with students disabled', async ({ page }) => {

@@ -15,20 +15,22 @@ Domain terms used in code, specs and documentation. Code and docs are in English
 
 ## Chats
 
-| Term              | UI (German)   | Code                                        | Description                                                                                                    |
-| ----------------- | ------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Conversation      | Chat          | `conversation`                              | Chat of a logged-in user with an LLM, optionally with a custom chat. Type `chat` or `image-generation`.        |
-| Message           | Nachricht     | `conversationMessage`                       | Message in a conversation with role `user`, `assistant`, `tool` or `system`.                                   |
-| Custom chat       | –             | –                                           | Umbrella term for assistants, characters and learning scenarios.                                               |
-| Assistant         | Assistent     | `assistant`                                 | Custom chat with instructions for a teacher's recurring tasks. Similar to Custom GPTs.                         |
-| Character         | Dialogpartner | `character`                                 | Custom chat in which the LLM acts as a person or thing, e.g. a historical figure. Can be shared with students. |
-| Learning scenario | Lernszenario  | `learningScenario`                          | Custom chat with a task for students (`studentExercise`). Can be shared with students.                         |
-| Help assistant    | Hilfe-Chat    | `HELP_MODE_ASSISTANT_ID`                    | Built-in assistant that answers questions about the application.                                               |
-| Shared chat       | –             | `sharedCharacter`, `sharedLearningScenario` | A character or learning scenario shared with students via invite code, with a time limit and budget cap.       |
-| AI-simulated      | KI-simuliert  | `isAiSimulated`                             | Marks custom chats in the `historical-figures` category: AI badge on the avatar, text in the chat header.      |
-| Invite code       | Code          | `inviteCode`                                | Code with which students open a shared chat.                                                                   |
-| Agent loop        | –             | `runAgentLoop`                              | Repeated LLM calls in which the LLM can call tools before giving its final answer.                             |
-| Tool              | –             | `apps/chat-bot/src/app/api/chat/tools/`     | Function the LLM can call, e.g. web search, web scraper, file retrieval, calculator.                           |
+| Term              | UI (German)          | Code                                        | Description                                                                                                    |
+| ----------------- | -------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Conversation      | Chat                 | `conversation`                              | Chat of a logged-in user with an LLM, optionally with a custom chat. Type `chat` or `image-generation`.        |
+| Message           | Nachricht            | `conversationMessage`                       | Message in a conversation with role `user`, `assistant`, `tool` or `system`.                                   |
+| General chat      | Chat                 | –                                           | Conversation of type `chat` without a custom chat.                                                             |
+| Custom chat       | –                    | –                                           | Umbrella term for assistants, characters and learning scenarios.                                               |
+| Assistant         | Assistent            | `assistant`                                 | Custom chat with instructions for a teacher's recurring tasks. Similar to Custom GPTs.                         |
+| Character         | Dialogpartner        | `character`                                 | Custom chat in which the LLM acts as a person or thing, e.g. a historical figure. Can be shared with students. |
+| Learning scenario | Lernszenario         | `learningScenario`                          | Custom chat with a task for students (`studentExercise`). Can be shared with students.                         |
+| Help assistant    | Hilfe-Chat           | `HELP_MODE_ASSISTANT_ID`                    | Built-in assistant that answers questions about the application.                                               |
+| Shared chat       | –                    | `sharedCharacter`, `sharedLearningScenario` | A character or learning scenario shared with students via invite code, with a time limit and budget cap.       |
+| AI-simulated      | KI-simuliert         | `isAiSimulated`                             | Marks custom chats in the `historical-figures` category: AI badge on the avatar, text in the chat header.      |
+| Invite code       | Code                 | `inviteCode`                                | Code with which students open a shared chat.                                                                   |
+| Agent loop        | –                    | `runAgentLoop`                              | Repeated LLM calls in which the LLM can call tools before giving its final answer.                             |
+| Tool              | –                    | `apps/chat-bot/src/app/api/chat/tools/`     | Function the LLM can call, e.g. web search, web scraper, file retrieval, calculator.                           |
+| Personal context  | Persönlicher Kontext | `personalContext`                           | Free text of a teacher about themselves and their preferences, used in the general chat when enabled.          |
 
 ## Sharing and Templates
 

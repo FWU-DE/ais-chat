@@ -7,13 +7,15 @@ import deleteConversation, {
 } from '@shared/conversation/conversation-service';
 import { dbGetRelatedFiles } from '@shared/db/functions/files';
 import { dbUpdateUserTermsVersion } from '@shared/db/functions/user';
-import { UserSettings, userSettingsSchema } from '@shared/db/schema';
+import { personalContextSchema, UserSettings, userSettingsSchema } from '@shared/db/schema';
 import { trackInfoBannerView } from '@shared/info-banners/info-banner-service';
+import { generatePersonalContext } from '@shared/personal-context/personal-context-generation-service';
 import { getRemainingTokenVolumePercentageByUser } from '@shared/users/user-budget-service';
 import { updateUserSettings } from '@shared/users/user-settings-service';
 
 import { requireAuth } from '@/auth/requireAuth';
 import { VERSION } from '@/components/modals/const';
+import { GENERATE_PERSONAL_CONTEXT_ACTION_NAME } from '@/server-action-names';
 
 export async function deleteConversationAction({ conversationId }: { conversationId: string }) {
   const { user } = await requireAuth();
@@ -80,11 +82,35 @@ export async function trackInfoBannerViewAction(infoBannerId: string) {
 }
 
 export async function updateUserSettingsAction({ settings }: { settings: UserSettings }) {
-  const { user } = await requireAuth();
+  const { user, federalState } = await requireAuth();
 
   return runServerAction('updateUserSettingsAction', async () => {
     const parsedSettings = userSettingsSchema.parse(settings);
-    return updateUserSettings({ userId: user.id, settings: parsedSettings });
+    return updateUserSettings({
+      userId: user.id,
+      featureToggles: federalState.featureToggles,
+      settings: parsedSettings,
+    });
+  })();
+}
+
+/**
+ * Generates a suggestion for the personal context. Only returns the suggestion; the client
+ * saves it like a manual edit, so a closed dialog never stores a result.
+ */
+export async function generatePersonalContextAction({
+  currentContent,
+}: {
+  currentContent: string;
+}) {
+  const { user, federalState } = await requireAuth();
+
+  return runServerAction(GENERATE_PERSONAL_CONTEXT_ACTION_NAME, async () => {
+    const parsedCurrentContent = personalContextSchema.shape.content.parse(currentContent);
+    return generatePersonalContext({
+      user: { id: user.id, userRole: user.userRole, federalState },
+      currentContent: parsedCurrentContent,
+    });
   })();
 }
 
