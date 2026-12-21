@@ -119,8 +119,11 @@ export function constructOpenAIAgenticStreamFn(model: AiModel): AgenticStreamFn 
     model: modelName,
     maxTokens,
     temperature,
+    topP,
     tools,
     toolChoice,
+    parallelToolCalls,
+    responseFormat,
     abortSignal,
   }) {
     yield* streamOpenAICompatibleAgenticResponse({
@@ -129,8 +132,11 @@ export function constructOpenAIAgenticStreamFn(model: AiModel): AgenticStreamFn 
       modelName,
       maxTokens,
       temperature,
+      topP,
       tools,
       toolChoice,
+      parallelToolCalls,
+      responseFormat,
       abortSignal,
       providerName: 'OpenAI',
     });

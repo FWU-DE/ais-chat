@@ -171,7 +171,10 @@ export async function* streamOpenAICompatibleAgenticResponse({
     if (!isAbortError(error, abortSignal)) {
       throw error;
     }
+  }
 
+  // The OpenAI SDK ends an aborted stream without throwing, so the signal has to be checked too.
+  if (abortSignal?.aborted) {
     // Partial tool calls are unusable, but the prompt was consumed upstream and still costs money.
     yield {
       type: 'finish',

@@ -218,7 +218,10 @@ describe('streamOpenAICompatibleAgenticResponse', () => {
     await expect(drain()).rejects.toThrow(AiGenerationError);
   });
 
-  it('bills estimated usage when the stream is aborted mid-generation', async () => {
+  it.each([
+    ['throws an AbortError', true],
+    ['ends silently like the OpenAI SDK', false],
+  ])('bills estimated usage when an aborted stream %s', async (_label, throwsOnAbort) => {
     const abortController = new AbortController();
     const client = {
       responses: {
@@ -227,7 +230,9 @@ describe('streamOpenAICompatibleAgenticResponse', () => {
             [Symbol.asyncIterator]: async function* () {
               yield { type: 'response.output_text.delta', delta: 'Partial answer' };
               abortController.abort();
-              throw Object.assign(new Error('Request was aborted.'), { name: 'AbortError' });
+              if (throwsOnAbort) {
+                throw Object.assign(new Error('Request was aborted.'), { name: 'AbortError' });
+              }
             },
           }),
         ),
