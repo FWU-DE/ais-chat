@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   dbGetFilesInIdsMock: vi.fn(),
-  dbGetSharedChatFileConversationIdsMock: vi.fn(),
+  dbGetMappedSharedChatFileIdsMock: vi.fn(),
 }));
 
 vi.mock('@shared/db/functions/files', () => ({
@@ -10,7 +10,7 @@ vi.mock('@shared/db/functions/files', () => ({
 }));
 
 vi.mock('@shared/db/functions/shared-chat-conversation', () => ({
-  dbGetSharedChatFileConversationIds: mocks.dbGetSharedChatFileConversationIdsMock,
+  dbGetMappedSharedChatFileIds: mocks.dbGetMappedSharedChatFileIdsMock,
 }));
 
 const relatedFile = {
@@ -35,9 +35,7 @@ const uploadedFile = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.dbGetSharedChatFileConversationIdsMock.mockResolvedValue([
-    { fileId: 'uploaded-file', conversationId: 'session-1' },
-  ]);
+  mocks.dbGetMappedSharedChatFileIdsMock.mockResolvedValue([{ fileId: uploadedFile.id }]);
 });
 
 describe('combineSharedRelatedFiles', () => {
@@ -104,9 +102,7 @@ describe('combineSharedRelatedFiles', () => {
 
   it('throws when uploaded file is mapped to another conversation', async () => {
     mocks.dbGetFilesInIdsMock.mockResolvedValue([uploadedFile]);
-    mocks.dbGetSharedChatFileConversationIdsMock.mockResolvedValue([
-      { fileId: 'uploaded-file', conversationId: 'session-other' },
-    ]);
+    mocks.dbGetMappedSharedChatFileIdsMock.mockResolvedValue([]);
 
     const { combineSharedRelatedFiles } = await import('./shared-chat-file-service');
 
@@ -119,18 +115,23 @@ describe('combineSharedRelatedFiles', () => {
     ).rejects.toThrow('Not authorized to access this file');
   });
 
-  it('throws when uploaded file is not mapped to any conversation', async () => {
-    mocks.dbGetFilesInIdsMock.mockResolvedValue([uploadedFile]);
-    mocks.dbGetSharedChatFileConversationIdsMock.mockResolvedValue([]);
+  it('rejects a batch if one upload has no mapping in the current conversation', async () => {
+    const unmappedFile = { ...uploadedFile, id: 'unmapped-file' };
+    const fileIds = [uploadedFile.id, unmappedFile.id];
+    mocks.dbGetFilesInIdsMock.mockResolvedValue([uploadedFile, unmappedFile]);
 
     const { combineSharedRelatedFiles } = await import('./shared-chat-file-service');
 
     await expect(
       combineSharedRelatedFiles({
         relatedFileEntities: [relatedFile],
-        fileIds: ['uploaded-file'],
+        fileIds,
         sharedSessionId: 'session-1',
       }),
     ).rejects.toThrow('Not authorized to access this file');
+    expect(mocks.dbGetMappedSharedChatFileIdsMock).toHaveBeenCalledWith({
+      conversationId: 'session-1',
+      fileIds,
+    });
   });
 });

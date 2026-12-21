@@ -1,7 +1,9 @@
 import { dbGetFilesInIds } from '@shared/db/functions/files';
+import { dbGetSharedChatConversation } from '@shared/db/functions/shared-chat-conversation';
 import { ForbiddenError, NotFoundError } from '@shared/error';
 import { verify } from '@shared/shared-chat';
 
+import { verifySharedChatFileAccess } from './shared-chat-file-service';
 import { getSharedChatEntity } from './shared-chat-get-entity';
 
 export async function verifySharedChatImageAccess({
@@ -23,11 +25,8 @@ export async function verifySharedChatImageAccess({
     throw new ForbiddenError('Not authorized to access this file');
   }
 
-  const entity = await getSharedChatEntity({
-    inviteCode,
-    entityType,
-    entityId,
-  });
+  const share = { inviteCode, entityType, entityId };
+  const entity = await getSharedChatEntity(share);
 
   if (allowExport) {
     // User should still be able to access files even if the chat has ended, as long as it is not deleted or suspended
@@ -37,12 +36,18 @@ export async function verifySharedChatImageAccess({
     verify.sharedChatEntityIsAccessible(entity);
   }
 
-  const files = await dbGetFilesInIds([fileId]);
-  const file = files[0];
+  const conversation = await dbGetSharedChatConversation({
+    ...share,
+    conversationId: sharedSessionId,
+  });
+  if (conversation === undefined) {
+    throw new ForbiddenError('Session does not belong to this shared chat');
+  }
 
-  if (file === undefined) {
+  const files = await dbGetFilesInIds([fileId]);
+  if (files.length === 0) {
     throw new NotFoundError('File not found');
   }
 
-  verify.filesDoNotBelongToAnyUser([file]);
+  await verifySharedChatFileAccess(files, conversation.id);
 }

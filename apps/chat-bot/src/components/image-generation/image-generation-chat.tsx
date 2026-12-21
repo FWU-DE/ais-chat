@@ -9,6 +9,7 @@ import React, { useRef, useState } from 'react';
 import { IMAGE_GENERATION_INPUT_LIMIT } from '@/configuration-text-inputs/const';
 
 import { ImageAttachment } from '../chat/message-image-attachment';
+import { ImageFullscreen } from '../common/image-fullscreen';
 import { defaultUploadFile, LocalFileState } from '../file-upload/upload-file';
 import { useBadgedImage } from '../hooks/use-badged-image';
 import { useImageModels } from '../providers/image-model-provider';
@@ -38,6 +39,7 @@ export default function ImageGenerationChat({
   const { selectedModel } = useImageModels();
   const { selectedStyle } = useImageStyle();
   const tImageGeneration = useTranslations('image-generation');
+  const tCommon = useTranslations('common');
 
   const { versions, selectedIndex, selectedVersion, setSelectedIndex, appendVersion } =
     useImageVersions({ initialMessages, fileMapping });
@@ -45,16 +47,17 @@ export default function ImageGenerationChat({
   const [input, setInput] = useState('');
   const [files, setFiles] = useState<Map<string, LocalFileState>>(new Map());
   const imageRef = useRef<HTMLImageElement>(null);
-  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const [imageLoad, setImageLoad] = useState<{ src: string; status: 'loaded' | 'error' }>();
   const [showAiBadge, setShowAiBadge] = useState(true);
-  const sourceUrl = selectedVersion?.imageUrl;
-  const markedUrl = useBadgedImage(showAiBadge ? sourceUrl : undefined);
-  const displaySrc = markedUrl ?? sourceUrl ?? '';
-
-  // The displayed image's src can change after it has already loaded (e.g. once
-  // the baked-AI-badge version becomes available), which resets img.complete.
-  // Track readiness per src so copy/download aren't clickable against a stale image.
-  const isImageReady = loadedSrc !== null && loadedSrc === displaySrc;
+  const markedUrl = useBadgedImage(selectedVersion?.imageUrl);
+  const badgeSwitch = {
+    // Fall back only on failure, without changing the user's preference for other versions.
+    checked: showAiBadge && markedUrl !== null,
+    disabled: !markedUrl,
+    onCheckedChange: setShowAiBadge,
+  };
+  const displaySrc = badgeSwitch.checked ? markedUrl : selectedVersion?.imageUrl;
+  const loadStatus = imageLoad?.src === displaySrc ? imageLoad?.status : undefined;
 
   const { aspectRatio } = useImageAspectRatio();
 
@@ -198,25 +201,38 @@ export default function ImageGenerationChat({
               prompt={selectedVersion.prompt}
               attachedFiles={selectedVersion.attachedFiles}
             >
-              <Image
-                ref={imageRef}
-                src={displaySrc}
-                alt={selectedVersion.prompt}
-                data-testid="generated-image"
-                className="w-full rounded-xl"
-                width={800}
-                height={800}
-                loading="eager"
-                unoptimized
-                crossOrigin="anonymous" // Needed for clipboard copy to work
-                onLoad={() => setLoadedSrc(displaySrc)}
-              />
+              {loadStatus === 'error' && (
+                <ImageGenerationError message={tCommon('image-load-error')} />
+              )}
+              {displaySrc && loadStatus !== 'error' && (
+                <ImageFullscreen
+                  src={displaySrc}
+                  alt={selectedVersion.prompt}
+                  fileId={selectedVersion.imageFileId}
+                  badgeSwitch={badgeSwitch}
+                  className="w-full"
+                >
+                  <Image
+                    ref={imageRef}
+                    src={displaySrc}
+                    alt={selectedVersion.prompt}
+                    data-testid="generated-image"
+                    className="w-full rounded-xl"
+                    width={800}
+                    height={800}
+                    loading="eager"
+                    unoptimized
+                    crossOrigin="anonymous"
+                    onLoad={() => setImageLoad({ src: displaySrc, status: 'loaded' })}
+                    onError={() => setImageLoad({ src: displaySrc, status: 'error' })}
+                  />
+                </ImageFullscreen>
+              )}
               <ImageActionButtons
                 imageRef={imageRef}
                 fileId={selectedVersion.imageFileId}
-                isImageReady={isImageReady}
-                showAiBadge={showAiBadge}
-                onShowAiBadgeChange={setShowAiBadge}
+                isImageReady={loadStatus === 'loaded'}
+                badgeSwitch={badgeSwitch}
               />
             </ImageGenerationResult>
           )}

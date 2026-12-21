@@ -14,7 +14,8 @@ const requiredModelNames: Record<
   auxiliary: 'gpt-4o-mini',
   'strong-auxiliary': 'gpt-5.5',
   'auxiliary-fallback': 'meta-llama/Llama-3.3-70B-Instruct',
-  'default-image': 'gpt-image-1.5',
+  // Chat uses the server default even when Playwright selects a mock on the image generation page.
+  'default-image': process.env.E2E_SUITE ? 'mock-image' : 'gpt-image-1.5',
 };
 
 export async function initializeStaticModelConfigurations() {

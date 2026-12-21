@@ -1,15 +1,28 @@
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { dbGetAllFileIdByConversationId } from '@shared/db/functions/files';
-import JSZip from 'jszip';
+import { getImageModelsWithDefault } from '@shared/image-generation/image-generation-service';
 
 import { expect, test } from '../../fixtures/test';
 import { deleteChat, expectAiActivityStep, regenerateMessage, sendMessage } from '../../utils/chat';
-import { AUTH_FILES, MOCK_LLM_COMMANDS } from '../../utils/const';
+import {
+  displayedImage,
+  readCopiedReply,
+  readDownload,
+  readWordImages,
+} from '../../utils/chat-images';
+import { AUTH_FILES, E2E_FEDERAL_STATE, MOCK_LLM_COMMANDS } from '../../utils/const';
 
 test.use({ storageState: AUTH_FILES.teacher });
+
+test.beforeAll(async () => {
+  const { defaultImageModel } = await getImageModelsWithDefault(E2E_FEDERAL_STATE);
+  expect(
+    defaultImageModel?.name,
+    'Chat image tests require the solid-color mock. Set the default image model to Mock LLM (Image).',
+  ).toBe('mock-image');
+});
 
 async function generateImageInChat(page: Page) {
   await page.goto('/');
@@ -23,15 +36,24 @@ async function generateImageInChat(page: Page) {
 }
 
 test(
-  'shows the generated image and AI activity after reload, then replaces only the edited image on regeneration',
+  'keeps the original label choice on regeneration and resets it on reload',
   { tag: '@smoke' },
   async ({ page }) => {
     const answer = await generateImageInChat(page);
-    await page.reload();
-    await expect(answer.getByRole('img', { name: 'Generiertes Bild' })).toBeVisible({
-      timeout: 30_000,
-    });
-    await expectAiActivityStep(page, 'generate_image', 1);
+    const image = answer.getByRole('img', { name: 'Generiertes Bild' });
+    const trigger = answer.getByRole('button', { name: 'Bild im Vollbild öffnen' });
+    const dialog = page.getByRole('dialog', { name: 'Bild im Vollbild' });
+    const toggle = dialog.getByRole('switch', { name: 'KI-Kennzeichnung' });
+    await image.click();
+    await expect(toggle).toBeChecked();
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await expect(toggle).toBeEnabled();
+    const unmarked = await displayedImage(dialog.getByRole('img', { name: 'Generiertes Bild' }));
+    expect(unmarked.labeled).toBe(false);
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+    expect(await displayedImage(image)).toEqual(unmarked);
 
     const conversationId = path.basename(page.url());
     const getImageIds = async () =>
@@ -46,79 +68,84 @@ test(
       }),
     );
     const editedAnswer = page.getByLabel('assistant message 2');
-    await expect(editedAnswer.getByRole('img', { name: 'Generiertes Bild' })).toBeVisible();
+    const editedImage = editedAnswer.getByRole('img', { name: 'Generiertes Bild' });
+    expect((await displayedImage(editedImage)).labeled).toBe(true);
     const afterEdit = await getImageIds();
     expect(afterEdit).toHaveLength(2);
 
     await regenerateMessage(page);
-    await expect(editedAnswer.getByRole('img', { name: 'Generiertes Bild' })).toBeVisible();
+    expect((await displayedImage(editedImage)).labeled).toBe(true);
+    expect(await displayedImage(image)).toEqual(unmarked);
     const afterRegenerate = await getImageIds();
     expect(afterRegenerate).toHaveLength(2);
     expect(afterRegenerate[0]).toBe(original[0]);
     expect(afterRegenerate[1]).not.toBe(afterEdit[1]);
+
+    await page.reload();
+    await expectAiActivityStep(page, 'generate_image', 1);
+    expect(await displayedImage(image)).toEqual({ ...unmarked, labeled: true });
+    expect((await displayedImage(editedImage)).labeled).toBe(true);
+    await trigger.press('Enter');
+    await expect(toggle).toBeChecked();
+    await dialog.getByRole('button', { name: 'Schließen' }).click();
     await deleteChat(page, conversationId);
   },
 );
 
-async function readDownload(page: Page, button: Locator) {
-  const downloading = page.waitForEvent('download');
-  await button.click();
-  const download = await downloading;
-  return { name: download.suggestedFilename(), bytes: await readFile(await download.path()) };
-}
-
-async function expectWordDownloadWithImage(page: Page, button: Locator) {
-  const { name, bytes } = await readDownload(page, button);
-  expect(name).toMatch(/\.docx$/);
-
-  const zip = await JSZip.loadAsync(bytes);
-  expect(zip.file(/^word\/media\/[^/]+\.png$/)).toHaveLength(1);
-  expect(await zip.file('word/document.xml')?.async('text')).toContain('<w:drawing>');
-}
-
 test(
-  'copies the image as HTML and only the surrounding text as plain text',
+  'applies each AI label to repeated images in the chat, copied reply and both Word downloads',
   { tag: '@smoke' },
-  async ({ page, context, browserName }) => {
-    test.skip(browserName === 'firefox', 'Playwright cannot grant clipboard-read in Firefox');
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    const answer = await generateImageInChat(page);
-
-    await answer.getByTestId('copy-to-clipboard').click();
-    await expect
-      .poll(() =>
-        page.evaluate(async () => {
-          const [item] = await navigator.clipboard.read();
-          if (!item?.types.includes('text/html')) return null;
-          const html = await (await item.getType('text/html')).text();
-          const plain = await (await item.getType('text/plain')).text();
-          const document = new DOMParser().parseFromString(html, 'text/html');
-          return {
-            embeddedImages: document.querySelectorAll('img[src^="data:image/png;base64,"]').length,
-            plain: plain.replace(/\s+/g, ' ').trim(),
-          };
-        }),
-      )
-      .toEqual({ embeddedImages: 1, plain: 'Hier ist das Bild. Soll ich etwas ändern?' });
-
-    await deleteChat(page, path.basename(page.url()));
-  },
-);
-
-test(
-  'embeds the image in both the message and the conversation Word download',
-  { tag: '@smoke' },
-  async ({ page }) => {
-    const answer = await generateImageInChat(page);
-    await expectWordDownloadWithImage(
+  async ({ page, browserName }) => {
+    const first = await generateImageInChat(page);
+    const conversationId = path.basename(page.url());
+    await sendMessage(page, MOCK_LLM_COMMANDS.CALL_TOOL('generate_image', { prompt: 'Ein See' }));
+    const second = page.getByLabel('assistant message 2');
+    const files = await dbGetAllFileIdByConversationId(conversationId);
+    expect(files).toHaveLength(2);
+    // The mock model echoes Markdown, so the third reply can compare the same two files.
+    await sendMessage(
       page,
-      answer.getByRole('button', { name: 'Nachricht als Word-Datei herunterladen' }),
+      `Vergleich\n\n![Wald](attachment://${files[0]!.id})\n\n![See](attachment://${files[1]!.id})\n\nEnde`,
     );
-    await expectWordDownloadWithImage(
-      page,
-      page.getByRole('button', { name: 'Konversation herunterladen', exact: true }),
-    );
-    await deleteChat(page, path.basename(page.url()));
+    const comparison = page.getByLabel('assistant message 3');
+    const original = first.getByRole('img', { name: 'Generiertes Bild' });
+    const forestImage = await displayedImage(original);
+    const lakeImage = await displayedImage(second.getByRole('img', { name: 'Generiertes Bild' }));
+    expect(forestImage.labeled).toBe(true);
+    expect(lakeImage.labeled).toBe(true);
+    const dialog = page.getByRole('dialog', { name: 'Bild im Vollbild' });
+    const toggle = dialog.getByRole('switch', { name: 'KI-Kennzeichnung' });
+    const replyWord = comparison.getByRole('button', {
+      name: 'Nachricht als Word-Datei herunterladen',
+    });
+    const chatWord = page.getByRole('button', { name: 'Konversation herunterladen', exact: true });
+
+    for (const labeled of [false, true]) {
+      await comparison.getByRole('img', { name: 'Wald' }).click();
+      await expect(toggle).toBeChecked({ checked: !labeled });
+      await toggle.click();
+      await expect(toggle).toBeChecked({ checked: labeled });
+      await page.keyboard.press('Escape');
+      const expected = { ...forestImage, labeled };
+      expect(await displayedImage(original)).toEqual(expected);
+      expect(await displayedImage(comparison.getByRole('img', { name: 'Wald' }))).toEqual(expected);
+      expect(await displayedImage(comparison.getByRole('img', { name: 'See' }))).toEqual(lakeImage);
+
+      // Playwright cannot grant clipboard-read in Firefox.
+      if (browserName !== 'firefox') {
+        await comparison.getByTestId('copy-to-clipboard').click();
+        await expect(async () => {
+          expect(await readCopiedReply(page)).toEqual({
+            images: [expected, lakeImage],
+            plain: 'Vergleich Ende',
+          });
+        }).toPass({ timeout: 5_000 });
+      }
+      const pair = [expected, lakeImage];
+      expect(await readWordImages(replyWord)).toEqual(pair);
+      expect(await readWordImages(chatWord)).toEqual([...pair, ...pair]);
+    }
+    await deleteChat(page, conversationId);
   },
 );
 
@@ -127,7 +154,14 @@ for (const format of ['docx', 'pdf'] as const) {
     `embeds a stored chat image in a generated ${format} on the next turn`,
     { tag: '@smoke' },
     async ({ page }) => {
-      await generateImageInChat(page);
+      const answer = await generateImageInChat(page);
+      if (format === 'docx') {
+        await answer.getByRole('button', { name: 'Bild im Vollbild öffnen' }).click();
+        const toggle = page.getByRole('switch', { name: 'KI-Kennzeichnung' });
+        await toggle.click();
+        await expect(toggle).not.toBeChecked();
+        await page.keyboard.press('Escape');
+      }
       const conversationId = path.basename(page.url());
       const files = await dbGetAllFileIdByConversationId(conversationId);
       expect(files).toMatchObject([{ metadata: { generatedImage: true } }]);
@@ -144,9 +178,9 @@ for (const format of ['docx', 'pdf'] as const) {
       const name = `Bildtest.${format}`;
       const button = page.getByRole('button', { name: `${name} herunterladen` });
       if (format === 'docx') {
-        await expectWordDownloadWithImage(page, button);
+        expect(await readWordImages(button)).toMatchObject([{ labeled: true }]);
       } else {
-        const download = await readDownload(page, button);
+        const download = await readDownload(button);
         expect(download.name).toBe(name);
         const pdf = download.bytes.toString('latin1');
         expect(pdf).toMatch(/^%PDF-/);

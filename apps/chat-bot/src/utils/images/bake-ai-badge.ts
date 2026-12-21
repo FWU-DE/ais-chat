@@ -1,14 +1,14 @@
 import { canvasToBlob, drawImageToCanvas } from '@shared/utils/canvas';
 
-import aiBadge from '@/assets/ai-badge.png';
+import aiBadgeUrl from '@/assets/ai-badge.svg?url';
 
-const AI_BADGE_SIZE_PX = 56;
-const AI_BADGE_PADDING_PX = 28;
+const AI_BADGE_SIZE_PX = 64;
+const AI_BADGE_PADDING_PX = 24;
 
 export async function bakeAiBadge(sourceUrl: string): Promise<Blob> {
   const [sourceImage, badgeImage] = await Promise.all([
     loadImage(sourceUrl),
-    loadImage(aiBadge.src),
+    loadImage(aiBadgeUrl),
   ]);
   const { canvas, context } = drawImageToCanvas(sourceImage);
   context.drawImage(

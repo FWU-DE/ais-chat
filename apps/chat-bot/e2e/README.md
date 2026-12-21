@@ -15,6 +15,12 @@ configured when seeding so the mock provider key is synced.
 For local Docker Compose runs, leave `LLM_MOCK_BASE_URL` unset or set it to `http://mock-llm:6556`;
 the URL must be reachable from the Bifrost container, not from the host.
 
+Chat image tests use the solid-color images from `mock-image` to detect the AI label. Chat uses the
+server's default image model independently of the image generation page's model picker. To initialize
+a fresh local test database with the same default as CI, run `E2E_SUITE=smoke pnpm db:seed`.
+Seeding preserves existing model assignments. For an existing test database, select **Mock LLM (Image)**
+as the default image model in the admin app.
+
 ### Starting the mock LLM locally
 
 Use the local Docker Compose setup which includes the mock server.

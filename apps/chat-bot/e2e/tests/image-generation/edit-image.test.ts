@@ -36,44 +36,23 @@ test(
 
     await expect(page.getByText('Verwendete Anhänge')).toBeVisible();
 
-    const loadingAnimation = page.getByAltText('Ladeanimation');
-
-    try {
-      await loadingAnimation.waitFor({ state: 'detached', timeout: 20000 });
-    } catch {
-      const errorMessage = page.getByText('Ein Fehler ist aufgetreten');
-      const hasError = await errorMessage.isVisible().catch(() => false);
-      if (hasError) {
-        throw new Error('Image editing failed: error message appeared');
-      }
-    }
-
-    // Verify the generated image is displayed
     const generatedImage = page.getByTestId('generated-image');
-    await expect(generatedImage).toBeVisible({ timeout: 5000 });
-    await expect(generatedImage).toHaveAttribute('src', /.+/);
-    await expect(async () => {
-      const naturalWidth = await generatedImage.evaluate(
-        (img: HTMLImageElement) => img.naturalWidth,
-      );
-      expect(naturalWidth).toBeGreaterThan(0);
-    }).toPass();
-
-    await expect(page.getByText('Verwendete Anhänge')).toBeVisible();
+    await expect(generatedImage).toBeVisible({ timeout: 30_000 });
+    await page.getByAltText('sample.jpg').click();
+    const dialog = page.getByRole('dialog', { name: 'Bild im Vollbild' });
+    await expect(dialog.getByRole('button', { name: 'Bild kopieren' })).toBeEnabled();
+    await expect(dialog.getByRole('switch')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Schließen' }).click();
 
     await page.getByTestId('image-prompt-input').fill('Make the generated image brighter');
     await page.getByTestId('image-generate-button').click();
 
-    try {
-      await loadingAnimation.waitFor({ state: 'detached', timeout: 20000 });
-    } catch {
-      const errorMessage = page.getByText('Ein Fehler ist aufgetreten');
-      if (await errorMessage.isVisible().catch(() => false)) {
-        throw new Error('Second image edit failed: error message appeared');
-      }
-      throw new Error('Second image edit did not finish within 20 seconds');
-    }
-    await expect(page.getByTestId('image-version-select')).toBeVisible();
+    await expect(page.getByTestId('image-version-select')).toBeVisible({ timeout: 30_000 });
+    // A previous result used as input has the same actions as an upload.
+    await page.getByAltText('Generiertes Bild', { exact: true }).click();
+    await expect(dialog.getByRole('button', { name: 'Bild herunterladen' })).toBeEnabled();
+    await expect(dialog.getByRole('switch')).toHaveCount(0);
+    await page.keyboard.press('Escape');
 
     await page.getByTestId('image-version-select').click();
     await expect(page.getByTestId('image-version-option-0')).toBeVisible();
