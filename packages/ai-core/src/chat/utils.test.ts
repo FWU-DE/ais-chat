@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Message } from './types';
-import { toOpenAIResponsesInput } from './utils';
+import { toolParameters } from './tool-parameters';
+import type { Message, ToolDefinition } from './types';
+import { toOpenAIChatTools, toOpenAIResponsesInput, toOpenAITools } from './utils';
 
 describe('toOpenAIResponsesInput', () => {
   it('converts simple text messages', () => {
@@ -62,5 +63,27 @@ describe('toOpenAIResponsesInput', () => {
     const messages: Message[] = [{ role: 'user', content: '' }];
 
     expect(toOpenAIResponsesInput(messages)).toEqual([{ role: 'user', content: '' }]);
+  });
+});
+
+describe('tool strict mode', () => {
+  const tools: ToolDefinition[] = [
+    { name: 'built_in', description: 'Built-in', parameters: toolParameters({}) },
+    {
+      name: 'external',
+      description: 'Client-defined',
+      parameters: { type: 'object', properties: { city: { type: 'string' } } },
+      strict: false,
+    },
+  ];
+
+  it('keeps built-in tools strict and respects the strict flag of external tools', () => {
+    expect(toOpenAITools(tools)?.map((tool) => tool.type === 'function' && tool.strict)).toEqual([
+      true,
+      false,
+    ]);
+    expect(
+      toOpenAIChatTools(tools)?.map((tool) => tool.type === 'function' && tool.function.strict),
+    ).toEqual([true, false]);
   });
 });
