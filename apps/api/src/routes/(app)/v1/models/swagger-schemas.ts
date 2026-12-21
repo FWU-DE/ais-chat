@@ -11,12 +11,49 @@ const llmModelPriceMetadataJsonSchema = z.toJSONSchema(z.union(llmModelPriceMeta
   unrepresentable: 'any',
 });
 
+type ModelArraySchema = {
+  type: 'array';
+  description: string;
+  items: { type: 'object'; properties: Record<string, unknown> };
+};
+
+/** Documents both the default array and the OpenAI model list returned for `X-API-Format: openai`. */
+function withOpenAIModelList({ type, description, items }: ModelArraySchema) {
+  return {
+    description,
+    oneOf: [
+      { type, items },
+      {
+        type: 'object',
+        description: 'OpenAI model list, returned with the header `X-API-Format: openai`',
+        properties: {
+          object: { type: 'string', enum: ['list'] },
+          data: {
+            type: 'array',
+            items: {
+              ...items,
+              properties: {
+                ...items.properties,
+                id: { type: 'string', description: 'The model name, as used in requests' },
+                object: { type: 'string', enum: ['model'] },
+                created: { type: 'number', description: 'Unix timestamp in seconds' },
+                owned_by: { type: 'string' },
+              },
+            },
+          },
+        },
+        required: ['object', 'data'],
+      },
+    ],
+  };
+}
+
 export const modelRequestSwaggerSchema: FastifySchema = {
   response: {
-    200: {
+    200: withOpenAIModelList({
       type: 'array',
       description:
-        'Default response. With the header `X-API-Format: openai`, the models are returned as an OpenAI model list instead: `{ object: "list", data }`, where each model also has `id` (the model name, as used in requests), `object: "model"`, `created` (Unix seconds) and `owned_by`.',
+        'An array of models by default, or an OpenAI model list with the header `X-API-Format: openai`.',
       items: {
         type: 'object',
         properties: {
@@ -47,7 +84,7 @@ export const modelRequestSwaggerSchema: FastifySchema = {
           },
         },
       },
-    },
+    }),
     ...SWAGGER_DEFAULT_RESPONSES_SCHEMA,
   },
   headers: {
