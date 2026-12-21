@@ -363,6 +363,27 @@ test.describe('POST /v1/chat/completions', () => {
       expect(body.choices[0].message.tool_calls[0].function.name).toBe('get_weather');
     });
 
+    test('rejects a forced tool choice without a matching tool', async ({ request }) => {
+      const messages = [{ role: 'user', content: 'Hello' }];
+
+      const required = await request.post('/v1/chat/completions', {
+        headers: authorizationHeader,
+        data: { model: 'mock-echo-1', messages, tool_choice: 'required' },
+      });
+      const unknownFunction = await request.post('/v1/chat/completions', {
+        headers: authorizationHeader,
+        data: {
+          model: 'mock-echo-1',
+          messages,
+          tools: [{ type: 'function', function: { name: 'get_weather' } }],
+          tool_choice: { type: 'function', function: { name: 'get_time' } },
+        },
+      });
+
+      expect(required.status()).toBe(400);
+      expect(unknownFunction.status()).toBe(400);
+    });
+
     test('streams the usage in a last chunk when include_usage is set', async ({ request }) => {
       const textModel = await getModel(request, 'mock-echo-1');
 

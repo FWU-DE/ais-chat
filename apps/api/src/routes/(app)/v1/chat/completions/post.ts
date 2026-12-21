@@ -85,26 +85,47 @@ const responseFormatSchema = z.discriminatedUnion('type', [
   }),
 ]);
 
-const completionRequestSchema = z.object({
-  model: z.string(),
-  messages: z.array(messageSchema),
-  max_tokens: z.number().optional().nullable(),
-  max_completion_tokens: z.number().optional().nullable(),
-  temperature: z.coerce.number().optional(),
-  top_p: z.number().optional().nullable(),
-  stream: z.boolean().optional(),
-  stream_options: z.object({ include_usage: z.boolean().optional() }).optional().nullable(),
-  tools: z.array(toolSchema).optional(),
-  tool_choice: toolChoiceSchema.optional(),
-  parallel_tool_calls: z.boolean().optional(),
-  response_format: responseFormatSchema.optional(),
-  // Accepted for compatibility with OpenAI clients, but not supported by the Responses API
-  stop: z
-    .union([z.string(), z.array(z.string())])
-    .optional()
-    .nullable(),
-  seed: z.number().int().optional().nullable(),
-});
+const completionRequestSchema = z
+  .object({
+    model: z.string(),
+    messages: z.array(messageSchema),
+    max_tokens: z.number().optional().nullable(),
+    max_completion_tokens: z.number().optional().nullable(),
+    temperature: z.coerce.number().optional(),
+    top_p: z.number().optional().nullable(),
+    stream: z.boolean().optional(),
+    stream_options: z.object({ include_usage: z.boolean().optional() }).optional().nullable(),
+    tools: z.array(toolSchema).optional(),
+    tool_choice: toolChoiceSchema.optional(),
+    parallel_tool_calls: z.boolean().optional(),
+    response_format: responseFormatSchema.optional(),
+    // Accepted for compatibility with OpenAI clients, but not supported by the Responses API
+    stop: z
+      .union([z.string(), z.array(z.string())])
+      .optional()
+      .nullable(),
+    seed: z.number().int().optional().nullable(),
+  })
+  .superRefine(({ tools, tool_choice }, ctx) => {
+    // As in the OpenAI API: a forced tool choice must not be dropped silently without tools
+    if (tool_choice === 'required' && !tools?.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['tool_choice'],
+        message: "tool_choice 'required' needs at least one tool in tools",
+      });
+    }
+    if (
+      typeof tool_choice === 'object' &&
+      !tools?.some(({ function: fn }) => fn.name === tool_choice.function.name)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['tool_choice'],
+        message: `tool_choice names the function '${tool_choice.function.name}', which is not in tools`,
+      });
+    }
+  });
 
 export type CompletionRequest = z.infer<typeof completionRequestSchema>;
 
