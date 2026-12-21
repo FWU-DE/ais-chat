@@ -81,7 +81,8 @@ export async function chatCompletion(
           refusal: null,
           ...(toolCalls.length > 0 ? { tool_calls: toolCalls.map(toOpenAIToolCall) } : {}),
         },
-        finish_reason: toolCalls.length > 0 ? 'tool_calls' : (finishReason ?? 'stop'),
+        // A cut-off answer may contain incomplete tool calls, so `length` takes precedence
+        finish_reason: finishReason ?? (toolCalls.length > 0 ? 'tool_calls' : 'stop'),
         logprobs: null,
       },
     ],
@@ -105,6 +106,7 @@ export async function chatCompletionStream(
   const encoder = new TextEncoder();
   const id = `chatcmpl-${crypto.randomUUID()}`;
   const created = Math.floor(Date.now() / 1000);
+  let cancelled = false;
 
   return new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -155,7 +157,7 @@ export async function chatCompletionStream(
             {
               index: 0,
               delta: {},
-              finish_reason: toolCallCount > 0 ? 'tool_calls' : (finishReason ?? 'stop'),
+              finish_reason: finishReason ?? (toolCallCount > 0 ? 'tool_calls' : 'stop'),
             },
           ],
         };
@@ -174,6 +176,9 @@ export async function chatCompletionStream(
         }
         controller.close();
       } catch (error) {
+        // Enqueueing into a cancelled stream throws, so there is nobody left to report to
+        if (cancelled) return;
+
         const isContentFilter = ResponsibleAIError.is(error);
         const errorMessage = error instanceof Error ? error.message : 'Unknown error';
 
@@ -217,7 +222,15 @@ export async function chatCompletionStream(
 
         controller.enqueue(encoder.encode('data: ' + JSON.stringify(errorChunk) + '\n\n'));
         controller.close();
+      } finally {
+        // Closes the upstream provider stream when the loop ended early
+        await events.return(undefined);
       }
+    },
+    cancel() {
+      cancelled = true;
+      // Not awaited: an async generator only returns once its pending `next()` has settled
+      events.return(undefined).catch(() => undefined);
     },
   });
 }
