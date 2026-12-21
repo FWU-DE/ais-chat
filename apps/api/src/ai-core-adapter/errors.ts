@@ -4,6 +4,7 @@ import {
   ApiKeyUnusableError,
   InvalidModelError,
   InvalidSpeechVoiceError,
+  ProviderBadRequestError,
   ProviderConfigurationError,
   ProviderRateLimitExceededError,
   ResponsibleAIError,
@@ -49,6 +50,14 @@ export function handleAiCoreError(reply: FastifyReply, error: unknown): boolean 
   if (ResponsibleAIError.is(error)) {
     reply.status(400).send({
       error: 'Die Anfrage wurde wegen unangemessener Inhalte automatisch blockiert.',
+    });
+    return true;
+  }
+
+  if (ProviderBadRequestError.is(error)) {
+    reply.status(400).send({
+      error: 'The provider rejected the request',
+      details: error.message,
     });
     return true;
   }

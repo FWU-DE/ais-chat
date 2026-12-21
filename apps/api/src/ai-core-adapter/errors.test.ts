@@ -20,6 +20,9 @@ vi.mock('@ais-chat/ai-core/errors', () => ({
   ResponsibleAIError: {
     is: (e: unknown) => e instanceof Error && e.message === 'ResponsibleAI',
   },
+  ProviderBadRequestError: {
+    is: (e: unknown) => e instanceof Error && e.message === 'ProviderBadRequest',
+  },
   ProviderConfigurationError: {
     is: (e: unknown) => e instanceof Error && e.message === 'ProviderConfig',
   },
@@ -92,6 +95,17 @@ describe('handleAiCoreError', () => {
     const handled = handleAiCoreError(reply as never, new Error('ResponsibleAI'));
     expect(handled).toBe(true);
     expect(reply.statusCode).toBe(400);
+  });
+
+  it('handles ProviderBadRequestError with 400 and the provider message', () => {
+    const reply = createMockReply();
+    const handled = handleAiCoreError(reply as never, new Error('ProviderBadRequest'));
+    expect(handled).toBe(true);
+    expect(reply.statusCode).toBe(400);
+    expect(reply.body).toEqual({
+      error: 'The provider rejected the request',
+      details: 'ProviderBadRequest',
+    });
   });
 
   it('handles ProviderConfigurationError with 500', () => {

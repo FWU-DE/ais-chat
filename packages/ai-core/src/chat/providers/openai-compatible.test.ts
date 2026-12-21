@@ -312,4 +312,76 @@ describe('streamOpenAICompatibleAgenticResponse', () => {
 
     await expect(generator.next()).rejects.toThrow('upstream exploded');
   });
+
+  describe('generation options', () => {
+    const usage = { input_tokens: 1, output_tokens: 2, total_tokens: 3 };
+
+    it('maps response format, tool choice and sampling options to the Responses API', async () => {
+      const create = vi.fn().mockReturnValue(
+        mockResponseWithHeaders({
+          [Symbol.asyncIterator]: async function* () {
+            yield { type: 'response.completed', response: { usage } };
+          },
+        }),
+      );
+      const client = { responses: { create } } as unknown as OpenAI;
+      const responseFormat = {
+        type: 'json_schema' as const,
+        name: 'answer',
+        schema: { type: 'object', properties: { city: { type: 'string' } } },
+        strict: true,
+      };
+
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      for await (const _event of streamOpenAICompatibleAgenticResponse({
+        client,
+        messages: [{ role: 'user', content: 'Hi' }],
+        modelName: 'test-model',
+        providerName: 'Test',
+        topP: 0.5,
+        toolChoice: { type: 'function', name: 'get_weather' },
+        parallelToolCalls: false,
+        responseFormat,
+        additionalParameters: { text: { verbosity: 'low' } },
+      })) {
+        // drain
+      }
+
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          top_p: 0.5,
+          tool_choice: { type: 'function', name: 'get_weather' },
+          parallel_tool_calls: false,
+          text: { verbosity: 'low', format: responseFormat },
+        }),
+        expect.anything(),
+      );
+    });
+
+    it.each([
+      ['max_output_tokens', 'length'],
+      ['content_filter', 'content_filter'],
+    ] as const)('reports an incomplete response (%s) as %s', async (reason, finishReason) => {
+      const client = createClient([
+        { type: 'response.output_text.delta', delta: 'Hel' },
+        { type: 'response.incomplete', response: { usage, incomplete_details: { reason } } },
+      ]);
+
+      const events = [];
+      for await (const event of streamOpenAICompatibleAgenticResponse({
+        client,
+        messages: [{ role: 'user', content: 'Hi' }],
+        modelName: 'test-model',
+        providerName: 'Test',
+      })) {
+        events.push(event);
+      }
+
+      expect(events.at(-1)).toEqual({
+        type: 'finish',
+        usage: { promptTokens: 1, completionTokens: 2, totalTokens: 3 },
+        finishReason,
+      });
+    });
+  });
 });

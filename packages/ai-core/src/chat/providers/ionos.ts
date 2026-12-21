@@ -124,7 +124,10 @@ export function constructIonosAgenticStreamFn(model: AiModel): AgenticStreamFn {
         max_tokens: maxTokens,
         temperature,
         tools: toOpenAIChatTools(tools),
-        tool_choice: toolChoice,
+        tool_choice:
+          typeof toolChoice === 'object'
+            ? { type: 'function', function: { name: toolChoice.name } }
+            : toolChoice,
       },
       { signal: abortSignal },
     );

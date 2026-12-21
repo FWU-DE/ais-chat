@@ -9,16 +9,19 @@ import { chatCompletion, chatCompletionStream } from './chat';
 const mocks = vi.hoisted(() => ({
   checkInputSafety: vi.fn(),
   generateAgenticStreamByNameWithBilling: vi.fn(),
-  generateTextByNameWithBilling: vi.fn(),
-  generateTextStreamByNameWithBilling: vi.fn(),
 }));
 
 vi.mock('@ais-chat/ai-core', () => ({
   checkInputSafety: mocks.checkInputSafety,
   generateAgenticStreamByNameWithBilling: mocks.generateAgenticStreamByNameWithBilling,
-  generateTextByNameWithBilling: mocks.generateTextByNameWithBilling,
-  generateTextStreamByNameWithBilling: mocks.generateTextStreamByNameWithBilling,
 }));
+
+/** ai-core streams are async generators. */
+async function* streamOf(events: unknown[]) {
+  for (const event of events) {
+    yield await Promise.resolve(event);
+  }
+}
 
 describe('chat safety integration', () => {
   const model = { name: 'test-model' };
@@ -28,17 +31,14 @@ describe('chat safety integration', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.checkInputSafety.mockResolvedValue(undefined);
-    mocks.generateTextByNameWithBilling.mockResolvedValue({
+    mocks.generateAgenticStreamByNameWithBilling.mockResolvedValue({
       model,
-      text: 'A safe answer',
-      usage,
-    });
-    mocks.generateTextStreamByNameWithBilling.mockResolvedValue({
-      model,
-      stream: (function* () {
-        yield 'A ';
-        yield 'safe answer';
-      })(),
+      stream: streamOf([
+        { type: 'text', delta: 'A ' },
+        { type: 'reasoning_summary', delta: 'Thinking' },
+        { type: 'text', delta: 'safe answer' },
+        { type: 'finish', usage },
+      ]),
     });
   });
 
@@ -59,13 +59,16 @@ describe('chat safety integration', () => {
       [{ role: 'user', content: 'Hello', images: undefined }],
       apiKeyId,
     );
-    expect(mocks.generateTextByNameWithBilling).toHaveBeenCalledWith(
+    expect(mocks.generateAgenticStreamByNameWithBilling).toHaveBeenCalledWith(
       'test-model',
       [{ role: 'user', content: 'Hello' }],
       apiKeyId,
       { maxTokens: 20, temperature: 0.4 },
     );
     expect(result.choices[0]?.message.content).toBe('A safe answer');
+    expect(result.choices[0]?.message).not.toHaveProperty('tool_calls');
+    expect(result.choices[0]?.finish_reason).toBe('stop');
+    expect(result.usage).toEqual({ prompt_tokens: 2, completion_tokens: 3, total_tokens: 5 });
   });
 
   it('blocks unsafe non-streaming input before text generation', async () => {
@@ -82,7 +85,7 @@ describe('chat safety integration', () => {
       }),
     ).rejects.toBe(safetyError);
 
-    expect(mocks.generateTextByNameWithBilling).not.toHaveBeenCalled();
+    expect(mocks.generateAgenticStreamByNameWithBilling).not.toHaveBeenCalled();
   });
 
   it('checks streaming input before generating and continues when safe', async () => {
@@ -103,15 +106,16 @@ describe('chat safety integration', () => {
       [{ role: 'user', content: 'Hello', images: undefined }],
       apiKeyId,
     );
-    expect(mocks.generateTextStreamByNameWithBilling).toHaveBeenCalledWith(
+    expect(mocks.generateAgenticStreamByNameWithBilling).toHaveBeenCalledWith(
       'test-model',
       [{ role: 'user', content: 'Hello' }],
       apiKeyId,
-      undefined,
       { maxTokens: 20, temperature: 0.4 },
     );
     expect(output).toContain('"content":"A "');
     expect(output).toContain('"content":"safe answer"');
+    expect(output).not.toContain('Thinking');
+    expect(output).toContain('"finish_reason":"stop"');
   });
 
   it('blocks unsafe streaming input before text generation', async () => {
@@ -127,7 +131,7 @@ describe('chat safety integration', () => {
       }),
     ).rejects.toThrow('Input was blocked by the safety model');
 
-    expect(mocks.generateTextStreamByNameWithBilling).not.toHaveBeenCalled();
+    expect(mocks.generateAgenticStreamByNameWithBilling).not.toHaveBeenCalled();
   });
 
   it('forwards the full user and assistant context and attachments to the safety check', async () => {
@@ -189,11 +193,11 @@ describe('client-defined tools', () => {
     vi.clearAllMocks();
     mocks.generateAgenticStreamByNameWithBilling.mockResolvedValue({
       model,
-      stream: (function* () {
-        yield { type: 'text', delta: 'Checking.' };
-        yield { type: 'tool_call', call: toolCall };
-        yield { type: 'finish', usage };
-      })(),
+      stream: streamOf([
+        { type: 'text', delta: 'Checking.' },
+        { type: 'tool_call', call: toolCall },
+        { type: 'finish', usage },
+      ]),
     });
   });
 
@@ -206,7 +210,6 @@ describe('client-defined tools', () => {
       toolChoice: 'auto',
     });
 
-    expect(mocks.generateTextByNameWithBilling).not.toHaveBeenCalled();
     expect(mocks.generateAgenticStreamByNameWithBilling).toHaveBeenCalledWith(
       'test-model',
       [{ role: 'user', content: 'Weather in Munich?' }],
@@ -316,12 +319,128 @@ describe('client-defined tools', () => {
     ]);
   });
 
-  it('uses the plain text generation when the tool list is empty', async () => {
-    mocks.generateTextByNameWithBilling.mockResolvedValue({ model, text: 'Hi', usage });
+  it('sends no tools when the tool list is empty', async () => {
+    await chatCompletion({
+      modelName: 'test-model',
+      messages,
+      apiKeyId,
+      tools: [],
+      toolChoice: 'required',
+    });
 
-    const result = await chatCompletion({ modelName: 'test-model', messages, apiKeyId, tools: [] });
+    expect(mocks.generateAgenticStreamByNameWithBilling.mock.calls[0]?.[3]).toEqual({
+      maxTokens: undefined,
+      temperature: undefined,
+    });
+  });
+});
 
-    expect(mocks.generateAgenticStreamByNameWithBilling).not.toHaveBeenCalled();
-    expect(result.choices[0]?.finish_reason).toBe('stop');
+describe('OpenAI compatibility options', () => {
+  const model = { name: 'test-model' };
+  const usage = { promptTokens: 2, completionTokens: 3, totalTokens: 5 };
+  const apiKeyId = 'api-key-id';
+  const messages: ChatCompletionMessageParam[] = [{ role: 'user', content: 'Hello' }];
+
+  function mockStream(events: unknown[]) {
+    mocks.generateAgenticStreamByNameWithBilling.mockResolvedValue({
+      model,
+      stream: streamOf(events),
+    });
+  }
+
+  async function readStream(stream: ReadableStream<Uint8Array>) {
+    return new TextDecoder().decode(await new Response(stream).arrayBuffer());
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockStream([
+      { type: 'text', delta: '{"city":"Munich"}' },
+      { type: 'finish', usage },
+    ]);
+  });
+
+  it('maps response format, named tool choice and sampling options to ai-core', async () => {
+    await chatCompletion({
+      modelName: 'test-model',
+      messages,
+      apiKeyId,
+      topP: 0.5,
+      tools: [{ type: 'function', function: { name: 'get_weather' } }],
+      toolChoice: { type: 'function', function: { name: 'get_weather' } },
+      parallelToolCalls: false,
+      responseFormat: {
+        type: 'json_schema',
+        json_schema: { name: 'answer', schema: { type: 'object' }, strict: true },
+      },
+    });
+
+    expect(mocks.generateAgenticStreamByNameWithBilling.mock.calls[0]?.[3]).toMatchObject({
+      topP: 0.5,
+      toolChoice: { type: 'function', name: 'get_weather' },
+      parallelToolCalls: false,
+      responseFormat: {
+        type: 'json_schema',
+        name: 'answer',
+        schema: { type: 'object' },
+        strict: true,
+      },
+    });
+  });
+
+  it('reports a truncated answer with finish_reason length', async () => {
+    mockStream([
+      { type: 'text', delta: 'Hel' },
+      { type: 'finish', usage, finishReason: 'length' },
+    ]);
+
+    const result = await chatCompletion({ modelName: 'test-model', messages, apiKeyId });
+
+    expect(result.choices[0]?.finish_reason).toBe('length');
+  });
+
+  it('sends the usage in a final chunk only when include_usage is set', async () => {
+    const withUsage = await readStream(
+      await chatCompletionStream({
+        modelName: 'test-model',
+        messages,
+        apiKeyId,
+        includeUsage: true,
+      }),
+    );
+    mockStream([
+      { type: 'text', delta: 'Hi' },
+      { type: 'finish', usage },
+    ]);
+    const withoutUsage = await readStream(
+      await chatCompletionStream({ modelName: 'test-model', messages, apiKeyId }),
+    );
+
+    const lastChunk = JSON.parse(
+      withUsage
+        .trim()
+        .split('\n\n')
+        .at(-1)!
+        .replace(/^data: /, ''),
+    );
+    expect(lastChunk).toMatchObject({
+      choices: [],
+      usage: { prompt_tokens: 2, completion_tokens: 3, total_tokens: 5 },
+    });
+    expect(withoutUsage).not.toContain('"usage"');
+  });
+
+  it('throws errors raised before the first event instead of streaming them', async () => {
+    mocks.generateAgenticStreamByNameWithBilling.mockResolvedValue({
+      model,
+      // eslint-disable-next-line require-yield
+      stream: (async function* () {
+        await Promise.reject(new Error('Provider rejected the request'));
+      })(),
+    });
+
+    await expect(
+      chatCompletionStream({ modelName: 'test-model', messages, apiKeyId }),
+    ).rejects.toThrow('Provider rejected the request');
   });
 });
