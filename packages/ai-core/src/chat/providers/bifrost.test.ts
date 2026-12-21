@@ -105,7 +105,10 @@ describe('Bifrost chat provider', () => {
     expect(result.isIncomplete).toBe(expected);
   });
 
-  it('uses the Responses API with a bare logical model name', async () => {
+  it.each([
+    ['gpt-5', 'gpt-5'],
+    ['anthropic/claude-3-5-sonnet', 'claude-3-5-sonnet'],
+  ])('uses the Responses API with logical model name %s', async (modelName, gatewayName) => {
     responsesCreateMock.mockReturnValue(
       mockResponseWithHeaders({
         output: [
@@ -119,6 +122,7 @@ describe('Bifrost chat provider', () => {
     );
 
     const model = createBifrostModel();
+    model.name = modelName;
     const generateText = constructBifrostTextGenerationFn(model);
 
     const result = await generateText({
@@ -135,7 +139,7 @@ describe('Bifrost chat provider', () => {
     });
     expect(responsesCreateMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: 'gpt-5',
+        model: gatewayName,
         stream: false,
         max_output_tokens: 128,
         reasoning: { effort: 'low' },

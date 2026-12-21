@@ -223,6 +223,7 @@ describe('constructBifrostImageGenerationFn', () => {
 
     expect(generateMock).toHaveBeenCalledWith(
       expect.objectContaining({ model: 'org/image-model' }),
+      { signal: undefined },
     );
   });
 
