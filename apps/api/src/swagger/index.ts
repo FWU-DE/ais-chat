@@ -10,7 +10,7 @@ export async function initSwagger(fastify: FastifyInstance) {
       openapi: '3.0.0',
       info: {
         title: `${API_NAME} API Documentation`,
-        description: `${API_NAME} API Swagger Documentation.`,
+        description: `${API_NAME} API Swagger Documentation.\n\nSend the header \`X-API-Format: openai\` to get responses in the exact OpenAI format, as expected by OpenAI SDKs: errors as \`{ "error": { "message", "type", "code", "param" } }\` and \`GET /v1/models\` as \`{ "object": "list", "data": [...] }\`. Without the header, the existing format is kept.`,
         version: '0.1.0',
       },
       servers: [

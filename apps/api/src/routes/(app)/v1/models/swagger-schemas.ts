@@ -15,7 +15,8 @@ export const modelRequestSwaggerSchema: FastifySchema = {
   response: {
     200: {
       type: 'array',
-      description: 'Default response',
+      description:
+        'Default response. With the header `X-API-Format: openai`, the models are returned as an OpenAI model list instead: `{ object: "list", data }`, where each model also has `id` (the model name, as used in requests), `object: "model"`, `created` (Unix seconds) and `owned_by`.',
       items: {
         type: 'object',
         properties: {
@@ -48,6 +49,16 @@ export const modelRequestSwaggerSchema: FastifySchema = {
       },
     },
     ...SWAGGER_DEFAULT_RESPONSES_SCHEMA,
+  },
+  headers: {
+    type: 'object',
+    properties: {
+      'x-api-format': {
+        type: 'string',
+        enum: ['openai'],
+        description: 'Returns the OpenAI model list format',
+      },
+    },
   },
   summary: 'List models for the current api key and project',
   description:
