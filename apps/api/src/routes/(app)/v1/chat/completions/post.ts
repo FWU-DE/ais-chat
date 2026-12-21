@@ -131,6 +131,11 @@ export async function handler(request: FastifyRequest, reply: FastifyReply): Pro
   const safetyModel = (await dbGetModelsByApiKeyId({ apiKeyId: apiKey.id })).find(
     (model) => model.priceMetadata.type === 'safety',
   );
+  // Stops the upstream generation when the client disconnects before the response is complete
+  const abortController = new AbortController();
+  reply.raw.on('close', () => {
+    if (!reply.raw.writableFinished) abortController.abort();
+  });
   if (body.stream) {
     try {
       const stream = await chatCompletionStream({
@@ -143,6 +148,7 @@ export async function handler(request: FastifyRequest, reply: FastifyReply): Pro
         tools: body.tools,
         toolChoice: body.tool_choice,
         ...getExtendedOptions(body),
+        abortSignal: abortController.signal,
       });
 
       reply.raw.writeHead(200, {
@@ -160,8 +166,8 @@ export async function handler(request: FastifyRequest, reply: FastifyReply): Pro
           if (done) {
             break;
           }
-          const chunkString = new TextDecoder().decode(value);
-          reply.raw.write(chunkString);
+          // Keeps draining after a disconnect, so the usage reported after the abort is billed
+          if (!reply.raw.destroyed) reply.raw.write(value);
         }
       }
 
@@ -170,9 +176,9 @@ export async function handler(request: FastifyRequest, reply: FastifyReply): Pro
           reply.log.error(error, 'Error processing stream');
         })
         .finally(() => {
+          if (reply.raw.destroyed) return;
           reply.raw.write('data: [DONE]\n\n');
           reply.raw.end();
-          return;
         });
     } catch (error) {
       // Errors thrown before the stream starts (e.g. model not found, quota exceeded)
@@ -196,6 +202,7 @@ export async function handler(request: FastifyRequest, reply: FastifyReply): Pro
         tools: body.tools,
         toolChoice: body.tool_choice,
         ...getExtendedOptions(body),
+        abortSignal: abortController.signal,
       });
 
       reply.status(200).send(response);
