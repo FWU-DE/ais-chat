@@ -48,7 +48,11 @@ export const completionRequestSchemaSwagger = {
                 },
                 // required: ["role", "content"],
               },
-              finish_reason: { type: 'string', enum: ['stop', 'tool_calls', 'content_filter'] },
+              finish_reason: {
+                type: 'string',
+                enum: ['stop', 'length', 'tool_calls', 'content_filter'],
+                description: '`length` if the answer was cut off at max_tokens',
+              },
             },
             // required: ["index", "message", "finish_reason"],
           },
@@ -160,8 +164,34 @@ export const completionRequestSchemaSwagger = {
         },
       },
       max_tokens: { type: 'number', nullable: true },
-      temperature: { type: 'number', default: 1 },
+      max_completion_tokens: {
+        type: 'number',
+        nullable: true,
+        description:
+          'Replaces max_tokens in current OpenAI clients; takes precedence if both are set',
+      },
+      temperature: {
+        type: 'number',
+        default: 1,
+        description: 'Ignored for reasoning models, which do not support sampling parameters',
+      },
+      top_p: {
+        type: 'number',
+        nullable: true,
+        description: 'Ignored for reasoning models, which do not support sampling parameters',
+      },
       stream: { type: 'boolean' },
+      stream_options: {
+        type: 'object',
+        nullable: true,
+        properties: {
+          include_usage: {
+            type: 'boolean',
+            description:
+              'Sends an additional last chunk with an empty choices array and the token usage',
+          },
+        },
+      },
       tools: {
         type: 'array',
         description:
@@ -194,7 +224,59 @@ export const completionRequestSchemaSwagger = {
           required: ['type', 'function'],
         },
       },
-      tool_choice: { type: 'string', enum: ['auto', 'none', 'required'] },
+      tool_choice: {
+        description:
+          'Whether the model may, must not or must call a tool, or which tool it must call',
+        oneOf: [
+          { type: 'string', enum: ['auto', 'none', 'required'] },
+          {
+            type: 'object',
+            properties: {
+              type: { type: 'string', enum: ['function'] },
+              function: {
+                type: 'object',
+                properties: { name: { type: 'string' } },
+                required: ['name'],
+              },
+            },
+            required: ['type', 'function'],
+          },
+        ],
+      },
+      parallel_tool_calls: {
+        type: 'boolean',
+        description: 'Whether the model may request several tool calls in one response',
+      },
+      response_format: {
+        type: 'object',
+        description:
+          'Forces the answer into a format: `json_object` returns valid JSON, `json_schema` returns JSON matching the given schema (structured outputs)',
+        properties: {
+          type: { type: 'string', enum: ['text', 'json_object', 'json_schema'] },
+          json_schema: {
+            type: 'object',
+            description: 'Required for type json_schema',
+            properties: {
+              name: { type: 'string', pattern: '^[a-zA-Z0-9_-]{1,64}$' },
+              description: { type: 'string' },
+              schema: { type: 'object', additionalProperties: true },
+              strict: { type: 'boolean', nullable: true, default: false },
+            },
+            required: ['name', 'schema'],
+          },
+        },
+        required: ['type'],
+      },
+      stop: {
+        nullable: true,
+        oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
+        description: 'Accepted for compatibility, but ignored',
+      },
+      seed: {
+        type: 'integer',
+        nullable: true,
+        description: 'Accepted for compatibility, but ignored',
+      },
     },
     required: ['model', 'messages'],
     'x-examples': {
@@ -235,6 +317,27 @@ export const completionRequestSchemaSwagger = {
             },
           ],
           tool_choice: 'auto',
+        },
+      },
+      jsonSchema: {
+        summary: 'Structured output',
+        description: 'Chat completion whose answer is JSON matching a schema',
+        value: {
+          model: 'gpt-5-mini',
+          messages: [{ role: 'user', content: 'What is the capital of France?' }],
+          response_format: {
+            type: 'json_schema',
+            json_schema: {
+              name: 'capital',
+              strict: true,
+              schema: {
+                type: 'object',
+                properties: { country: { type: 'string' }, capital: { type: 'string' } },
+                required: ['country', 'capital'],
+                additionalProperties: false,
+              },
+            },
+          },
         },
       },
       imageUrl: {
@@ -332,6 +435,6 @@ export const completionRequestSchemaSwagger = {
   },
   summary: 'Chat completion',
   description:
-    'proxy for openai compatible chat completion the standard is not fully implemented. Supports text input, image input and function calling with client-defined tools. Image input is not supported for all models. If a model does not support image input, the request will fail with a generic 400 error. See examples for usage. example1 generic text usage, exampe 2-4 image usage. Usage is metered by the api key and the associated project. If the budget is exceeds the limit, the request will fail with a 429 error. o3-mini is a reasoning model and does not support max_tokens and temperature due to azure limitations.',
+    'proxy for openai compatible chat completion the standard is not fully implemented. Supports text input, image input, function calling with client-defined tools and structured outputs (response_format). Image input is not supported for all models. If a model does not support image input, the request will fail with a generic 400 error. See examples for usage. example1 generic text usage, exampe 2-4 image usage. Usage is metered by the api key and the associated project. If the budget is exceeds the limit, the request will fail with a 429 error. If the provider rejects the request (e.g. an invalid schema), it fails with a 400 error. o3-mini is a reasoning model and does not support max_tokens and temperature due to azure limitations.',
   security: [{ bearerAuth: [] }],
 };
