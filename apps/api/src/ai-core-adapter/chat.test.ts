@@ -110,7 +110,7 @@ describe('chat safety integration', () => {
       'test-model',
       [{ role: 'user', content: 'Hello' }],
       apiKeyId,
-      { maxTokens: 20, temperature: 0.4 },
+      { maxTokens: 20, temperature: 0.4, abortSignal: expect.any(AbortSignal) },
     );
     expect(output).toContain('"content":"A "');
     expect(output).toContain('"content":"safe answer"');
@@ -448,34 +448,62 @@ describe('OpenAI compatibility options', () => {
     expect(output).not.toContain('"finish_reason":"tool_calls"');
   });
 
-  it('closes the upstream stream when the client cancels', async () => {
-    let releaseSecondEvent = () => {};
-    const secondEventReleased = new Promise<void>((resolve) => {
-      releaseSecondEvent = resolve;
-    });
-    let upstreamClosed = false;
-    mocks.generateAgenticStreamByNameWithBilling.mockResolvedValue({
-      model,
-      stream: (async function* () {
-        try {
-          yield { type: 'text', delta: 'A' };
-          await secondEventReleased;
-          yield { type: 'text', delta: 'B' };
-          yield { type: 'finish', usage };
-        } finally {
-          upstreamClosed = true;
-        }
-      })(),
-    });
+  /** Mimics the provider: a pending read only ends on abort, then the partial usage is billed. */
+  function mockAbortableStream() {
+    const state = { billed: false, signal: undefined as AbortSignal | undefined };
+    mocks.generateAgenticStreamByNameWithBilling.mockImplementation(
+      (
+        _model: string,
+        _messages: unknown,
+        _apiKeyId: string,
+        options: { abortSignal: AbortSignal },
+      ) => {
+        state.signal = options.abortSignal;
+        return Promise.resolve({
+          model,
+          stream: (async function* () {
+            yield { type: 'text', delta: 'A' };
+            await new Promise((resolve) =>
+              options.abortSignal.addEventListener('abort', resolve, { once: true }),
+            );
+            yield { type: 'finish', usage };
+            state.billed = true;
+          })(),
+        });
+      },
+    );
+    return state;
+  }
+
+  it('aborts a stalled provider read and still bills when the client cancels', async () => {
+    const state = mockAbortableStream();
 
     const reader = (
       await chatCompletionStream({ modelName: 'test-model', messages, apiKeyId })
     ).getReader();
     await reader.read();
     await reader.cancel();
-    releaseSecondEvent();
 
-    await vi.waitFor(() => expect(upstreamClosed).toBe(true));
+    expect(state.signal?.aborted).toBe(true);
+    await vi.waitFor(() => expect(state.billed).toBe(true));
+  });
+
+  it('aborts the provider request when the caller signal aborts', async () => {
+    const state = mockAbortableStream();
+    const clientDisconnect = new AbortController();
+
+    const stream = await chatCompletionStream({
+      modelName: 'test-model',
+      messages,
+      apiKeyId,
+      abortSignal: clientDisconnect.signal,
+    });
+    clientDisconnect.abort();
+    const output = await readStream(stream);
+
+    expect(state.signal?.aborted).toBe(true);
+    expect(state.billed).toBe(true);
+    expect(output).toContain('"content":"A"');
   });
 
   it('throws errors raised before the first event instead of streaming them', async () => {

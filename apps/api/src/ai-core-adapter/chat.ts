@@ -42,6 +42,8 @@ type ChatCompletionArgs = {
   responseFormat?: ResponseFormatText | ResponseFormatJSONObject | ResponseFormatJSONSchema;
   /** Streaming only: sends a final chunk with the token usage, as `stream_options.include_usage`. */
   includeUsage?: boolean;
+  /** Aborts the upstream request, e.g. when the client disconnects; partial usage is still billed. */
+  abortSignal?: AbortSignal;
 };
 
 /**
@@ -97,7 +99,11 @@ export async function chatCompletion(
 export async function chatCompletionStream(
   args: ChatCompletionArgs,
 ): Promise<ReadableStream<Uint8Array>> {
-  const { stream, model } = await startGeneration(args);
+  const abortController = new AbortController();
+  const abortSignal = args.abortSignal
+    ? AbortSignal.any([args.abortSignal, abortController.signal])
+    : abortController.signal;
+  const { stream, model } = await startGeneration({ ...args, abortSignal });
   const events = stream[Symbol.asyncIterator]();
   // Errors before the first event (e.g. rate limits, rejected requests) are thrown here, so the
   // route can still answer with a proper HTTP status instead of an error chunk.
@@ -110,6 +116,12 @@ export async function chatCompletionStream(
 
   return new ReadableStream<Uint8Array>({
     async start(controller) {
+      // After a cancellation the stream is drained without output, so ai-core can still bill the
+      // usage reported after the abort.
+      const send = (chunk: OpenAI.Chat.Completions.ChatCompletionChunk) => {
+        if (!cancelled)
+          controller.enqueue(encoder.encode('data: ' + JSON.stringify(chunk) + '\n\n'));
+      };
       try {
         let toolCallCount = 0;
         let usage: TokenUsage | undefined;
@@ -144,7 +156,7 @@ export async function chatCompletionStream(
               },
             ],
           };
-          controller.enqueue(encoder.encode('data: ' + JSON.stringify(chunkObj) + '\n\n'));
+          send(chunkObj);
         }
 
         // Final chunk with finish_reason
@@ -161,7 +173,7 @@ export async function chatCompletionStream(
             },
           ],
         };
-        controller.enqueue(encoder.encode('data: ' + JSON.stringify(doneChunk) + '\n\n'));
+        send(doneChunk);
 
         if (args.includeUsage && usage) {
           const usageChunk: OpenAI.Chat.Completions.ChatCompletionChunk = {
@@ -172,11 +184,10 @@ export async function chatCompletionStream(
             choices: [],
             usage: tokenUsageToOpenAI(usage),
           };
-          controller.enqueue(encoder.encode('data: ' + JSON.stringify(usageChunk) + '\n\n'));
+          send(usageChunk);
         }
-        controller.close();
+        if (!cancelled) controller.close();
       } catch (error) {
-        // Enqueueing into a cancelled stream throws, so there is nobody left to report to
         if (cancelled) return;
 
         const isContentFilter = ResponsibleAIError.is(error);
@@ -220,7 +231,7 @@ export async function chatCompletionStream(
               },
             } as OpenAI.Chat.Completions.ChatCompletionChunk);
 
-        controller.enqueue(encoder.encode('data: ' + JSON.stringify(errorChunk) + '\n\n'));
+        send(errorChunk);
         controller.close();
       } finally {
         // Closes the upstream provider stream when the loop ended early
@@ -229,8 +240,8 @@ export async function chatCompletionStream(
     },
     cancel() {
       cancelled = true;
-      // Not awaited: an async generator only returns once its pending `next()` has settled
-      events.return(undefined).catch(() => undefined);
+      // Aborting interrupts a pending provider read, unlike `events.return()`
+      abortController.abort();
     },
   });
 }
@@ -251,6 +262,7 @@ async function startGeneration({
   topP,
   parallelToolCalls,
   responseFormat,
+  abortSignal,
 }: ChatCompletionArgs) {
   const aiCoreMessages = convertToAiCoreMessages(messages);
   if (safetyModelName) {
@@ -265,6 +277,7 @@ async function startGeneration({
       ? { tools: aiCoreTools, toolChoice: convertToAiCoreToolChoice(toolChoice), parallelToolCalls }
       : {}),
     responseFormat: convertToAiCoreResponseFormat(responseFormat),
+    abortSignal,
   });
 }
 
