@@ -366,4 +366,38 @@ describe('Bifrost chat provider', () => {
     );
     expect(result.modelId).toBe('model-fallback');
   });
+
+  it.each([
+    ['a non-reasoning model', null, { temperature: 0.2, top_p: 0.9 }],
+    ['a reasoning model', { effort: 'low' as const }, {}],
+  ])('sends sampling parameters only to %s', async (_label, reasoning, expected) => {
+    responsesCreateMock.mockReturnValue(
+      mockResponseWithHeaders({
+        [Symbol.asyncIterator]: async function* () {
+          yield {
+            type: 'response.completed',
+            response: { usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } },
+          };
+        },
+      }),
+    );
+    const model = { ...createBifrostModel('azure'), reasoning };
+    const stream = constructBifrostAgenticStreamFn(model)({
+      messages: [{ role: 'user', content: 'Hello' }],
+      model: model.name,
+      temperature: 0.2,
+      topP: 0.9,
+    });
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    for await (const _event of stream) {
+      // drain
+    }
+
+    const request = responsesCreateMock.mock.calls[0]?.[0];
+    expect({ temperature: request.temperature, top_p: request.top_p }).toEqual({
+      temperature: undefined,
+      top_p: undefined,
+      ...expected,
+    });
+  });
 });

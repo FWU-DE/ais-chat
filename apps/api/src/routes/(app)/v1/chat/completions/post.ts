@@ -63,14 +63,47 @@ const toolSchema = z.object({
   }),
 });
 
+const toolChoiceSchema = z.union([
+  z.enum(['auto', 'none', 'required']),
+  z.object({
+    type: z.literal('function'),
+    function: z.object({ name: z.string() }),
+  }),
+]);
+
+const responseFormatSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('text') }),
+  z.object({ type: z.literal('json_object') }),
+  z.object({
+    type: z.literal('json_schema'),
+    json_schema: z.object({
+      name: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
+      description: z.string().optional(),
+      schema: z.record(z.string(), z.unknown()),
+      strict: z.boolean().optional().nullable(),
+    }),
+  }),
+]);
+
 const completionRequestSchema = z.object({
   model: z.string(),
   messages: z.array(messageSchema),
   max_tokens: z.number().optional().nullable(),
+  max_completion_tokens: z.number().optional().nullable(),
   temperature: z.coerce.number().optional(),
+  top_p: z.number().optional().nullable(),
   stream: z.boolean().optional(),
+  stream_options: z.object({ include_usage: z.boolean().optional() }).optional().nullable(),
   tools: z.array(toolSchema).optional(),
-  tool_choice: z.enum(['auto', 'none', 'required']).optional(),
+  tool_choice: toolChoiceSchema.optional(),
+  parallel_tool_calls: z.boolean().optional(),
+  response_format: responseFormatSchema.optional(),
+  // Accepted for compatibility with OpenAI clients, but not supported by the Responses API
+  stop: z
+    .union([z.string(), z.array(z.string())])
+    .optional()
+    .nullable(),
+  seed: z.number().int().optional().nullable(),
 });
 
 export type CompletionRequest = z.infer<typeof completionRequestSchema>;
@@ -104,11 +137,12 @@ export async function handler(request: FastifyRequest, reply: FastifyReply): Pro
         modelName: body.model,
         messages: body.messages as ChatCompletionMessageParam[],
         apiKeyId: apiKey.id,
-        maxTokens: body.max_tokens,
+        maxTokens: body.max_completion_tokens ?? body.max_tokens,
         temperature: body.temperature,
         safetyModelName: safetyModel?.name,
         tools: body.tools,
         toolChoice: body.tool_choice,
+        ...getExtendedOptions(body),
       });
 
       reply.raw.writeHead(200, {
@@ -156,11 +190,12 @@ export async function handler(request: FastifyRequest, reply: FastifyReply): Pro
         modelName: body.model,
         messages: body.messages as ChatCompletionMessageParam[],
         apiKeyId: apiKey.id,
-        maxTokens: body.max_tokens,
+        maxTokens: body.max_completion_tokens ?? body.max_tokens,
         temperature: body.temperature,
         safetyModelName: safetyModel?.name,
         tools: body.tools,
         toolChoice: body.tool_choice,
+        ...getExtendedOptions(body),
       });
 
       reply.status(200).send(response);
@@ -176,4 +211,13 @@ export async function handler(request: FastifyRequest, reply: FastifyReply): Pro
 
     return;
   }
+}
+
+function getExtendedOptions(body: CompletionRequest) {
+  return {
+    topP: body.top_p ?? undefined,
+    parallelToolCalls: body.parallel_tool_calls,
+    responseFormat: body.response_format,
+    includeUsage: body.stream_options?.include_usage,
+  };
 }

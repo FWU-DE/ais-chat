@@ -30,6 +30,7 @@ import {
   TextStreamFn,
   TokenUsage,
   ToolCall,
+  ToolChoice as AiCoreToolChoice,
   ToolDefinition,
 } from '../types';
 import { estimateTokenUsage, isAbortError } from '../utils';
@@ -501,11 +502,12 @@ function mapToolsToAnthropicTools(tools: ToolDefinition[] | undefined): ToolUnio
  * Maps ai-core toolChoice to Anthropic tool_choice.
  */
 function mapToolChoiceToAnthropicToolChoice(
-  toolChoice: 'auto' | 'none' | 'required' | undefined,
+  toolChoice: AiCoreToolChoice | undefined,
 ): ToolChoice | undefined {
+  if (typeof toolChoice === 'object') {
+    return { type: 'tool' as const, name: toolChoice.name };
+  }
   switch (toolChoice) {
-    // anthropic also provides 'tool' as an option
-    // in this case the model must choose a specific tool instead of just any tool but we do not support that yet
     case 'auto':
       return { type: 'auto' as const };
     case 'none':

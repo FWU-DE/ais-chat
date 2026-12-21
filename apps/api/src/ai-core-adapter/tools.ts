@@ -1,6 +1,14 @@
-import type { ToolCall, ToolDefinition } from '@ais-chat/ai-core';
+import type { ResponseFormat, ToolCall, ToolChoice, ToolDefinition } from '@ais-chat/ai-core';
 import type OpenAI from 'openai';
-import type { ChatCompletionFunctionTool } from 'openai/resources/chat/completions.js';
+import type {
+  ChatCompletionFunctionTool,
+  ChatCompletionNamedToolChoice,
+} from 'openai/resources/chat/completions.js';
+import type {
+  ResponseFormatJSONObject,
+  ResponseFormatJSONSchema,
+  ResponseFormatText,
+} from 'openai/resources/shared.js';
 
 /**
  * Converts client-defined OpenAI function tools to ai-core tool definitions.
@@ -32,5 +40,29 @@ export function toOpenAIToolCall(
     id: toolCall.id,
     type: 'function',
     function: { name: toolCall.name, arguments: toolCall.arguments },
+  };
+}
+
+export function convertToAiCoreToolChoice(
+  toolChoice: 'auto' | 'none' | 'required' | ChatCompletionNamedToolChoice | undefined,
+): ToolChoice | undefined {
+  return typeof toolChoice === 'object'
+    ? { type: 'function', name: toolChoice.function.name }
+    : toolChoice;
+}
+
+export function convertToAiCoreResponseFormat(
+  responseFormat:
+    ResponseFormatText | ResponseFormatJSONObject | ResponseFormatJSONSchema | undefined,
+): ResponseFormat | undefined {
+  if (responseFormat?.type !== 'json_schema') return responseFormat;
+
+  const { name, description, schema, strict } = responseFormat.json_schema;
+  return {
+    type: 'json_schema',
+    name,
+    ...(description ? { description } : {}),
+    schema: schema ?? {},
+    ...(typeof strict === 'boolean' ? { strict } : {}),
   };
 }

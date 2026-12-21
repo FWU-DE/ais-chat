@@ -1,14 +1,31 @@
-import type { SafetyMessage, TokenUsage, ToolCall } from '@ais-chat/ai-core';
+import type {
+  FinishReason,
+  SafetyMessage,
+  StreamEvent,
+  TokenUsage,
+  ToolCall,
+} from '@ais-chat/ai-core';
 import { checkInputSafety, generateAgenticStreamByNameWithBilling } from '@ais-chat/ai-core';
 import { ResponsibleAIError } from '@ais-chat/ai-core/errors';
 import type OpenAI from 'openai';
 import type {
   ChatCompletionFunctionTool,
   ChatCompletionMessageParam,
+  ChatCompletionNamedToolChoice,
 } from 'openai/resources/chat/completions.js';
+import type {
+  ResponseFormatJSONObject,
+  ResponseFormatJSONSchema,
+  ResponseFormatText,
+} from 'openai/resources/shared.js';
 
 import { convertToAiCoreMessages } from './messages';
-import { convertToAiCoreTools, toOpenAIToolCall } from './tools';
+import {
+  convertToAiCoreResponseFormat,
+  convertToAiCoreToolChoice,
+  convertToAiCoreTools,
+  toOpenAIToolCall,
+} from './tools';
 
 type ChatCompletionArgs = {
   modelName: string;
@@ -19,7 +36,12 @@ type ChatCompletionArgs = {
   safetyModelName?: string;
   /** Client-defined tools. The model only requests tool calls, the client executes them. */
   tools?: ChatCompletionFunctionTool[];
-  toolChoice?: 'auto' | 'none' | 'required';
+  toolChoice?: 'auto' | 'none' | 'required' | ChatCompletionNamedToolChoice;
+  topP?: number;
+  parallelToolCalls?: boolean;
+  responseFormat?: ResponseFormatText | ResponseFormatJSONObject | ResponseFormatJSONSchema;
+  /** Streaming only: sends a final chunk with the token usage, as `stream_options.include_usage`. */
+  includeUsage?: boolean;
 };
 
 /**
@@ -33,6 +55,7 @@ export async function chatCompletion(
   let text = '';
   const toolCalls: ToolCall[] = [];
   let usage: TokenUsage | undefined;
+  let finishReason: FinishReason | undefined;
   for await (const event of stream) {
     if (event.type === 'text') {
       text += event.delta;
@@ -40,6 +63,7 @@ export async function chatCompletion(
       toolCalls.push(event.call);
     } else if (event.type === 'finish') {
       usage = event.usage;
+      finishReason = event.finishReason;
     }
   }
 
@@ -57,7 +81,7 @@ export async function chatCompletion(
           refusal: null,
           ...(toolCalls.length > 0 ? { tool_calls: toolCalls.map(toOpenAIToolCall) } : {}),
         },
-        finish_reason: toolCalls.length > 0 ? 'tool_calls' : 'stop',
+        finish_reason: toolCalls.length > 0 ? 'tool_calls' : (finishReason ?? 'stop'),
         logprobs: null,
       },
     ],
@@ -73,6 +97,10 @@ export async function chatCompletionStream(
   args: ChatCompletionArgs,
 ): Promise<ReadableStream<Uint8Array>> {
   const { stream, model } = await startGeneration(args);
+  const events = stream[Symbol.asyncIterator]();
+  // Errors before the first event (e.g. rate limits, rejected requests) are thrown here, so the
+  // route can still answer with a proper HTTP status instead of an error chunk.
+  const firstEvent = await events.next();
 
   const encoder = new TextEncoder();
   const id = `chatcmpl-${crypto.randomUUID()}`;
@@ -98,7 +126,10 @@ export async function chatCompletionStream(
         // As in the OpenAI API, the first chunk carries the role; the SDK's stream helper requires it
         enqueueChunk({ role: 'assistant', content: '' });
         let toolCallCount = 0;
-        for await (const event of stream) {
+        let usage: TokenUsage | undefined;
+        let finishReason: FinishReason | undefined;
+        for (let result = firstEvent; !result.done; result = await events.next()) {
+          const event: StreamEvent = result.value;
           let delta: OpenAI.Chat.Completions.ChatCompletionChunk.Choice.Delta;
           if (event.type === 'text') {
             delta = { content: event.delta };
@@ -108,12 +139,28 @@ export async function chatCompletionStream(
               tool_calls: [{ index: toolCallCount++, id: toolCallId, type, function: fn }],
             };
           } else {
+            if (event.type === 'finish') {
+              usage = event.usage;
+              finishReason = event.finishReason;
+            }
             continue;
           }
           enqueueChunk(delta);
         }
 
-        enqueueChunk({}, toolCallCount > 0 ? 'tool_calls' : 'stop');
+        enqueueChunk({}, toolCallCount > 0 ? 'tool_calls' : (finishReason ?? 'stop'));
+
+        if (args.includeUsage && usage) {
+          const usageChunk: OpenAI.Chat.Completions.ChatCompletionChunk = {
+            id,
+            object: 'chat.completion.chunk',
+            created,
+            model: model.name,
+            choices: [],
+            usage: tokenUsageToOpenAI(usage),
+          };
+          controller.enqueue(encoder.encode('data: ' + JSON.stringify(usageChunk) + '\n\n'));
+        }
         controller.close();
       } catch (error) {
         const isContentFilter = ResponsibleAIError.is(error);
@@ -165,8 +212,8 @@ export async function chatCompletionStream(
 }
 
 /**
- * Checks the input with the safety model and starts the generation. Requests without tools are
- * agentic streams too; they just never yield tool calls.
+ * Checks the input with the safety model and starts the generation. Requests without tools also
+ * use the agentic stream, so response formats and finish reasons work the same way for both.
  */
 async function startGeneration({
   modelName,
@@ -177,6 +224,9 @@ async function startGeneration({
   safetyModelName,
   tools,
   toolChoice,
+  topP,
+  parallelToolCalls,
+  responseFormat,
 }: ChatCompletionArgs) {
   const aiCoreMessages = convertToAiCoreMessages(messages);
   if (safetyModelName) {
@@ -186,7 +236,11 @@ async function startGeneration({
   return generateAgenticStreamByNameWithBilling(modelName, aiCoreMessages, apiKeyId, {
     maxTokens: maxTokens ?? undefined,
     temperature,
-    ...(aiCoreTools ? { tools: aiCoreTools, toolChoice } : {}),
+    topP,
+    ...(aiCoreTools
+      ? { tools: aiCoreTools, toolChoice: convertToAiCoreToolChoice(toolChoice), parallelToolCalls }
+      : {}),
+    responseFormat: convertToAiCoreResponseFormat(responseFormat),
   });
 }
 

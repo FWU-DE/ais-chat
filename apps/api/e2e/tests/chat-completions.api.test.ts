@@ -272,4 +272,115 @@ test.describe('POST /v1/chat/completions', () => {
       expect(chunks.at(-1).choices[0].finish_reason).toBe('tool_calls');
     });
   });
+
+  test.describe('OpenAI compatibility', { tag: '@smoke' }, () => {
+    function parseChunks(body: string) {
+      return body
+        .split('\n')
+        .filter((line: string) => line.startsWith('data:'))
+        .map((line: string) => line.replace('data: ', '').trim())
+        .filter((line: string) => line !== '' && line !== '[DONE]')
+        .map((line: string) => JSON.parse(line));
+    }
+
+    test('answers with JSON for a json_schema response format', async ({ request }) => {
+      const textModel = await getModel(request, 'mock-echo-1');
+
+      const response = await request.post('/v1/chat/completions', {
+        headers: authorizationHeader,
+        data: {
+          model: textModel.name,
+          messages: [{ role: 'user', content: 'What is the capital of France?' }],
+          response_format: {
+            type: 'json_schema',
+            json_schema: {
+              name: 'answer',
+              strict: true,
+              schema: {
+                type: 'object',
+                properties: { capital: { type: 'string' } },
+                required: ['capital'],
+                additionalProperties: false,
+              },
+            },
+          },
+        },
+      });
+
+      expect(response.status()).toBe(200);
+      const body = (await response.json()) as { choices: { message: { content: string } }[] };
+      expect(JSON.parse(body.choices[0]!.message.content)).toMatchObject({ format: 'json_schema' });
+    });
+
+    test('reports a truncated answer with finish_reason length', async ({ request }) => {
+      const textModel = await getModel(request, 'mock-echo-1');
+
+      const response = await request.post('/v1/chat/completions', {
+        headers: authorizationHeader,
+        data: {
+          model: textModel.name,
+          messages: [{ role: 'user', content: 'Please repeat this sentence. '.repeat(20) }],
+          max_completion_tokens: 16,
+        },
+      });
+
+      expect(response.status()).toBe(200);
+      const body = await response.json();
+      expect(body.choices[0].finish_reason).toBe('length');
+    });
+
+    test('calls the tool named in tool_choice', async ({ request }) => {
+      const textModel = await getModel(request, 'mock-echo-1');
+
+      const response = await request.post('/v1/chat/completions', {
+        headers: authorizationHeader,
+        data: {
+          model: textModel.name,
+          messages: [
+            {
+              role: 'user',
+              content:
+                '[MOCK-LLM-COMMAND: Rufe das Tool get_weather mit den Argumenten {"city":"Munich"} auf und gib die Tool-Antwort aus]',
+            },
+          ],
+          tools: [
+            {
+              type: 'function',
+              function: {
+                name: 'get_weather',
+                parameters: { type: 'object', properties: { city: { type: 'string' } } },
+              },
+            },
+          ],
+          tool_choice: { type: 'function', function: { name: 'get_weather' } },
+          parallel_tool_calls: false,
+        },
+      });
+
+      expect(response.status()).toBe(200);
+      const body = await response.json();
+      expect(body.choices[0].finish_reason).toBe('tool_calls');
+      expect(body.choices[0].message.tool_calls[0].function.name).toBe('get_weather');
+    });
+
+    test('streams the usage in a last chunk when include_usage is set', async ({ request }) => {
+      const textModel = await getModel(request, 'mock-echo-1');
+
+      const response = await request.post('/v1/chat/completions', {
+        headers: authorizationHeader,
+        data: {
+          model: textModel.name,
+          messages: [{ role: 'user', content: 'Hello' }],
+          stream: true,
+          stream_options: { include_usage: true },
+        },
+      });
+
+      expect(response.status()).toBe(200);
+      const chunks = parseChunks(await response.text());
+      expect(chunks.at(-2).choices[0].finish_reason).toBe('stop');
+      expect(chunks.at(-1)).toMatchObject({ choices: [] });
+      expect(chunks.at(-1).usage).toHaveProperty('total_tokens');
+    });
+  });
 });
