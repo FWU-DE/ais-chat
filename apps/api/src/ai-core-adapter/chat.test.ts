@@ -431,6 +431,54 @@ describe('OpenAI compatibility options', () => {
     expect(withoutUsage).not.toContain('"usage"');
   });
 
+  it('keeps finish_reason length when a cut-off answer contains a tool call', async () => {
+    const toolCall = { id: 'call_1', name: 'get_weather', arguments: '{"city":"Mu' };
+    const events = [
+      { type: 'tool_call', call: toolCall },
+      { type: 'finish', usage, finishReason: 'length' },
+    ];
+    mockStream(events);
+    const result = await chatCompletion({ modelName: 'test-model', messages, apiKeyId });
+    mockStream(events);
+    const output = await readStream(
+      await chatCompletionStream({ modelName: 'test-model', messages, apiKeyId }),
+    );
+
+    expect(result.choices[0]?.finish_reason).toBe('length');
+    expect(output).toContain('"finish_reason":"length"');
+    expect(output).not.toContain('"finish_reason":"tool_calls"');
+  });
+
+  it('closes the upstream stream when the client cancels', async () => {
+    let releaseSecondEvent = () => {};
+    const secondEventReleased = new Promise<void>((resolve) => {
+      releaseSecondEvent = resolve;
+    });
+    let upstreamClosed = false;
+    mocks.generateAgenticStreamByNameWithBilling.mockResolvedValue({
+      model,
+      stream: (async function* () {
+        try {
+          yield { type: 'text', delta: 'A' };
+          await secondEventReleased;
+          yield { type: 'text', delta: 'B' };
+          yield { type: 'finish', usage };
+        } finally {
+          upstreamClosed = true;
+        }
+      })(),
+    });
+
+    const reader = (
+      await chatCompletionStream({ modelName: 'test-model', messages, apiKeyId })
+    ).getReader();
+    await reader.read();
+    await reader.cancel();
+    releaseSecondEvent();
+
+    await vi.waitFor(() => expect(upstreamClosed).toBe(true));
+  });
+
   it('throws errors raised before the first event instead of streaming them', async () => {
     mocks.generateAgenticStreamByNameWithBilling.mockResolvedValue({
       model,
