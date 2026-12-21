@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { chatCompletion, chatCompletionStream } from '@/ai-core-adapter/chat';
 import { handleAiCoreError } from '@/ai-core-adapter/errors';
-import { validateApiKeyWithResult } from '@/routes/utils';
+import { createClientDisconnectSignal, validateApiKeyWithResult } from '@/routes/utils';
 
 // Define content part schemas for image and text
 const textContentPartSchema = z.object({
@@ -109,6 +109,8 @@ const completionRequestSchema = z.object({
 export type CompletionRequest = z.infer<typeof completionRequestSchema>;
 
 export async function handler(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  // Registered before the first await, so a disconnect during validation is not missed
+  const abortSignal = createClientDisconnectSignal(reply);
   const [apiKeyError, apiKey] = await validateApiKeyWithResult(request, reply);
 
   if (apiKeyError !== null) {
@@ -131,11 +133,11 @@ export async function handler(request: FastifyRequest, reply: FastifyReply): Pro
   const safetyModel = (await dbGetModelsByApiKeyId({ apiKeyId: apiKey.id })).find(
     (model) => model.priceMetadata.type === 'safety',
   );
-  // Stops the upstream generation when the client disconnects before the response is complete
-  const abortController = new AbortController();
-  reply.raw.on('close', () => {
-    if (!reply.raw.writableFinished) abortController.abort();
-  });
+  // The client is gone, so neither the safety check nor the generation is needed
+  if (abortSignal.aborted) {
+    reply.hijack();
+    return;
+  }
   if (body.stream) {
     try {
       const stream = await chatCompletionStream({
@@ -148,7 +150,7 @@ export async function handler(request: FastifyRequest, reply: FastifyReply): Pro
         tools: body.tools,
         toolChoice: body.tool_choice,
         ...getExtendedOptions(body),
-        abortSignal: abortController.signal,
+        abortSignal,
       });
 
       reply.raw.writeHead(200, {
@@ -202,7 +204,7 @@ export async function handler(request: FastifyRequest, reply: FastifyReply): Pro
         tools: body.tools,
         toolChoice: body.tool_choice,
         ...getExtendedOptions(body),
-        abortSignal: abortController.signal,
+        abortSignal,
       });
 
       reply.status(200).send(response);
