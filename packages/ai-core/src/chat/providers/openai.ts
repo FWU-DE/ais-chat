@@ -131,8 +131,8 @@ export function constructOpenAIAgenticStreamFn(model: AiModel): AgenticStreamFn 
       messages,
       modelName,
       maxTokens,
-      temperature,
-      topP,
+      // Reasoning models reject sampling parameters, so they are only sent to other models.
+      ...(model.reasoning ? {} : { temperature, topP }),
       tools,
       toolChoice,
       parallelToolCalls,

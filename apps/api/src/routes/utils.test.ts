@@ -1,3 +1,5 @@
+import { EventEmitter } from 'node:events';
+
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@ais-chat/api-database', () => ({
@@ -5,6 +7,7 @@ vi.mock('@ais-chat/api-database', () => ({
 }));
 
 import {
+  createClientDisconnectSignal,
   getContentFilterFailedChunk,
   getErrorChunk,
   getMaybeBearerToken,
@@ -80,5 +83,34 @@ describe('isErrorWithStatus', () => {
   it('returns false for non-Error values', () => {
     expect(isErrorWithStatus('string')).toBe(false);
     expect(isErrorWithStatus(null)).toBe(false);
+  });
+});
+
+describe('createClientDisconnectSignal', () => {
+  function createReply({ destroyed = false, writableFinished = false } = {}) {
+    const raw = Object.assign(new EventEmitter(), { destroyed, writableFinished });
+    return { raw } as unknown as Parameters<typeof createClientDisconnectSignal>[0];
+  }
+
+  it('aborts when the connection closes before the response is complete', () => {
+    const reply = createReply();
+    const signal = createClientDisconnectSignal(reply);
+
+    reply.raw.emit('close');
+
+    expect(signal.aborted).toBe(true);
+  });
+
+  it('does not abort when the connection closes after a complete response', () => {
+    const reply = createReply({ writableFinished: true });
+    const signal = createClientDisconnectSignal(reply);
+
+    reply.raw.emit('close');
+
+    expect(signal.aborted).toBe(false);
+  });
+
+  it('aborts immediately when the connection is already gone', () => {
+    expect(createClientDisconnectSignal(createReply({ destroyed: true })).aborted).toBe(true);
   });
 });
