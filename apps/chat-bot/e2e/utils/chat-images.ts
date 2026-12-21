@@ -14,6 +14,11 @@ async function inspectImage(bytes: Buffer) {
 
 export async function displayedImage(image: Locator) {
   await expect(image).toBeVisible();
+  // Off-screen images are lazy-loaded, and Firefox keeps painting the old bitmap until the new src loads.
+  await image.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => image.evaluate((img: HTMLImageElement) => img.currentSrc === img.src))
+    .toBe(true);
   const png = await image.evaluate(async (img: HTMLImageElement) => {
     await img.decode();
     const canvas = document.createElement('canvas');
