@@ -1,19 +1,31 @@
-import type { SafetyMessage, StreamEvent, TokenUsage, ToolCall } from '@ais-chat/ai-core';
-import {
-  checkInputSafety,
-  generateAgenticStreamByNameWithBilling,
-  generateTextByNameWithBilling,
-  generateTextStreamByNameWithBilling,
+import type {
+  FinishReason,
+  SafetyMessage,
+  StreamEvent,
+  TokenUsage,
+  ToolCall,
 } from '@ais-chat/ai-core';
+import { checkInputSafety, generateAgenticStreamByNameWithBilling } from '@ais-chat/ai-core';
 import { ResponsibleAIError } from '@ais-chat/ai-core/errors';
 import type OpenAI from 'openai';
 import type {
   ChatCompletionFunctionTool,
   ChatCompletionMessageParam,
+  ChatCompletionNamedToolChoice,
 } from 'openai/resources/chat/completions.js';
+import type {
+  ResponseFormatJSONObject,
+  ResponseFormatJSONSchema,
+  ResponseFormatText,
+} from 'openai/resources/shared.js';
 
 import { convertToAiCoreMessages } from './messages';
-import { convertToAiCoreTools, toOpenAIToolCall } from './tools';
+import {
+  convertToAiCoreResponseFormat,
+  convertToAiCoreToolChoice,
+  convertToAiCoreTools,
+  toOpenAIToolCall,
+} from './tools';
 
 type ChatCompletionArgs = {
   modelName: string;
@@ -24,98 +36,59 @@ type ChatCompletionArgs = {
   safetyModelName?: string;
   /** Client-defined tools. The model only requests tool calls, the client executes them. */
   tools?: ChatCompletionFunctionTool[];
-  toolChoice?: 'auto' | 'none' | 'required';
+  toolChoice?: 'auto' | 'none' | 'required' | ChatCompletionNamedToolChoice;
+  topP?: number;
+  parallelToolCalls?: boolean;
+  responseFormat?: ResponseFormatText | ResponseFormatJSONObject | ResponseFormatJSONSchema;
+  /** Streaming only: sends a final chunk with the token usage, as `stream_options.include_usage`. */
+  includeUsage?: boolean;
+  /** Aborts the upstream request, e.g. when the client disconnects; partial usage is still billed. */
+  abortSignal?: AbortSignal;
 };
 
 /**
  * Non-streaming chat completion using ai-core, returning an OpenAI-compatible ChatCompletion object.
  */
-export async function chatCompletion({
-  modelName,
-  messages,
-  apiKeyId,
-  maxTokens,
-  temperature,
-  safetyModelName,
-  tools,
-  toolChoice,
-}: ChatCompletionArgs): Promise<OpenAI.Chat.Completions.ChatCompletion> {
-  const aiCoreMessages = convertToAiCoreMessages(messages);
-  if (safetyModelName) {
-    await checkAdapterInputSafety(aiCoreMessages, apiKeyId, safetyModelName);
-  }
-  const generationOptions = {
-    maxTokens: maxTokens ?? undefined,
-    temperature,
-  };
-  const aiCoreTools = convertToAiCoreTools(tools);
-  if (aiCoreTools) {
-    const { stream, model } = await generateAgenticStreamByNameWithBilling(
-      modelName,
-      aiCoreMessages,
-      apiKeyId,
-      { ...generationOptions, tools: aiCoreTools, toolChoice },
-    );
-    let text = '';
-    const toolCalls: ToolCall[] = [];
-    let usage: TokenUsage | undefined;
-    for await (const event of stream) {
-      if (event.type === 'text') {
-        text += event.delta;
-      } else if (event.type === 'tool_call') {
-        toolCalls.push(event.call);
-      } else if (event.type === 'finish') {
-        usage = event.usage;
-      }
+export async function chatCompletion(
+  args: ChatCompletionArgs,
+): Promise<OpenAI.Chat.Completions.ChatCompletion> {
+  const { stream, model } = await startGeneration(args);
+
+  let text = '';
+  const toolCalls: ToolCall[] = [];
+  let usage: TokenUsage | undefined;
+  let finishReason: FinishReason | undefined;
+  for await (const event of stream) {
+    if (event.type === 'text') {
+      text += event.delta;
+    } else if (event.type === 'tool_call') {
+      toolCalls.push(event.call);
+    } else if (event.type === 'finish') {
+      usage = event.usage;
+      finishReason = event.finishReason;
     }
-
-    return {
-      id: `chatcmpl-${crypto.randomUUID()}`,
-      object: 'chat.completion',
-      created: Math.floor(Date.now() / 1000),
-      model: model.name,
-      choices: [
-        {
-          index: 0,
-          message: {
-            role: 'assistant',
-            content: text || (toolCalls.length > 0 ? null : ''),
-            refusal: null,
-            ...(toolCalls.length > 0 ? { tool_calls: toolCalls.map(toOpenAIToolCall) } : {}),
-          },
-          finish_reason: toolCalls.length > 0 ? 'tool_calls' : 'stop',
-          logprobs: null,
-        },
-      ],
-      ...(usage ? { usage: tokenUsageToOpenAI(usage) } : {}),
-    };
   }
-
-  const result = await generateTextByNameWithBilling(
-    modelName,
-    aiCoreMessages,
-    apiKeyId,
-    generationOptions,
-  );
 
   return {
     id: `chatcmpl-${crypto.randomUUID()}`,
     object: 'chat.completion',
     created: Math.floor(Date.now() / 1000),
-    model: result.model.name,
+    model: model.name,
     choices: [
       {
         index: 0,
         message: {
           role: 'assistant',
-          content: result.text,
+          content: text || (toolCalls.length > 0 ? null : ''),
           refusal: null,
+          ...(toolCalls.length > 0 ? { tool_calls: toolCalls.map(toOpenAIToolCall) } : {}),
         },
-        finish_reason: 'stop',
+        // A cut-off answer may contain incomplete tool calls, so `length` takes precedence
+        finish_reason: finishReason ?? (toolCalls.length > 0 ? 'tool_calls' : 'stop'),
         logprobs: null,
       },
     ],
-    usage: tokenUsageToOpenAI(result.usage),
+    ...(usage ? { usage: tokenUsageToOpenAI(usage) } : {}),
   };
 }
 
@@ -123,49 +96,38 @@ export async function chatCompletion({
  * Streaming chat completion using ai-core, returning an SSE-formatted ReadableStream
  * that yields OpenAI-compatible ChatCompletionChunk JSON lines.
  */
-export async function chatCompletionStream({
-  modelName,
-  messages,
-  apiKeyId,
-  maxTokens,
-  temperature,
-  safetyModelName,
-  tools,
-  toolChoice,
-}: ChatCompletionArgs): Promise<ReadableStream<Uint8Array>> {
-  const aiCoreMessages = convertToAiCoreMessages(messages);
-  if (safetyModelName) {
-    await checkAdapterInputSafety(aiCoreMessages, apiKeyId, safetyModelName);
-  }
-
-  const generationOptions = {
-    maxTokens: maxTokens ?? undefined,
-    temperature,
-  };
-  const aiCoreTools = convertToAiCoreTools(tools);
-  const { stream, model } = aiCoreTools
-    ? await generateAgenticStreamByNameWithBilling(modelName, aiCoreMessages, apiKeyId, {
-        ...generationOptions,
-        tools: aiCoreTools,
-        toolChoice,
-      })
-    : await generateTextStreamByNameWithBilling(
-        modelName,
-        aiCoreMessages,
-        apiKeyId,
-        undefined,
-        generationOptions,
-      ).then((result) => ({ ...result, stream: toTextEvents(result.stream) }));
+export async function chatCompletionStream(
+  args: ChatCompletionArgs,
+): Promise<ReadableStream<Uint8Array>> {
+  const abortController = new AbortController();
+  const abortSignal = args.abortSignal
+    ? AbortSignal.any([args.abortSignal, abortController.signal])
+    : abortController.signal;
+  const { stream, model } = await startGeneration({ ...args, abortSignal });
+  const events = stream[Symbol.asyncIterator]();
+  // Errors before the first event (e.g. rate limits, rejected requests) are thrown here, so the
+  // route can still answer with a proper HTTP status instead of an error chunk.
+  const firstEvent = await events.next();
 
   const encoder = new TextEncoder();
   const id = `chatcmpl-${crypto.randomUUID()}`;
   const created = Math.floor(Date.now() / 1000);
+  let cancelled = false;
 
   return new ReadableStream<Uint8Array>({
     async start(controller) {
+      // After a cancellation the stream is drained without output, so ai-core can still bill the
+      // usage reported after the abort.
+      const send = (chunk: OpenAI.Chat.Completions.ChatCompletionChunk) => {
+        if (!cancelled)
+          controller.enqueue(encoder.encode('data: ' + JSON.stringify(chunk) + '\n\n'));
+      };
       try {
         let toolCallCount = 0;
-        for await (const event of stream) {
+        let usage: TokenUsage | undefined;
+        let finishReason: FinishReason | undefined;
+        for (let result = firstEvent; !result.done; result = await events.next()) {
+          const event: StreamEvent = result.value;
           let delta: OpenAI.Chat.Completions.ChatCompletionChunk.Choice.Delta;
           if (event.type === 'text') {
             delta = { content: event.delta };
@@ -175,6 +137,10 @@ export async function chatCompletionStream({
               tool_calls: [{ index: toolCallCount++, id: toolCallId, type, function: fn }],
             };
           } else {
+            if (event.type === 'finish') {
+              usage = event.usage;
+              finishReason = event.finishReason;
+            }
             continue;
           }
           const chunkObj: OpenAI.Chat.Completions.ChatCompletionChunk = {
@@ -190,7 +156,7 @@ export async function chatCompletionStream({
               },
             ],
           };
-          controller.enqueue(encoder.encode('data: ' + JSON.stringify(chunkObj) + '\n\n'));
+          send(chunkObj);
         }
 
         // Final chunk with finish_reason
@@ -203,13 +169,27 @@ export async function chatCompletionStream({
             {
               index: 0,
               delta: {},
-              finish_reason: toolCallCount > 0 ? 'tool_calls' : 'stop',
+              finish_reason: finishReason ?? (toolCallCount > 0 ? 'tool_calls' : 'stop'),
             },
           ],
         };
-        controller.enqueue(encoder.encode('data: ' + JSON.stringify(doneChunk) + '\n\n'));
-        controller.close();
+        send(doneChunk);
+
+        if (args.includeUsage && usage) {
+          const usageChunk: OpenAI.Chat.Completions.ChatCompletionChunk = {
+            id,
+            object: 'chat.completion.chunk',
+            created,
+            model: model.name,
+            choices: [],
+            usage: tokenUsageToOpenAI(usage),
+          };
+          send(usageChunk);
+        }
+        if (!cancelled) controller.close();
       } catch (error) {
+        if (cancelled) return;
+
         const isContentFilter = ResponsibleAIError.is(error);
         const errorMessage = error instanceof Error ? error.message : 'Unknown error';
 
@@ -251,17 +231,54 @@ export async function chatCompletionStream({
               },
             } as OpenAI.Chat.Completions.ChatCompletionChunk);
 
-        controller.enqueue(encoder.encode('data: ' + JSON.stringify(errorChunk) + '\n\n'));
+        send(errorChunk);
         controller.close();
+      } finally {
+        // Closes the upstream provider stream when the loop ended early
+        await events.return(undefined);
       }
+    },
+    cancel() {
+      cancelled = true;
+      // Aborting interrupts a pending provider read, unlike `events.return()`
+      abortController.abort();
     },
   });
 }
 
-async function* toTextEvents(stream: AsyncIterable<string>): AsyncGenerator<StreamEvent> {
-  for await (const delta of stream) {
-    yield { type: 'text', delta };
+/**
+ * Checks the input with the safety model and starts the generation. Requests without tools also
+ * use the agentic stream, so response formats and finish reasons work the same way for both.
+ */
+async function startGeneration({
+  modelName,
+  messages,
+  apiKeyId,
+  maxTokens,
+  temperature,
+  safetyModelName,
+  tools,
+  toolChoice,
+  topP,
+  parallelToolCalls,
+  responseFormat,
+  abortSignal,
+}: ChatCompletionArgs) {
+  const aiCoreMessages = convertToAiCoreMessages(messages);
+  if (safetyModelName) {
+    await checkAdapterInputSafety(aiCoreMessages, apiKeyId, safetyModelName);
   }
+  const aiCoreTools = convertToAiCoreTools(tools);
+  return generateAgenticStreamByNameWithBilling(modelName, aiCoreMessages, apiKeyId, {
+    maxTokens: maxTokens ?? undefined,
+    temperature,
+    topP,
+    ...(aiCoreTools
+      ? { tools: aiCoreTools, toolChoice: convertToAiCoreToolChoice(toolChoice), parallelToolCalls }
+      : {}),
+    responseFormat: convertToAiCoreResponseFormat(responseFormat),
+    abortSignal,
+  });
 }
 
 async function checkAdapterInputSafety(

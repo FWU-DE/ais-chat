@@ -29,6 +29,7 @@ import type {
   TextStreamFn,
   TokenUsage,
   ToolCall,
+  ToolChoice,
   ToolDefinition,
 } from '../types';
 import { estimateTokenUsage, isAbortError } from '../utils';
@@ -146,13 +147,25 @@ function toGoogleFunctionDeclarations(
 
 function buildGoogleToolConfig(
   tools: ToolDefinition[] | undefined,
-  toolChoice: 'auto' | 'none' | 'required' | undefined,
+  toolChoice: ToolChoice | undefined,
 ): { tools?: Tool[]; toolConfig?: ToolConfig } {
   const functionDeclarations = toGoogleFunctionDeclarations(tools);
   const googleTools = functionDeclarations ? [{ functionDeclarations }] : undefined;
 
   if (!toolChoice && !googleTools) {
     return {};
+  }
+
+  if (typeof toolChoice === 'object') {
+    return {
+      ...(googleTools ? { tools: googleTools } : {}),
+      toolConfig: {
+        functionCallingConfig: {
+          mode: FunctionCallingConfigMode.ANY,
+          allowedFunctionNames: [toolChoice.name],
+        },
+      },
+    };
   }
 
   const functionCallingConfig =

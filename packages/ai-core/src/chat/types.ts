@@ -100,15 +100,39 @@ export type Message = {
   toolCallId?: string;
 };
 
+/** Lets the model decide (`auto`), forbids (`none`) or forces tool calls, optionally of one named tool. */
+export type ToolChoice = 'auto' | 'none' | 'required' | { type: 'function'; name: string };
+
+/** Output format of the model's text, e.g. JSON matching a schema (structured outputs). */
+export type ResponseFormat =
+  | { type: 'text' }
+  | { type: 'json_object' }
+  | {
+      type: 'json_schema';
+      name: string;
+      description?: string;
+      schema: Record<string, unknown>;
+      strict?: boolean;
+    };
+
+/** Why the model stopped generating, if it did not simply finish its answer. */
+export type FinishReason = 'stop' | 'length' | 'content_filter';
+
 export type GenerationOptions = {
   maxTokens?: number;
   temperature?: number;
   tools?: ToolDefinition[];
-  toolChoice?: 'auto' | 'none' | 'required';
+  toolChoice?: ToolChoice;
   /** Aborts the upstream provider request so a stalled stream cannot be retained indefinitely. */
   abortSignal?: AbortSignal;
   /** Resolved server-side models used only by the Bifrost provider. */
   fallbackModels?: AiModel[];
+  /** Only supported by providers using the OpenAI Responses API. */
+  topP?: number;
+  /** Only supported by providers using the OpenAI Responses API. */
+  parallelToolCalls?: boolean;
+  /** Only supported by providers using the OpenAI Responses API. */
+  responseFormat?: ResponseFormat;
 };
 
 export type TextGenerationArgs = {
@@ -170,6 +194,8 @@ export type StreamEvent =
       provider?: string;
       /** The real upstream model name that served the request (e.g. as reported by Bifrost). */
       modelName?: string;
+      /** Only reported by providers using the OpenAI Responses API. */
+      finishReason?: FinishReason;
     };
 
 export type TextGenerationFn = (args: TextGenerationArgs) => Promise<TextResponse>;

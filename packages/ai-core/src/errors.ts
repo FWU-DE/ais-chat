@@ -138,6 +138,25 @@ export class InvalidModelError extends AiGenerationError {
   }
 }
 
+/**
+ * Error thrown when the provider rejects a request as invalid (HTTP 400/422), e.g. because of an
+ * unsupported parameter or an invalid JSON schema. Its message comes from the provider, so it is
+ * deliberately not part of `aiGenerationErrorTypes` and is not shown to chat users.
+ */
+export class ProviderBadRequestError extends AiGenerationError {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ProviderBadRequestError';
+  }
+
+  static is(error: unknown): error is ProviderBadRequestError {
+    if (error && typeof error === 'object') {
+      return 'name' in error && error.name === 'ProviderBadRequestError';
+    }
+    return false;
+  }
+}
+
 /** Error thrown when a speech voice is not configured for the requested model. */
 export class InvalidSpeechVoiceError extends AiGenerationError {
   constructor(voice: string, allowedVoices: string[]) {
@@ -316,6 +335,10 @@ export function normalizeAiGenerationError(error: unknown, context: string): AiG
     normalizedMessage.includes('model does not exist')
   ) {
     return new InvalidModelError(message);
+  }
+
+  if (status === 400 || status === 422) {
+    return new ProviderBadRequestError(message);
   }
 
   return error instanceof AiGenerationError

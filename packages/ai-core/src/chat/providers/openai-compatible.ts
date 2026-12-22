@@ -1,7 +1,16 @@
 import type OpenAI from 'openai';
 
 import { AiGenerationError } from '../../errors';
-import type { Message, StreamEvent, TokenUsage, ToolCall, ToolDefinition } from '../types';
+import type {
+  FinishReason,
+  Message,
+  ResponseFormat,
+  StreamEvent,
+  TokenUsage,
+  ToolCall,
+  ToolChoice,
+  ToolDefinition,
+} from '../types';
 import { estimateTokenUsage, isAbortError, toOpenAIResponsesInput, toOpenAITools } from '../utils';
 import { parseCacheUsage } from './bifrost-usage';
 
@@ -11,8 +20,11 @@ type OpenAICompatibleAgenticStreamArgs = {
   modelName: string;
   maxTokens?: number;
   temperature?: number;
+  topP?: number;
   tools?: ToolDefinition[];
-  toolChoice?: 'auto' | 'none' | 'required';
+  toolChoice?: ToolChoice;
+  parallelToolCalls?: boolean;
+  responseFormat?: ResponseFormat;
   abortSignal?: AbortSignal;
   getUsage?: (result: { content: string; toolCalls: ToolCall[] }) => TokenUsage;
   providerName: string;
@@ -56,8 +68,11 @@ export async function* streamOpenAICompatibleAgenticResponse({
   modelName,
   maxTokens,
   temperature,
+  topP,
   tools,
   toolChoice,
+  parallelToolCalls,
+  responseFormat,
   abortSignal,
   getUsage,
   providerName,
@@ -73,9 +88,14 @@ export async function* streamOpenAICompatibleAgenticResponse({
         stream: true,
         max_output_tokens: maxTokens,
         ...(temperature !== undefined ? { temperature } : {}),
+        ...(topP !== undefined ? { top_p: topP } : {}),
         tools: toOpenAITools(tools),
         tool_choice: toolChoice,
+        ...(parallelToolCalls !== undefined ? { parallel_tool_calls: parallelToolCalls } : {}),
         ...additionalParameters,
+        ...(responseFormat
+          ? { text: { ...getTextParameters(additionalParameters), format: responseFormat } }
+          : {}),
       },
       { ...createOptions, ...(abortSignal ? { signal: abortSignal } : {}) },
     )
@@ -84,6 +104,7 @@ export async function* streamOpenAICompatibleAgenticResponse({
 
   let content = '';
   let usage: TokenUsage | undefined;
+  let finishReason: FinishReason | undefined;
   const toolCalls = new Map<number, ToolCallAccumulator>();
 
   try {
@@ -126,7 +147,13 @@ export async function* streamOpenAICompatibleAgenticResponse({
 
         applyFunctionCallItem(existingToolCall, chunk.item);
         toolCalls.set(chunk.output_index, existingToolCall);
-      } else if (
+      }
+
+      if (chunk.type === 'response.incomplete') {
+        finishReason = toFinishReason(chunk.response.incomplete_details?.reason);
+      }
+
+      if (
         (chunk.type === 'response.completed' ||
           chunk.type === 'response.incomplete' ||
           chunk.type === 'response.failed') &&
@@ -144,7 +171,10 @@ export async function* streamOpenAICompatibleAgenticResponse({
     if (!isAbortError(error, abortSignal)) {
       throw error;
     }
+  }
 
+  // The OpenAI SDK ends an aborted stream without throwing, so the signal has to be checked too.
+  if (abortSignal?.aborted) {
     // Partial tool calls are unusable, but the prompt was consumed upstream and still costs money.
     yield {
       type: 'finish',
@@ -190,5 +220,20 @@ export async function* streamOpenAICompatibleAgenticResponse({
     ...(usageInfo.modelId ? { modelId: usageInfo.modelId } : {}),
     ...(usageInfo.provider ? { provider: usageInfo.provider } : {}),
     ...(usageInfo.modelName ? { modelName: usageInfo.modelName } : {}),
+    ...(finishReason ? { finishReason } : {}),
   };
+}
+
+/** Keeps other `text` settings of the model (e.g. `verbosity`) when a response format is added. */
+function getTextParameters(additionalParameters: Record<string, unknown> | undefined) {
+  const text = additionalParameters?.text;
+  return text && typeof text === 'object' ? text : {};
+}
+
+function toFinishReason(
+  reason: OpenAI.Responses.Response.IncompleteDetails['reason'] | undefined,
+): FinishReason | undefined {
+  if (reason === 'max_output_tokens') return 'length';
+  if (reason === 'content_filter') return 'content_filter';
+  return undefined;
 }
