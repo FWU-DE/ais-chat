@@ -590,6 +590,7 @@ describe('agent-loop', () => {
         }),
       );
       expect(handler).toHaveBeenCalledTimes(executions);
+      expect(mockGenerateAgenticStreamWithBilling.mock.calls[1]?.[4]).not.toHaveProperty('tools');
       for (const id of ['parallel', 'later']) {
         expect(onToolResult).toHaveBeenCalledWith({
           name: 'draw',

@@ -157,6 +157,28 @@ describe('createAiActivityCollector', () => {
     expect(sharedStep?.kind === 'tool' ? sharedStep.detail : undefined).toBeUndefined();
   });
 
+  it('hides shared image prompts while retaining the generated file ID', () => {
+    mockToolActivityRegistry.generate_image = {
+      createStep: ({ id }) => ({
+        kind: 'tool',
+        id,
+        tool: 'generate_image',
+        detail: 'Private prompt',
+      }),
+      applyResult: (step, result: { fileId: string }) => ({
+        ...step,
+        generatedImageId: result.fileId,
+      }),
+      parsePersistedResult: (raw) => parseGenericPersistedToolResult(raw),
+    };
+    const collector = createAiActivityCollector({ hideSensitiveDetails: true });
+    collector.addToolCalls([{ ...toolCall, name: 'generate_image' }]);
+    const step = { kind: 'tool', id: toolCall.id, tool: 'generate_image' };
+    expect(collector.getSteps()).toEqual([step]);
+    collector.addToolResult(toolCall.id, { fileId: 'image' } as ToolResult);
+    expect(collector.getSteps()).toEqual([{ ...step, generatedImageId: 'image' }]);
+  });
+
   it('marks the step failed without calling applyResult for ToolErrorResult-shaped results', () => {
     const applyResult = vi.fn((step, result: MathCalculateToolSuccessResponse) => {
       return { ...step, result: result.result ?? undefined };

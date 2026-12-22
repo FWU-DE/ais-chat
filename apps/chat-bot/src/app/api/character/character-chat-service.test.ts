@@ -2,6 +2,7 @@ import type { runAgentLoop } from '@ais-chat/ai-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ChatMessage } from '@/types/chat';
+import { decodeChatStreamEvent } from '@/utils/streaming';
 
 const mocks = vi.hoisted(() => ({
   runAgentLoopMock: vi.fn(),
@@ -63,6 +64,10 @@ vi.mock('@/auth/utils', () => ({
 
 vi.mock('@/utils/vidis/access', () => ({
   checkProductAccess: mocks.checkProductAccessMock,
+}));
+
+vi.mock('@shared/image-generation/image-generation-service', () => ({
+  getImageModelsWithDefault: async () => ({ defaultImageModel: { id: 'image' } }),
 }));
 
 vi.mock('@shared/users/usage', () => ({
@@ -195,7 +200,7 @@ async function collectStream(stream: ReadableStream<string>) {
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
-      if (value !== undefined) chunks.push(value);
+      if (value !== undefined && decodeChatStreamEvent(value) === null) chunks.push(value);
     }
   } finally {
     reader.releaseLock();
@@ -300,6 +305,96 @@ describe('sendCharacterMessage', () => {
       }),
     );
   });
+
+  const bird = '![Bird](attachment://bird)';
+  const fallback = '![](attachment://bird)';
+
+  it.each([
+    { outcome: 'complete', text: '', expected: fallback },
+    { outcome: 'complete', text: 'Done', expected: 'Done' },
+    { outcome: 'model error', text: '', expected: fallback },
+    { outcome: 'model error', text: 'Here', expected: `Here\n\n${fallback}` },
+    { outcome: 'model error', text: bird, expected: bird },
+    { outcome: 'cancelled', text: 'Here', expected: `Here\n\n${fallback}` },
+    { outcome: 'save error', text: bird, expected: bird },
+  ])(
+    'recovers missing images only when needed and charges once ($outcome, text "$text")',
+    async ({ outcome, text, expected }) => {
+      const { sendCharacterMessage } = await import('./character-chat-service');
+      mocks.dbGetCharacterByIdAndInviteCodeMock.mockResolvedValue({
+        ...character,
+        imageGenerationLimit: 2,
+      });
+      mocks.getUserAndContextByUserIdMock.mockResolvedValue({
+        ...teacherUserAndContext,
+        federalState: {
+          ...teacherUserAndContext.federalState,
+          featureToggles: { isImageGenerationEnabled: true },
+        },
+      });
+      if (outcome === 'save error') {
+        mocks.persistSharedChatResponseMock.mockRejectedValueOnce(new Error('Save failed'));
+      }
+      mocks.runAgentLoopMock.mockImplementationOnce(() => {});
+
+      const { stream } = await sendCharacterMessage({
+        characterId: character.id,
+        inviteCode: 'invite-code',
+        sharedSessionId: 'session-1',
+        userMessage: messages[0]!,
+      });
+      const agent: Parameters<typeof runAgentLoop>[0] = mocks.runAgentLoopMock.mock.calls[0]![0];
+      agent.onToolResult?.({
+        name: 'generate_image',
+        toolCallId: 'generate',
+        result: { fileId: 'bird' } as object,
+      });
+      if (text) agent.onTextChunk(text);
+      const usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+      const image = {
+        usage,
+        priceInCents: 7,
+        modelId: 'image',
+        provider: model.provider,
+        modelName: 'image',
+      };
+      const billed = { usage, priceInCents: 7, modelUsages: [image] };
+      if (outcome === 'cancelled') await stream.cancel();
+      if (outcome === 'model error') {
+        await agent.onError(new Error('Model failed'), billed);
+      } else {
+        await agent.onComplete({
+          ...billed,
+          modelId: model.id,
+          agentLoopMessages: [{ role: 'assistant', content: text }],
+        });
+      }
+      if (outcome !== 'cancelled') expect(await collectStream(stream)).toBe(expected);
+
+      expect(mocks.buildToolsMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          imageGeneration: {
+            model: { id: 'image' },
+            quota: { shared: true, conversationId: 'session-1', limit: 2 },
+          },
+        }),
+      );
+      expect(mocks.persistSharedChatResponseMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          generatedImageId: 'bird',
+          agentLoopMessages: [{ role: 'assistant', content: expected }],
+        }),
+      );
+      expect(mocks.dbUpdateTokenUsageByCharacterChatIdMock).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          userId: character.startedBy,
+          characterId: character.id,
+          modelId: 'image',
+          costsInCent: 7,
+        }),
+      );
+    },
+  );
 
   it('forwards fileIds to shared file service', async () => {
     const { sendCharacterMessage } = await import('./character-chat-service');

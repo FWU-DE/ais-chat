@@ -1,7 +1,7 @@
 import { Readable } from 'node:stream';
 
 import type { LlmModel } from '@ais-chat/api-database';
-import { NotFoundError } from '@shared/error';
+import { ForbiddenError, NotFoundError } from '@shared/error';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { IMAGE_GENERATION_INPUT_LIMIT } from '@/configuration-text-inputs/const';
@@ -13,6 +13,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@shared/db/functions/files', () => ({
   dbGetFilesInIds: mocks.dbGetFilesInIdsMock,
+}));
+
+vi.mock('@shared/db/functions/shared-chat-conversation', () => ({
+  dbGetMappedSharedChatFileIds: async () => [],
 }));
 
 vi.mock('@shared/s3', () => ({
@@ -114,6 +118,20 @@ describe('fetchInputImages', () => {
     await expect(
       fetchInputImages({ inputFileIds: ['file-1'], userId: 'user-1' }),
     ).rejects.toBeInstanceOf(NotFoundError);
+    expect(mocks.getFileFromS3Mock).not.toHaveBeenCalled();
+  });
+
+  it('rejects an anonymous file outside the student conversation before reading its bytes', async () => {
+    const { fetchInputImages } = await import('./image-generation-input-files');
+    mocks.dbGetFilesInIdsMock.mockResolvedValue([{ ...fileRecord, userId: null }]);
+
+    await expect(
+      fetchInputImages({
+        inputFileIds: [fileRecord.id],
+        userId: null,
+        sharedSessionId: 'another-session',
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
     expect(mocks.getFileFromS3Mock).not.toHaveBeenCalled();
   });
 

@@ -1,4 +1,9 @@
 import { generateImageWithBilling } from '@ais-chat/ai-core';
+import { linkFileToSharedChatConversation } from '@shared/db/functions/files';
+import {
+  releaseImageGeneration,
+  reserveImageGeneration,
+} from '@shared/db/functions/image-generation-quota';
 import { storeImageAttachment } from '@shared/files/fileService';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,6 +12,11 @@ import { fetchInputImages } from '@/utils/images/image-generation-input-files';
 import { buildGenerateImageTool, generateImageActivity } from './generate-image-tool';
 
 vi.mock('@ais-chat/ai-core', () => ({ generateImageWithBilling: vi.fn() }));
+vi.mock('@shared/db/functions/files', () => ({ linkFileToSharedChatConversation: vi.fn() }));
+vi.mock('@shared/db/functions/image-generation-quota', () => ({
+  reserveImageGeneration: vi.fn(),
+  releaseImageGeneration: vi.fn(),
+}));
 vi.mock('@shared/logging', () => ({ logError: vi.fn() }));
 vi.mock(import('@/utils/images/image-generation-input-files'), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -23,7 +33,7 @@ const model = {
 };
 
 const imageIds = ['earlier', 'b', 'c', 'd', 'e'];
-const tool = buildGenerateImageTool({
+const params = {
   model,
   apiKeyId: 'api-key',
   userId: 'user',
@@ -31,7 +41,10 @@ const tool = buildGenerateImageTool({
     ...imageIds.map((id) => ({ id, name: `${id}.png` })),
     { id: 'document', name: 'notes.pdf' },
   ],
-});
+};
+const tool = buildGenerateImageTool(params);
+const quota = { conversationId: 'conversation', limit: 1, shared: false };
+const limitedTool = buildGenerateImageTool({ ...params, quota });
 
 const prompt = 'Ein Wald';
 const inputImages = [
@@ -48,6 +61,7 @@ const image = {
 describe('generate image tool', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(reserveImageGeneration).mockResolvedValue(true);
     vi.mocked(fetchInputImages).mockResolvedValue(inputImages);
     vi.mocked(generateImageWithBilling).mockResolvedValue(image);
     vi.mocked(storeImageAttachment).mockResolvedValue({ fileId: 'file_generated', key: 'key' });
@@ -93,13 +107,40 @@ describe('generate image tool', () => {
     });
   });
 
+  it('keeps reference images and generated files in the anonymous conversation', async () => {
+    const shared = buildGenerateImageTool({ ...params, quota: { ...quota, shared: true } });
+    const result = await shared.handler({ prompt, referenceFileIds: ['earlier'] });
+
+    expect(fetchInputImages).toHaveBeenCalledWith({
+      inputFileIds: ['earlier'],
+      userId: null,
+      sharedSessionId: quota.conversationId,
+    });
+    expect(storeImageAttachment).toHaveBeenCalledWith(expect.objectContaining({ userId: null }));
+    expect(linkFileToSharedChatConversation).toHaveBeenCalledWith({
+      conversationId: quota.conversationId,
+      fileId: 'file_generated',
+    });
+    expect(result).toEqual({ fileId: 'file_generated' });
+  });
+
+  it('stops before billing if another request claimed the last image', async () => {
+    vi.mocked(reserveImageGeneration).mockResolvedValueOnce(false);
+    expect(await limitedTool.handler({ prompt })).toMatchObject({
+      error: expect.stringContaining('exhausted'),
+    });
+    expect(generateImageWithBilling).not.toHaveBeenCalled();
+    expect(releaseImageGeneration).not.toHaveBeenCalled();
+  });
+
   it('reports the billed cost once even when storage fails', async () => {
     vi.mocked(storeImageAttachment).mockRejectedValueOnce(new Error('Upload failed'));
     const reportUsage = vi.fn();
 
-    const result = await tool.handler({ prompt }, { reportUsage });
+    const result = await limitedTool.handler({ prompt }, { reportUsage });
 
     expect(result).toEqual({ error: 'The image could not be generated.' });
+    expect(releaseImageGeneration).not.toHaveBeenCalled();
     expect(reportUsage).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ modelId: model.id, priceInCents: image.priceInCents }),
     );
@@ -135,11 +176,22 @@ describe('generate image tool', () => {
   it('charges nothing and stores nothing when the provider fails', async () => {
     vi.mocked(generateImageWithBilling).mockRejectedValueOnce(new Error('timeout'));
     const reportUsage = vi.fn();
-    const result = await tool.handler({ prompt }, { reportUsage });
+    const result = await limitedTool.handler({ prompt }, { reportUsage });
 
+    expect(releaseImageGeneration).toHaveBeenCalledExactlyOnceWith(quota);
     expect(result).toEqual({ error: 'The image could not be generated.' });
     expect(reportUsage).not.toHaveBeenCalled();
     expect(storeImageAttachment).not.toHaveBeenCalled();
+  });
+
+  it('keeps the safe error if releasing an unbilled slot also fails', async () => {
+    vi.mocked(generateImageWithBilling).mockRejectedValueOnce(new Error('timeout'));
+    vi.mocked(releaseImageGeneration).mockRejectedValueOnce(new Error('private database details'));
+
+    const result = await limitedTool.handler({ prompt });
+
+    expect(releaseImageGeneration).toHaveBeenCalledExactlyOnceWith(quota);
+    expect(result).toEqual({ error: 'The image could not be generated.' });
   });
 
   it('shows the prompt and result ID in activity and tolerates invalid arguments', () => {

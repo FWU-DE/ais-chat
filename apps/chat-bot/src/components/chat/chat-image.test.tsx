@@ -5,9 +5,11 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TOOL_NAMES } from '@/types/tool-names';
-import { getScaledImageUrl } from '@/utils/files/scaled-image';
+import { getChatReplyHtml } from '@/utils/files/chat-clipboard';
+import { getImageUrlAtSize, getScaledImageUrl } from '@/utils/files/scaled-image';
 import { bakeAiBadge } from '@/utils/images/bake-ai-badge';
 import { getConversationImages } from '@/utils/images/conversation-images';
+import { getSharedChatImageUrl } from '@/utils/shared-chat-files';
 
 import { ChatImage, ConversationImagesContext } from './chat-image';
 import { ChatImageLabelsProvider, useChatImageLabels } from './chat-image-labels';
@@ -71,10 +73,14 @@ describe('conversation images in Markdown', () => {
     ]),
   });
 
-  function renderAnswer(markdown = '![](attachment://file_1)', controls?: ReactNode) {
+  function renderAnswer(
+    markdown = '![](attachment://file_1)',
+    controls?: ReactNode,
+    conversationImages = images,
+  ) {
     return act(async () =>
       root.render(
-        <ConversationImagesContext value={images}>
+        <ConversationImagesContext value={conversationImages}>
           <ChatImageLabelsProvider>
             {controls}
             <MarkdownDisplay renderImage={ChatImage}>{markdown}</MarkdownDisplay>
@@ -166,6 +172,59 @@ describe('conversation images in Markdown', () => {
       [getScaledImageUrl('file_2')],
       [getScaledImageUrl('file_1')],
     ]);
+  });
+
+  it('uses the shared session for live and restored images and copies repeated images without credentials', async () => {
+    const imageUrl = (fileId: string) =>
+      getSharedChatImageUrl({
+        fileId,
+        inviteCode: 'invite',
+        entityType: 'character',
+        entityId: 'character',
+        sharedSessionId: 'session',
+      });
+    const shared = {
+      messages: [
+        { id: 'restored', role: 'assistant' },
+        {
+          id: 'live',
+          role: 'assistant',
+          activitySteps: [
+            {
+              kind: 'tool',
+              id: 'tool',
+              tool: TOOL_NAMES.generateImage,
+              generatedImageId: 'file_1',
+            },
+          ],
+        },
+      ],
+      previews: new Map([
+        ['restored', [{ id: 'old', name: 'image.png', metadata: { generatedImage: true } }]],
+      ]),
+      imageUrl,
+    } satisfies Parameters<typeof getConversationImages>[0];
+    expect(getConversationImages({ ...shared, imageUrl: () => undefined }).size).toBe(0);
+    await renderAnswer(
+      '![](attachment://old) ![First](attachment://file_1) ![Again](attachment://file_1)',
+      <HideLabelButton />,
+      getConversationImages(shared),
+    );
+    const source = getImageUrlAtSize('file_1', imageUrl('file_1'));
+    expect(vi.mocked(bakeAiBadge).mock.calls).toEqual([
+      [getImageUrlAtSize('old', imageUrl('old'))],
+      [source],
+      [source],
+    ]);
+    await act(async () => container.querySelector('button')!.click());
+    expect(Array.from(container.querySelectorAll('img'), (img) => img.getAttribute('src'))).toEqual(
+      ['blob:baked', source, source],
+    );
+    const png = new Blob(['image'], { type: 'image/png' });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, blob: async () => png }));
+    const html = await getChatReplyHtml(container);
+    expect(html.match(/data:image\/png/g)).toHaveLength(3);
+    expect(html).not.toContain('sharedSessionId');
   });
 
   it('keeps the previous URL usable on a quick switch back and releases it on unmount', async () => {
