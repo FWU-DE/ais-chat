@@ -36,6 +36,10 @@ erDiagram
         enum user_role "teacher, student"
         text_array school_ids
     }
+    user_settings {
+        uuid user_id PK
+        jsonb settings "speech defaults, personalContext"
+    }
     user_permissions {
         uuid user_id PK
         jsonb permissions "e.g. createOfficialTemplates"
@@ -50,6 +54,7 @@ erDiagram
 
 - A **federal state** is the tenant. It defines the budgets, enabled features (`feature_toggles`), design, chat retention and – via its API key – the available models.
 - A **user** belongs to one federal state and one or more schools. Only pseudonymous IDs are stored (see [authentication-and-authorization.md](concepts/authentication-and-authorization.md)).
+- The **user settings** are one JSON object per user, created on the first save. Besides the speech defaults it holds the **personal context** (`personalContext: { isEnabled, content }`, at most 20,000 characters), which the general chat adds to its system prompt when the feature toggle `isPersonalContextEnabled` and the context toggle are on. The JSON is merged only at the top level, so the personal context is always saved as a whole. The settings dialog saves all settings together through one action.
 
 ## 5.2 Custom Chats and Sharing
 

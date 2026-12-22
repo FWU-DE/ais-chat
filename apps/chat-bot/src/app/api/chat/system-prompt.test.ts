@@ -1,0 +1,81 @@
+import { HELP_MODE_ASSISTANT_ID } from '@shared/db/const';
+import type {
+  AssistantSelectModel,
+  CharacterSelectModel,
+  LearningScenarioSelectModel,
+} from '@shared/db/schema';
+import { describe, expect, it } from 'vitest';
+
+import type { ObscuredFederalState } from '@/auth/utils';
+
+import { constructChatSystemPrompt } from './system-prompt';
+
+const PERSONAL_CONTEXT = '- Ich unterrichte Mathe an einem Gymnasium in Bremen';
+
+const federalState = {
+  id: 'federal-state-1',
+  supportContacts: null,
+  chatStorageTime: 120,
+} as unknown as ObscuredFederalState;
+
+const assistant = {
+  id: 'assistant-1',
+  name: 'Assistent',
+  description: 'Beschreibung',
+  instructions: 'Anweisungen',
+} as AssistantSelectModel;
+
+const character = {
+  id: 'character-1',
+  name: 'Goethe',
+  description: 'Dichter',
+  learningContext: '',
+  competence: '',
+  specifications: '',
+  restrictions: '',
+  initialMessage: '',
+} as unknown as CharacterSelectModel;
+
+const learningScenario = {
+  id: 'learning-scenario-1',
+  name: 'Lernszenario',
+  description: '',
+  studentExercise: 'Aufgabe',
+  additionalInstructions: '',
+} as unknown as LearningScenarioSelectModel;
+
+describe('constructChatSystemPrompt personal context', () => {
+  it('adds the personal context to the general chat', () => {
+    const prompt = constructChatSystemPrompt({
+      isTeacher: true,
+      federalState,
+      personalContext: PERSONAL_CONTEXT,
+    });
+
+    expect(prompt).toContain('Persönlicher Kontext der Lehrkraft');
+    expect(prompt).toContain(PERSONAL_CONTEXT);
+  });
+
+  it('adds no personal context section to the general chat without a personal context', () => {
+    const prompt = constructChatSystemPrompt({ isTeacher: true, federalState });
+
+    expect(prompt).not.toContain('Persönlicher Kontext der Lehrkraft');
+  });
+
+  it.each([
+    ['an assistant', { assistant }],
+    ['the help assistant', { assistant: { ...assistant, id: HELP_MODE_ASSISTANT_ID } }],
+    ['a character', { character }],
+    ['a learning scenario', { learningScenario }],
+  ])('never adds the personal context to a chat with %s', (_name, customChat) => {
+    const prompt = constructChatSystemPrompt({
+      ...customChat,
+      isTeacher: true,
+      federalState,
+      personalContext: PERSONAL_CONTEXT,
+    });
+
+    expect(prompt).not.toContain(PERSONAL_CONTEXT);
+    expect(prompt).not.toContain('Persönlicher Kontext der Lehrkraft');
+  });
+});

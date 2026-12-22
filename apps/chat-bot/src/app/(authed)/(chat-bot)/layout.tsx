@@ -76,7 +76,13 @@ export default async function ChatLayout({ children }: { children: React.ReactNo
   return (
     <SessionWatcher redirectTo="/api/auth/logout-callback">
       <FederalStateProvider federalState={federalState}>
-        <UserSettingsProvider settings={settings ?? {}} speechVoices={speechVoices}>
+        <UserSettingsProvider
+          settings={settings ?? {}}
+          speechVoices={speechVoices}
+          isPersonalContextEnabled={
+            user.federalState.featureToggles.isPersonalContextEnabled === true
+          }
+        >
           <SidebarProvider className="min-h-0">
             <LlmModelsProvider
               models={models}

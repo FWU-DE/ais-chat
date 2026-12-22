@@ -244,6 +244,7 @@ export const federalStateFeatureTogglesSchema = z.object({
   isCalculatorEnabled: z.boolean().optional(),
   isSpeechModelEnabled: z.boolean().optional(),
   isJsxGraphEnabled: z.boolean().optional(),
+  isPersonalContextEnabled: z.boolean().optional(),
 });
 export type FederalStateFeatureToggles = z.infer<typeof federalStateFeatureTogglesSchema>;
 
@@ -755,9 +756,21 @@ export const speechConfigSchema = z.object({
 export type SpeechVoice = z.infer<typeof speechVoiceSchema>;
 export type SpeechConfig = z.infer<typeof speechConfigSchema>;
 
+export const PERSONAL_CONTEXT_CONTENT_LENGTH_LIMIT = 20_000;
+
+export const personalContextSchema = z.object({
+  isEnabled: z.boolean(),
+  content: z.string().max(PERSONAL_CONTEXT_CONTENT_LENGTH_LIMIT),
+});
+
+export type PersonalContext = z.infer<typeof personalContextSchema>;
+
+export const DEFAULT_PERSONAL_CONTEXT: PersonalContext = { isEnabled: false, content: '' };
+
 export const userSettingsSchema = z.object({
   defaultSpeechVoice: z.string().trim().min(1).optional(),
   defaultIsSpeechOnly: z.boolean().optional(),
+  personalContext: personalContextSchema.optional(),
 });
 
 export type UserSettings = z.infer<typeof userSettingsSchema>;
