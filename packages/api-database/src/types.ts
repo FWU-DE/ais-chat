@@ -61,7 +61,6 @@ export const supportedImageFormatsSchema = z.array(z.string());
  */
 export const llmModelPublicSchema = z.object({
   id: z.string(),
-  provider: z.string(),
   name: z.string(),
   displayName: z.string(),
   description: z.string(),
@@ -74,6 +73,5 @@ export const llmModelPublicSchema = z.object({
   reasoning: reasoningConfigSchema.nullable().catch(null),
   isNew: z.boolean(),
   isDeleted: z.boolean(),
-  useBifrost: z.boolean(),
   safetyFilterEnabled: z.boolean(),
 });

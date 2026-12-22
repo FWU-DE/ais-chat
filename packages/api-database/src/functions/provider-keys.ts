@@ -2,6 +2,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 
 import { isCustomOpenAiProviderId } from '../bifrost-provider-sync/provider-config-builder/openai-compatible';
 import { db } from '../db';
+import { llmProviderKeyGoogleSettingsSchema } from '../llm-model';
 import {
   llmModelProviderKeyMappingTable,
   llmModelTable,
@@ -189,15 +190,11 @@ export async function dbGetModelIdByProviderAndUpstreamName({
   return mapping?.modelId;
 }
 
-export async function dbGetDirectModelConfiguration(modelId: string) {
+/** Credentials of the single enabled Google provider key a safety model runs on directly (no Bifrost). */
+export async function dbGetGoogleProviderKeySettingsByModelId(modelId: string) {
   const rows = await db
-    .select({
-      model: llmModelTable,
-      providerKey: llmProviderKeyTable,
-      upstreamModelName: llmModelProviderKeyMappingTable.upstreamModelName,
-    })
+    .select({ settings: llmProviderKeyTable.settings })
     .from(llmModelProviderKeyMappingTable)
-    .innerJoin(llmModelTable, eq(llmModelTable.id, llmModelProviderKeyMappingTable.llmModelId))
     .innerJoin(
       llmProviderKeyTable,
       eq(llmProviderKeyTable.id, llmModelProviderKeyMappingTable.providerKeyId),
@@ -205,22 +202,11 @@ export async function dbGetDirectModelConfiguration(modelId: string) {
     .where(
       and(
         eq(llmModelProviderKeyMappingTable.llmModelId, modelId),
+        eq(llmProviderKeyTable.provider, 'google'),
         eq(llmProviderKeyTable.isEnabled, true),
       ),
     );
   if (rows.length !== 1) return undefined;
-  const row = rows[0]!;
-  const setting =
-    row.providerKey.settings.provider === 'azure'
-      ? {
-          ...row.providerKey.settings,
-          baseUrl: `${row.providerKey.settings.baseUrl}/openai/deployments/${row.upstreamModelName}`,
-        }
-      : row.providerKey.settings;
-  return {
-    ...row.model,
-    provider: row.providerKey.provider === 'google' ? 'google' : row.providerKey.provider,
-    setting,
-    name: row.upstreamModelName,
-  };
+  const parsed = llmProviderKeyGoogleSettingsSchema.safeParse(rows[0]!.settings);
+  return parsed.success ? parsed.data : undefined;
 }

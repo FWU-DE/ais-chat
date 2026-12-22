@@ -48,7 +48,6 @@ describe('billImageGenerationUsageToApiKey', () => {
     const imageModel: AiModel = {
       id: 'model-123',
       name: 'test-model',
-      provider: 'ionos',
       priceMetadata: {
         type: 'image',
         pricePerImageInCent: 50,
@@ -73,7 +72,6 @@ describe('billImageGenerationUsageToApiKey', () => {
       id: 'model-789',
       name: 'token-image-model',
       displayName: 'Token Image Model',
-      provider: 'azure',
       priceMetadata: {
         type: 'image',
         inputTextTokenPriceInCentPer1MillionTokens: 1,
@@ -108,7 +106,6 @@ describe('billImageGenerationUsageToApiKey', () => {
       id: 'model-456',
       name: 'text-model',
       displayName: 'Text Model',
-      provider: 'azure',
       priceMetadata: {
         type: 'text',
       },

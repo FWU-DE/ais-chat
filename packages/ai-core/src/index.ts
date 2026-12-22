@@ -1,3 +1,4 @@
+export { BIFROST_FALLBACK_PROVIDER } from './bifrost-headers';
 export * from './chat/index';
 export * from './embeddings/index';
 export * from './errors';

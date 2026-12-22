@@ -1,7 +1,8 @@
 import {
-  dbGetDirectModelConfiguration,
+  dbGetGoogleProviderKeySettingsByModelId,
   dbGetModelById,
   dbGetModelByNameAndApiKeyId,
+  type LlmModelWithSecrets,
 } from '@ais-chat/api-database';
 
 import type { AiModel as TextAiModel } from '../chat/types';
@@ -87,7 +88,7 @@ async function getModelById<T extends ModelType>(
   if (model.priceMetadata.type !== type) {
     throw new InvalidModelError(`Model with id ${modelId} is not of type ${type}`);
   }
-  return resolveRoutingModel(model) as Promise<ModelByType[T]>;
+  return resolveModel(model, type);
 }
 
 async function getModelByName<T extends ModelType>(
@@ -102,20 +103,21 @@ async function getModelByName<T extends ModelType>(
   if (model.priceMetadata.type !== type) {
     throw new InvalidModelError(`Model ${modelName} is not of type ${type}`);
   }
-  return resolveRoutingModel(model) as Promise<ModelByType[T]>;
+  return resolveModel(model, type);
 }
 
-async function resolveRoutingModel<TModel extends { id: string; useBifrost: boolean }>(
-  model: TModel,
-): Promise<TModel> {
-  if (model.useBifrost !== false) {
-    return model;
-  }
-  const directModel = await dbGetDirectModelConfiguration(model.id);
-  if (!directModel) {
+// Safety models run on Google Vertex AI directly, so they need the credentials of their provider key.
+async function resolveModel<T extends ModelType>(
+  model: LlmModelWithSecrets,
+  type: T,
+): Promise<ModelByType[T]> {
+  if (type !== 'safety') return model as ModelByType[T];
+
+  const googleSettings = await dbGetGoogleProviderKeySettingsByModelId(model.id);
+  if (!googleSettings) {
     throw new InvalidModelError(
-      `Model ${model.id} requires exactly one enabled provider key when Bifrost is disabled`,
+      `Safety model ${model.id} requires exactly one enabled Google provider key`,
     );
   }
-  return directModel as unknown as TModel;
+  return { ...model, googleSettings } as ModelByType[T];
 }

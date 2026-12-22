@@ -47,8 +47,6 @@ describe('constructBifrostEmbeddingGenerationFn', () => {
     const model = {
       id: 'model-bifrost-embedding',
       name: 'embedding-model',
-      provider: 'bifrost',
-      setting: { provider: 'openai', apiKey: 'unused', baseUrl: 'unused' },
     } as AiModel;
 
     const generateEmbeddings = constructBifrostEmbeddingGenerationFn(model);
@@ -80,16 +78,14 @@ describe('constructBifrostEmbeddingGenerationFn', () => {
 
     const model = {
       id: 'model-bifrost-embedding',
-      name: 'anthropic/claude-embedding-model',
-      provider: 'bifrost',
-      setting: { provider: 'google', projectId: 'project', location: 'europe-west3' },
+      name: 'org/embedding-model',
     } as AiModel;
 
     const generateEmbeddings = constructBifrostEmbeddingGenerationFn(model);
     await generateEmbeddings({ texts: ['hello'], model: model.name });
 
     expect(createMock).toHaveBeenCalledWith(
-      expect.objectContaining({ model: 'anthropic/claude-embedding-model' }),
+      expect.objectContaining({ model: 'org/embedding-model' }),
     );
   });
 });

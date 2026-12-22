@@ -41,7 +41,6 @@ describe('generateTextWithBilling', () => {
   const mockModel = {
     id: 'model-123',
     name: 'test-model',
-    provider: 'ionos',
     priceMetadata: {
       type: 'text',
       promptTokenPriceInCentPer1MillionTokens: 100,
@@ -88,8 +87,8 @@ describe('generateTextWithBilling', () => {
       ...mockTextResponse,
       modelId: 'model-123',
       priceInCents: 50,
-      // Falls back to the billing model's own provider/name since the provider response omitted them.
-      provider: 'ionos',
+      // Falls back to Bifrost and the billing model's name since the provider response omitted them.
+      provider: 'bifrost',
       modelName: 'test-model',
     });
   });
@@ -149,7 +148,6 @@ describe('generateTextStreamWithBilling', () => {
   const mockModel = {
     id: 'model-123',
     name: 'test-model',
-    provider: 'ionos',
     priceMetadata: {
       type: 'text',
       promptTokenPriceInCentPer1MillionTokens: 100,

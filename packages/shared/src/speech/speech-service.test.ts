@@ -22,7 +22,6 @@ import { generateSpeechPreview } from './speech-service';
 
 const speechModel = {
   id: 'speech-model-id',
-  provider: 'bifrost',
   name: 'speech-model',
   priceMetadata: { type: 'speech', priceInCentPer1MillionCharacters: 1 },
   modelConfig: { voices: [{ name: 'alloy' }, { name: 'nova' }] },

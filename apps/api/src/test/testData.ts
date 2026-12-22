@@ -16,18 +16,11 @@ export const testModel: LlmInsertModel = {
   name: 'Test LLM',
   displayName: 'Test LLM',
   description: 'Test LLM Description',
-  provider: 'openai',
   priceMetadata: {
     type: 'text',
     completionTokenPriceInCentPer1MillionTokens: 1,
     promptTokenPriceInCentPer1MillionTokens: 1,
   },
-  setting: {
-    apiKey: 'sk-test',
-    baseUrl: 'https://api.openai.com/v1',
-    provider: 'openai',
-  },
   isNew: true,
   isDeleted: false,
-  useBifrost: true,
 };

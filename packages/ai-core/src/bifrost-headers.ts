@@ -57,3 +57,6 @@ export function stripBifrostProviderPrefix(
     ? deployment.slice(provider.length + 1)
     : deployment;
 }
+
+/** Gateway attribution when upstream identity is missing or speech spans multiple routed requests. */
+export const BIFROST_FALLBACK_PROVIDER = 'bifrost';
