@@ -152,7 +152,9 @@ describe('POST /v1/syncs/check', () => {
     const unchanged = await check();
     expect(unchanged.json()).toMatchObject({ configuration: 'synced' });
     expect(unchanged.body).not.toContain('lastSyncedHash');
-    expect(unchanged.body).not.toContain(SECRET.a1);
+    for (const secret of [SECRET.a2, SECRET.b1, SECRET.d1]) {
+      expect(unchanged.body).not.toContain(secret);
+    }
 
     const changed = syncRequest();
     changed.providers[0]!.keys[0]!.value = SECRET.a1;
