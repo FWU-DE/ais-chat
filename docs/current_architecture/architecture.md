@@ -220,7 +220,7 @@ graph LR
     subgraph be["Backend / integration concerns"]
         sdb["src/db/\n(schema.ts, migrate.ts, seed/)"]
         sint["src/knotenpunkt/ · src/logging/\nsrc/s3/ · src/valkey/ · src/sentry/"]
-        score["src/env.ts · src/metrics/"]
+        score["src/env.ts"]
     end
 
     sl --> sg
