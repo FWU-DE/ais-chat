@@ -1697,6 +1697,7 @@ describe('learning-scenario-service', () => {
         originalLearningScenarioId: null,
         hasLinkAccess: false,
         isWebSearchEnabled: false,
+        imageGenerationLimit: null,
         isSpeechEnabled: true,
         voice: '',
         speechOnly: false,

@@ -55,6 +55,9 @@ erDiagram
 
 Assistants, characters and learning scenarios are called **custom chats**. They share the same structure: owner, instructions, attached files and links, sharing flags and a reference to the template they were copied from.
 
+A custom chat's optional `image_generation_limit` sets the number of images per conversation.
+The counter lives on `conversation` or `shared_chat_conversation` so regenerating a reply does not restore spent images.
+
 ```mermaid
 erDiagram
     user_entity ||--o{ assistant : "owns"

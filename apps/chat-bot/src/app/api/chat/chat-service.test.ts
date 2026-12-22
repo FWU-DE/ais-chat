@@ -529,7 +529,7 @@ describe('sendChatMessage', () => {
         type === 'chat' && enabled ? 1 : 0,
       );
       expect(mocks.buildToolsMock).toHaveBeenCalledWith(
-        expect.objectContaining({ imageModel: expected ? model : undefined }),
+        expect.objectContaining({ imageGeneration: expected ? { model } : undefined }),
       );
     },
   );
