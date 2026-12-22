@@ -3,7 +3,7 @@ import { billTextGenerationUsageToApiKey } from '../api-keys/billing';
 import { hasAccessToModel } from '../api-keys/model-access';
 import { BIFROST_FALLBACK_PROVIDER } from '../bifrost-headers';
 import { normalizeAiGenerationError } from '../errors';
-import { getTextModelById } from '../models';
+import { getTextModelById, getTextModelByName } from '../models';
 import { recordEstimatedTokenUsage } from './metrics/estimated-token-usage';
 import { getUsedModelId } from './model-selection';
 import { generateAgenticStream } from './providers';
@@ -91,4 +91,32 @@ export async function* generateAgenticStreamWithBilling(
   } catch (error) {
     throw normalizeAiGenerationError(error, 'Agentic stream failed');
   }
+}
+
+/**
+ * Generates streaming agentic output using a model looked up by name, with access control and billing.
+ * The stream only reports tool calls requested by the model; executing them is up to the caller.
+ *
+ * @param modelName - The name of the text model to use for generation
+ * @param messages - The conversation messages, including assistant tool calls and tool results
+ * @param apiKeyId - The ID of the API key to verify access and bill usage
+ * @param options - Generation options, usually including `tools`
+ *
+ * @returns An object with the model and an async generator yielding StreamEvent objects
+ */
+export async function generateAgenticStreamByNameWithBilling(
+  modelName: string,
+  messages: Message[],
+  apiKeyId: string,
+  options?: GenerationOptions,
+) {
+  const model = await getTextModelByName(modelName, apiKeyId);
+  const stream = generateAgenticStreamWithBilling(
+    { modelIds: [model.id], modelName: model.name },
+    messages,
+    apiKeyId,
+    undefined,
+    options,
+  );
+  return { stream, model };
 }

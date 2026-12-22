@@ -112,6 +112,8 @@ function FullscreenImageContent({ src, alt, fileId, badgeSwitch }: FullscreenIma
           height={MAX_SCALED_IMAGE_DIMENSION}
           unoptimized
           loading="eager"
+          // Avoid a blank frame while switching between the original and the marked image.
+          decoding={badgeSwitch ? 'sync' : undefined}
           crossOrigin="anonymous"
           className="h-auto object-contain"
           style={{ width, maxHeight }}

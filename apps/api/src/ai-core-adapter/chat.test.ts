@@ -1,16 +1,21 @@
-import type { ChatCompletionMessageParam } from 'openai/resources/chat/completions.js';
+import type {
+  ChatCompletionFunctionTool,
+  ChatCompletionMessageParam,
+} from 'openai/resources/chat/completions.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { chatCompletion, chatCompletionStream } from './chat';
 
 const mocks = vi.hoisted(() => ({
   checkInputSafety: vi.fn(),
+  generateAgenticStreamByNameWithBilling: vi.fn(),
   generateTextByNameWithBilling: vi.fn(),
   generateTextStreamByNameWithBilling: vi.fn(),
 }));
 
 vi.mock('@ais-chat/ai-core', () => ({
   checkInputSafety: mocks.checkInputSafety,
+  generateAgenticStreamByNameWithBilling: mocks.generateAgenticStreamByNameWithBilling,
   generateTextByNameWithBilling: mocks.generateTextByNameWithBilling,
   generateTextStreamByNameWithBilling: mocks.generateTextStreamByNameWithBilling,
 }));
@@ -160,5 +165,163 @@ describe('chat safety integration', () => {
       ],
       apiKeyId,
     );
+  });
+});
+
+describe('client-defined tools', () => {
+  const model = { name: 'test-model' };
+  const usage = { promptTokens: 20, completionTokens: 5, totalTokens: 25 };
+  const apiKeyId = 'api-key-id';
+  const tools: ChatCompletionFunctionTool[] = [
+    {
+      type: 'function',
+      function: {
+        name: 'get_weather',
+        description: 'Current weather',
+        parameters: { type: 'object', properties: { city: { type: 'string' } } },
+      },
+    },
+  ];
+  const messages: ChatCompletionMessageParam[] = [{ role: 'user', content: 'Weather in Munich?' }];
+  const toolCall = { id: 'call_1', name: 'get_weather', arguments: '{"city":"Munich"}' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.generateAgenticStreamByNameWithBilling.mockResolvedValue({
+      model,
+      stream: (function* () {
+        yield { type: 'text', delta: 'Checking.' };
+        yield { type: 'tool_call', call: toolCall };
+        yield { type: 'finish', usage };
+      })(),
+    });
+  });
+
+  it('passes tools to the agentic stream with strict mode off by default', async () => {
+    await chatCompletion({
+      modelName: 'test-model',
+      messages,
+      apiKeyId,
+      tools,
+      toolChoice: 'auto',
+    });
+
+    expect(mocks.generateTextByNameWithBilling).not.toHaveBeenCalled();
+    expect(mocks.generateAgenticStreamByNameWithBilling).toHaveBeenCalledWith(
+      'test-model',
+      [{ role: 'user', content: 'Weather in Munich?' }],
+      apiKeyId,
+      {
+        maxTokens: undefined,
+        temperature: undefined,
+        toolChoice: 'auto',
+        tools: [
+          {
+            name: 'get_weather',
+            description: 'Current weather',
+            parameters: { type: 'object', properties: { city: { type: 'string' } } },
+            strict: false,
+          },
+        ],
+      },
+    );
+  });
+
+  it('returns tool calls in OpenAI format for non-streaming requests', async () => {
+    const result = await chatCompletion({ modelName: 'test-model', messages, apiKeyId, tools });
+
+    expect(result.choices[0]?.finish_reason).toBe('tool_calls');
+    expect(result.choices[0]?.message).toMatchObject({
+      role: 'assistant',
+      content: 'Checking.',
+      tool_calls: [
+        {
+          id: 'call_1',
+          type: 'function',
+          function: { name: 'get_weather', arguments: '{"city":"Munich"}' },
+        },
+      ],
+    });
+    expect(result.usage).toEqual({ prompt_tokens: 20, completion_tokens: 5, total_tokens: 25 });
+  });
+
+  it('streams tool calls as delta.tool_calls and finishes with tool_calls', async () => {
+    const stream = await chatCompletionStream({
+      modelName: 'test-model',
+      messages,
+      apiKeyId,
+      tools,
+    });
+    const output = new TextDecoder().decode(await new Response(stream).arrayBuffer());
+
+    expect(output).toContain('"delta":{"content":"Checking."}');
+    expect(output).toContain(
+      '"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"get_weather","arguments":"{\\"city\\":\\"Munich\\"}"}}]}',
+    );
+    expect(output).toContain('"finish_reason":"tool_calls"');
+  });
+
+  it('checks tool results with the safety model like user input', async () => {
+    mocks.checkInputSafety.mockResolvedValue(undefined);
+    const toolMessages: ChatCompletionMessageParam[] = [
+      ...messages,
+      {
+        role: 'assistant',
+        content: null,
+        tool_calls: [
+          {
+            id: 'call_1',
+            type: 'function',
+            function: { name: 'get_weather', arguments: '{"city":"Munich"}' },
+          },
+        ],
+      },
+      { role: 'tool', content: 'Sunny, 3 °C', tool_call_id: 'call_1' },
+    ];
+
+    await chatCompletion({
+      modelName: 'test-model',
+      messages: toolMessages,
+      apiKeyId,
+      tools,
+      safetyModelName: 'safety-model',
+    });
+
+    expect(mocks.checkInputSafety).toHaveBeenCalledWith(
+      'safety-model',
+      [
+        { role: 'user', content: 'Weather in Munich?', images: undefined },
+        { role: 'assistant', content: '', images: undefined },
+        { role: 'user', content: 'Sunny, 3 °C', images: undefined },
+      ],
+      apiKeyId,
+    );
+  });
+
+  it('uses a strict-mode compatible schema for tools without parameters', async () => {
+    await chatCompletion({
+      modelName: 'test-model',
+      messages,
+      apiKeyId,
+      tools: [{ type: 'function', function: { name: 'ping', strict: true } }],
+    });
+
+    expect(mocks.generateAgenticStreamByNameWithBilling.mock.calls[0]?.[3].tools).toEqual([
+      {
+        name: 'ping',
+        description: '',
+        parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
+        strict: true,
+      },
+    ]);
+  });
+
+  it('uses the plain text generation when the tool list is empty', async () => {
+    mocks.generateTextByNameWithBilling.mockResolvedValue({ model, text: 'Hi', usage });
+
+    const result = await chatCompletion({ modelName: 'test-model', messages, apiKeyId, tools: [] });
+
+    expect(mocks.generateAgenticStreamByNameWithBilling).not.toHaveBeenCalled();
+    expect(result.choices[0]?.finish_reason).toBe('stop');
   });
 });
