@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-import { authorizationHeader, getModel, getSpeechModel } from '../utils/api.js';
-import { withIsolatedSpeechApiKey } from '../utils/speech-usage.js';
+import { authorizationHeader, getModel, getSpeechModel } from '../utils/api';
+import { isMp3Audio } from '../utils/audio';
+import { withIsolatedSpeechApiKey } from '../utils/speech-usage';
 
 const mockSpeechRequest = {
   model: 'mock-speech',
@@ -146,10 +147,7 @@ test.describe('speech model success responses', () => {
 
     const audio = await response.body();
     expect(audio.length).toBeGreaterThan(1000);
-    expect(
-      (audio[0] === 0xff && (audio[1]! & 0xe0) === 0xe0) ||
-        audio.subarray(0, 3).toString() === 'ID3',
-    ).toBe(true);
+    expect(isMp3Audio(audio)).toBe(true);
   });
 
   test('streams audio and a completion event as SSE', { tag: '@smoke' }, async ({ request }) => {
