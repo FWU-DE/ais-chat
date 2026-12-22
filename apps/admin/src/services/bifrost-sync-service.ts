@@ -1,12 +1,12 @@
 import { dbGetAllProviderKeysWithModels } from '@ais-chat/api-database';
 import { buildBifrostProviderConfigs } from '@ais-chat/api-database/bifrost-provider-sync';
 import {
+  syncCheckStatusSchema,
   type SyncRequest,
   syncRestartRequiredSchema,
   type SyncStatus,
   syncStatusSchema,
 } from '@ais-chat/api-database/bifrost-provider-sync/contract';
-import { hashProviderConfigs } from '@ais-chat/api-database/bifrost-provider-sync/core';
 import { cache } from 'react';
 
 import { env } from '@/consts/env';
@@ -78,25 +78,16 @@ const loadDesiredProviders = async () =>
   buildBifrostProviderConfigs(await dbGetAllProviderKeysWithModels());
 
 export const getBifrostSyncStatus = cache(async (): Promise<BifrostSyncStatus | null> => {
-  const status = await readSyncStatus();
-  if (!status) return null;
-
-  const { phase, lastRun, lastSyncedHash } = status;
-  let configuration: BifrostSyncStatus['configuration'] = 'unknown';
-  if (phase === 'failed') {
-    // A failed sync can have partially written a different configuration.
-    configuration = 'needs-sync';
-  } else if (phase === 'idle' && lastSyncedHash !== undefined) {
-    try {
-      configuration =
-        hashProviderConfigs(await loadDesiredProviders()) === lastSyncedHash
-          ? 'synced'
-          : 'needs-sync';
-    } catch {
-      // Query errors can include provider-key data. Keep the status unavailable.
-      return null;
-    }
-  }
+  if (!env.bifrostSyncUrl) return null;
+  // Query errors can include provider-key data. Keep the status unavailable.
+  const providers = await loadDesiredProviders().catch(() => null);
+  if (!providers) return null;
+  const response = await requestSyncService('/v1/syncs/check', JSON.stringify({ providers }));
+  if (response?.status !== 200) return null;
+  const parsed = syncCheckStatusSchema.safeParse(await response.json().catch(() => null));
+  if (!parsed.success) return null;
+  const status = parsed.data;
+  const { phase, lastRun, configuration } = status;
 
   return {
     phase,

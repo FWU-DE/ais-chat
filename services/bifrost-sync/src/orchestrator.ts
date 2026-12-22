@@ -3,12 +3,14 @@ import { randomUUID } from 'node:crypto';
 import type {
   RunInfo,
   RunOutcome,
+  SyncCheckStatus,
   SyncRequest,
   SyncStatus,
 } from '@ais-chat/api-database/bifrost-provider-sync/contract';
-import { hashProviderConfigs } from '@ais-chat/api-database/bifrost-provider-sync/core';
+import type { BifrostProviderConfig } from '@ais-chat/api-database/bifrost-provider-sync/core';
 
 import { syncAll } from './bifrost-sync-core';
+import { hashProviderConfigs } from './hash-provider-configs';
 import { KubeError } from './kube-client';
 import { type Restarter, sleep } from './restarter';
 import { ConflictError, type Instance, type State } from './types';
@@ -52,6 +54,18 @@ export class Orchestrator {
   status(): SyncStatus {
     const { phase, run, lastRun, lastSyncedHash } = this.state;
     return { phase, run, lastRun, lastSyncedHash };
+  }
+
+  check(providers: BifrostProviderConfig[]): SyncCheckStatus {
+    const { phase, run, lastRun, lastSyncedHash } = this.state;
+    let configuration: SyncCheckStatus['configuration'] = 'unknown';
+    if (phase === 'failed') {
+      // A failed sync can have partially written a different configuration.
+      configuration = 'needs-sync';
+    } else if (phase === 'idle' && lastSyncedHash !== undefined) {
+      configuration = hashProviderConfigs(providers) === lastSyncedHash ? 'synced' : 'needs-sync';
+    }
+    return { phase, run, lastRun, configuration };
   }
 
   async start(request: SyncRequest): Promise<{ runId: string } | { unchanged: true }> {

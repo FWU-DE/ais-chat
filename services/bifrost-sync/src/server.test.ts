@@ -120,6 +120,86 @@ describe('POST /v1/syncs validation', () => {
   });
 });
 
+describe('POST /v1/syncs/check', () => {
+  const check = (payload: object = syncRequest()) =>
+    h.app.inject({ method: 'POST', url: '/v1/syncs/check', headers: h.auth, payload });
+
+  test('requires authentication', async () => {
+    const response = await h.app.inject({
+      method: 'POST',
+      url: '/v1/syncs/check',
+      payload: syncRequest(),
+    });
+    expect(response.statusCode).toBe(401);
+  });
+
+  test('reports unknown before a successful sync without writing or restarting', async () => {
+    const before = await h.status();
+    const response = await check();
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ phase: 'idle', configuration: 'unknown' });
+    expect(await h.status()).toEqual(before);
+    expect(h.sync).not.toHaveBeenCalled();
+    expect(h.cluster.patches).toHaveLength(0);
+  });
+
+  test('compares the desired configuration without exposing hashes or provider keys', async () => {
+    await h.post(syncRequest());
+    await h.runToEnd();
+    h.sync.mockClear();
+    const before = await h.status();
+    const patchCount = h.cluster.patches.length;
+    const unchanged = await check();
+    expect(unchanged.json()).toMatchObject({ configuration: 'synced' });
+    expect(unchanged.body).not.toContain('lastSyncedHash');
+    expect(unchanged.body).not.toContain(SECRET.a1);
+
+    const changed = syncRequest();
+    changed.providers[0]!.keys[0]!.value = SECRET.a1;
+    expect((await check(changed)).json()).toMatchObject({ configuration: 'needs-sync' });
+    expect((await check({ providers: [] })).json()).toMatchObject({ configuration: 'needs-sync' });
+    expect(await h.status()).toEqual(before);
+    expect(h.sync).not.toHaveBeenCalled();
+    expect(h.cluster.patches).toHaveLength(patchCount);
+  });
+
+  test('reports needs-sync after failed writes even for the last successful config', async () => {
+    await h.post(syncRequest());
+    await h.runToEnd();
+    h.sync.mockResolvedValueOnce([{ provider: 'pa', step: 'provider', message: 'HTTP 500' }]);
+    const changed = syncRequest();
+    changed.providers[0]!.keys[0]!.value = SECRET.a1;
+    await h.post(changed);
+    await h.runToEnd();
+    expect((await check()).json()).toMatchObject({ phase: 'failed', configuration: 'needs-sync' });
+  });
+
+  test('reports unknown while syncing and restarting', async () => {
+    const writing = Promise.withResolvers<[]>();
+    const rollingOut = Promise.withResolvers<void>();
+    h.sync.mockReturnValue(writing.promise);
+    h.cluster.waitForRollout = () => rollingOut.promise;
+    await h.post(syncRequest());
+    expect((await check()).json()).toMatchObject({ phase: 'syncing', configuration: 'unknown' });
+    writing.resolve([]);
+    await expect.poll(() => h.status()).toMatchObject({ phase: 'restarting' });
+    expect((await check()).json()).toMatchObject({ phase: 'restarting', configuration: 'unknown' });
+    rollingOut.resolve();
+    await h.runToEnd();
+  });
+
+  test('rejects invalid data without echoing provider keys', async () => {
+    const response = await check({
+      providers: [
+        { provider: 'pa', keys: [{ name: '', value: SECRET.a1, models: [], weight: 1 }] },
+      ],
+    });
+    expect(response.statusCode).toBe(422);
+    expect(response.body).not.toContain(SECRET.a1);
+    expect(h.sync).not.toHaveBeenCalled();
+  });
+});
+
 describe('GET /v1/status and /metrics', () => {
   test('reports phase, run progress and the last run', async () => {
     expect((await h.status()).phase).toBe('idle');

@@ -147,6 +147,10 @@ export const syncStatusSchema = z.object({
 });
 
 export type SyncStatus = z.infer<typeof syncStatusSchema>;
+export const syncCheckStatusSchema = syncStatusSchema.omit({ lastSyncedHash: true }).extend({
+  configuration: z.enum(['unknown', 'synced', 'needs-sync']),
+});
+export type SyncCheckStatus = z.infer<typeof syncCheckStatusSchema>;
 export type RunInfo = z.infer<typeof runInfoSchema>;
 export type RunOutcome = z.infer<typeof syncRunOutcomeSchema>;
 export type SyncError = z.infer<typeof syncErrorSchema>;

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { startBifrostSync } from './bifrost-sync-service';
+import { getBifrostSyncStatus, startBifrostSync } from './bifrost-sync-service';
 
 vi.mock('@/consts/env', () => ({
   env: { bifrostSyncUrl: 'http://localhost:8090', bifrostSyncToken: 'dummy-test-token' },
@@ -14,6 +14,37 @@ const fetchMock = vi.fn<typeof fetch>();
 
 beforeEach(() => vi.stubGlobal('fetch', fetchMock.mockReset()));
 afterEach(() => vi.unstubAllGlobals());
+
+it.each(['unknown', 'synced', 'needs-sync'] as const)(
+  'uses the service configuration result %s without comparing hashes',
+  async (configuration) => {
+    fetchMock.mockResolvedValueOnce(Response.json({ phase: 'idle', configuration }));
+    expect(await getBifrostSyncStatus()).toMatchObject({ phase: 'idle', configuration });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, request] = fetchMock.mock.lastCall!;
+    expect(url).toEqual(new URL('http://localhost:8090/v1/syncs/check'));
+    expect(request).toMatchObject({
+      method: 'POST',
+      headers: { Authorization: 'Bearer dummy-test-token' },
+    });
+    expect(JSON.parse(String(request?.body))).toEqual({ providers: [] });
+  },
+);
+
+it.each([
+  () => Response.json({ error: 'not found' }, { status: 404 }),
+  () => Response.json({ phase: 'idle' }),
+  () => Response.json({ phase: 'idle', configuration: 'invalid' }),
+  () => new Response('not JSON'),
+])('keeps the status unavailable when the check response is unusable', async (response) => {
+  fetchMock.mockResolvedValueOnce(response());
+  expect(await getBifrostSyncStatus()).toBeNull();
+});
+
+it('keeps the status unavailable when the check request fails', async () => {
+  fetchMock.mockRejectedValueOnce(new Error('request failed'));
+  expect(await getBifrostSyncStatus()).toBeNull();
+});
 
 it('does not submit an empty provider list until confirmed', async () => {
   fetchMock.mockResolvedValueOnce(Response.json({ phase: 'idle' }));
