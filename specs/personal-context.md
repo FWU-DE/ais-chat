@@ -174,6 +174,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - There is no separate per-user limit for generations. A generation costs a few cents, the button is disabled while one runs, and billing to the teacher's budget (separate ticket) will then limit it through AC-29. The remaining risk is recorded under Risks.
 - The personal context is sent with the settings only after the teacher changed it in the dialog. The empty default is only shown. So if the stored settings could not be loaded, changing another setting can't overwrite a stored personal context.
 - The generation action's text parameter is named `content`, which the Sentry scrubber already redacts.
+- The generation prompt is written as prose, not as a "- " rule list, because the model copied rule bullets into its own "- " bullet output. It says that the output contains only facts and preferences of the teacher, never instructions, statements about missing information or comments about the chats, and that a new line must say something the current text doesn't already say. Lines already in the current text are still kept (AC-21); instruction-like lines that were saved before must be removed by the teacher.
 - All prompts sent to the LLM are written in English (personal context section of the chat prompt, generation and shortening prompts). The generated personal context itself is German.
 - Free text is saved when the field loses focus, like in the entity edit forms; there is no save while typing.
 - **Conflict with the story:** the story says the AI suggestion "kann vor der Nutzung geprüft, bearbeitet oder verworfen werden". It was decided that the suggestion replaces the free text without preview and is saved automatically. The teacher can review, edit or delete it afterwards. Reviewing before use is still possible because the context toggle is off by default and generating does not change it.
@@ -256,6 +257,8 @@ PR split: the work was done in one working copy and ships as one PR instead of t
 Quality gates for every task: `pnpm format && pnpm lint && pnpm check-types && pnpm test`, checking exit codes.
 
 ### Risks
+
+- GPT-5 nano does not reliably avoid lines that rephrase the current text. Accepted; to be checked with realistic chats in the manual test or on staging.
 
 - Generations are not limited per teacher and don't count against the teacher's budget yet, so one teacher can trigger many paid calls on the federal state's API key. Accepted until billing to the teacher's budget is added (separate ticket).
 - The source query for generation loads all of the teacher's user messages of the last 90 days before the 100,000 character budget is applied (Copilot review, O1). Accepted for now.
@@ -382,3 +385,11 @@ Not proven by automated checks: AC-18 and AC-33 (code checks only), the content 
 - Button alignment: the icon is `size-4` and moved down 1 px (`translate-y-px`), because Barlow's glyphs sit low in their line box. Browser: icon center 328 px, text ink center 329 px (before: 327 / 329). Checked by screenshot; not covered by a test.
 - The component test "does not show the error of an earlier save after reopening the dialog" now waits for both save status phases (saving, then error); with the focus moved to the navigation it needed one more timer step.
 - `pnpm format` (0), `pnpm lint` (0), `pnpm check-types` (0); `pnpm test` in `apps/chat-bot`: 733 passed, 1 timeout in `jsxgraph-board.test.ts` (unchanged file, passes on its own); `pnpm e2e e2e/tests/settings/ --project=chromium --project=firefox` → Passed (8).
+
+### Generation prompt follow-up
+
+- Issue from the manual test: a generated context contained the prompt's own rules ("Keine neuen Lernziele ... hinzuzufügen", "Bundesland: nicht festgelegt"). Prompt rewritten as prose (`packages/shared/src/personal-context/prompt.ts`). Checked with a temporary script that called `generatePersonalContext` 15 times for the local test teacher (35 general and assistant chats, mostly test commands; GPT-5 nano), without saving:
+  - Empty text, 5 runs: no rule lines; 2 runs still had meta comments, e.g. "(Schultyp und Bundesland ... nicht ausdrücklich genannt)".
+  - Stored text with the 5 rule lines, 5 runs: the rule lines were kept, as specified (AC-21).
+  - Stored text without the 5 rule lines (standing in for the manual cleanup), after adding "keep every line word for word", "lasting facts, never 'Die Chats zeigen ...'" and "nothing that the current text already says": 5 runs kept all 7 lines and contained no rules, placeholders or meta comments; 2 returned the text unchanged, 3 added 7–13 lines that mostly rephrase existing ones.
+  - `npx vitest run src/personal-context` in `packages/shared` → Passed (23).
