@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiKeyUnusableError } from '../errors';
-import { generateAgenticStreamWithBilling } from './agentic-stream';
+import {
+  generateAgenticStreamByNameWithBilling,
+  generateAgenticStreamWithBilling,
+} from './agentic-stream';
 import type { AiModel, ModelSelection, StreamEvent, TokenUsage } from './types';
 
 vi.mock('./providers', () => ({
@@ -22,17 +25,19 @@ vi.mock('../api-keys/model-access', () => ({
 
 vi.mock('../models', () => ({
   getTextModelById: vi.fn(),
+  getTextModelByName: vi.fn(),
 }));
 
 import { assertApiKeyCanUseModel } from '../api-keys/access';
 import { billTextGenerationUsageToApiKey } from '../api-keys/billing';
-import { getTextModelById } from '../models';
+import { getTextModelById, getTextModelByName } from '../models';
 import { generateAgenticStream } from './providers';
 
 const mockGenerateAgenticStream = vi.mocked(generateAgenticStream);
 const mockBillTextGenerationUsageToApiKey = vi.mocked(billTextGenerationUsageToApiKey);
 const mockAssertApiKeyCanUseModel = vi.mocked(assertApiKeyCanUseModel);
 const mockGetTextModelById = vi.mocked(getTextModelById);
+const mockGetTextModelByName = vi.mocked(getTextModelByName);
 
 describe('generateAgenticStreamWithBilling', () => {
   const mockModel = { id: 'model-123', name: 'test-model', provider: 'ionos' } as AiModel;
@@ -85,5 +90,31 @@ describe('generateAgenticStreamWithBilling', () => {
 
     expect(mockGenerateAgenticStream).not.toHaveBeenCalled();
     expect(mockBillTextGenerationUsageToApiKey).not.toHaveBeenCalled();
+  });
+
+  it('looks up the model by name and streams it with the given options', async () => {
+    const finish = { type: 'finish', usage } as StreamEvent;
+    mockGetTextModelByName.mockResolvedValue(mockModel);
+    mockGetTextModelById.mockResolvedValue(mockModel);
+    mockGenerateAgenticStream.mockImplementation(async function* () {
+      yield finish;
+    });
+    const options = { maxTokens: 10, toolChoice: 'auto' as const };
+
+    const { stream, model } = await generateAgenticStreamByNameWithBilling(
+      'test-model',
+      messages,
+      'api-key-123',
+      options,
+    );
+
+    expect(model).toBe(mockModel);
+    expect(mockGetTextModelByName).toHaveBeenCalledWith('test-model', 'api-key-123');
+    expect(await consume(stream)).toEqual([finish]);
+    expect(mockGetTextModelById).toHaveBeenCalledWith('model-123');
+    expect(mockGenerateAgenticStream).toHaveBeenCalledWith(mockModel, messages, {
+      ...options,
+      fallbackModels: [],
+    });
   });
 });

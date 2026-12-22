@@ -59,6 +59,36 @@ describe('toOpenAIResponsesInput', () => {
     ]);
   });
 
+  it('keeps image attachments of an assistant message with tool calls', () => {
+    const messages: Message[] = [
+      {
+        role: 'assistant',
+        content: 'Looking at it',
+        attachments: [
+          { type: 'image', url: 'https://example.com/a.png', contentType: 'image/png' },
+        ],
+        toolCalls: [{ id: 'call-1', name: 'zoom', arguments: '{}' }],
+      },
+    ];
+
+    expect(toOpenAIResponsesInput(messages)).toEqual([
+      {
+        role: 'assistant',
+        content: [
+          { type: 'input_text', text: 'Looking at it' },
+          { type: 'input_image', image_url: 'https://example.com/a.png', detail: 'auto' },
+        ],
+      },
+      {
+        type: 'function_call',
+        status: 'completed',
+        arguments: '{}',
+        call_id: 'call-1',
+        name: 'zoom',
+      },
+    ]);
+  });
+
   it('keeps empty user messages', () => {
     const messages: Message[] = [{ role: 'user', content: '' }];
 

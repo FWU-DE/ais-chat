@@ -63,6 +63,31 @@ describe('convertToAiCoreMessages', () => {
     ]);
   });
 
+  it('keeps image attachments of assistant messages with tool calls', () => {
+    const input = [
+      {
+        role: 'assistant',
+        content: [
+          { type: 'text', text: 'Looking at it' },
+          { type: 'image_url', image_url: { url: 'https://example.com/photo.png' } },
+        ],
+        tool_calls: [
+          { id: 'call_1', type: 'function', function: { name: 'zoom', arguments: '{}' } },
+        ],
+      },
+    ] as ChatCompletionMessageParam[];
+    expect(convertToAiCoreMessages(input)).toEqual([
+      {
+        role: 'assistant',
+        content: 'Looking at it',
+        attachments: [
+          { type: 'image', url: 'https://example.com/photo.png', contentType: 'image/png' },
+        ],
+        toolCalls: [{ id: 'call_1', name: 'zoom', arguments: '{}' }],
+      },
+    ]);
+  });
+
   it('handles multi-part content with text parts', () => {
     const input: ChatCompletionMessageParam[] = [
       {

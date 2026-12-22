@@ -1,4 +1,4 @@
-import { generateImageWithBilling } from '@ais-chat/ai-core';
+import { generateImageWithBilling, type ToolParameters } from '@ais-chat/ai-core';
 import { storeImageAttachment } from '@shared/files/fileService';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -54,10 +54,7 @@ describe('generate image tool', () => {
   });
 
   it('offers one attempt per answer without putting file IDs in the tool definition', () => {
-    const { properties } = tool.definition.parameters as {
-      properties: Record<string, { description?: string } | undefined>;
-    };
-    const references = properties.referenceFileIds;
+    const references = (tool.definition.parameters as ToolParameters).properties.referenceFileIds;
     expect(tool.oncePerRun).toBe(true);
     expect(references?.description).not.toContain('earlier');
     expect(references?.description).not.toContain('document');

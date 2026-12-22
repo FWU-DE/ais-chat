@@ -12,11 +12,7 @@ import {
   constructAzureResponsesGenerationFn,
   constructAzureResponsesStreamFn,
 } from './azure';
-import {
-  constructBifrostAgenticStreamFn,
-  constructBifrostTextGenerationFn,
-  constructBifrostTextStreamFn,
-} from './bifrost';
+import { constructBifrostAgenticStreamFn, constructBifrostTextGenerationFn } from './bifrost';
 import {
   constructGoogleAgenticStreamFn,
   constructGoogleTextGenerationFn,
@@ -65,9 +61,6 @@ function getTextStreamFnByModel({ model }: { model: AiModel }): TextStreamFn | u
   }
   if (model.provider === 'openai') {
     return constructOpenAITextStreamFn(model);
-  }
-  if (model.provider === 'bifrost') {
-    return constructBifrostTextStreamFn(model);
   }
 
   return undefined;
