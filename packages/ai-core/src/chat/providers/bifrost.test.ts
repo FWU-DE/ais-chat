@@ -94,6 +94,27 @@ describe('Bifrost chat provider', () => {
     vi.clearAllMocks();
   });
 
+  it.each([
+    ['incomplete', true],
+    ['completed', undefined],
+  ] as const)('reports a response with status %s as incomplete: %s', async (status, expected) => {
+    responsesCreateMock.mockReturnValue(
+      mockResponseWithHeaders({
+        status,
+        output: [{ type: 'message', content: [{ type: 'output_text', text: 'Partial' }] }],
+        usage: { input_tokens: 10, output_tokens: 20, total_tokens: 30 },
+      }),
+    );
+    const model = createBifrostModel('azure');
+
+    const result = await constructBifrostTextGenerationFn(model)({
+      messages: [{ role: 'user', content: 'Hello' }],
+      model: model.name,
+    });
+
+    expect(result.isIncomplete).toBe(expected);
+  });
+
   it('uses the Responses API with a bare logical model name', async () => {
     responsesCreateMock.mockReturnValue(
       mockResponseWithHeaders({

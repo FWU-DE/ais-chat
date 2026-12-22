@@ -26,15 +26,18 @@ Data protection: cookies and prompt or message content in request bodies are rem
 
 Metrics are exported via OTLP to `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`. Each service is identified by `service.name` (`ais-chat-app`, `ais-chat-admin`, `ais-chat-api`).
 
-| Metric                                                                           | Description                                                   |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `process_memory_usage`                                                           | Node.js memory usage.                                         |
-| `tool_call_duration`                                                             | Duration of AI tool calls per tool and status.                |
-| `estimated_token_usage`                                                          | Generations billed with estimated instead of reported tokens. |
-| `ai_generation_rss_delta`, `image_processing_rss_delta`                          | Memory growth during AI generation and image processing.      |
-| `crawl4ai_success_total`, `readability_success_total`, `webscraper_failed_total` | Success and failure of web scraping.                          |
+| Metric                                                                           | Description                                                                           |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `process_memory_usage`                                                           | Node.js memory usage.                                                                 |
+| `tool_call_duration`                                                             | Duration of AI tool calls per tool and status.                                        |
+| `estimated_token_usage`                                                          | Generations billed with estimated instead of reported tokens.                         |
+| `ai_generation_rss_delta`, `image_processing_rss_delta`                          | Memory growth during AI generation and image processing.                              |
+| `crawl4ai_success_total`, `readability_success_total`, `webscraper_failed_total` | Success and failure of web scraping.                                                  |
+| `personal_context_generation_total`                                              | Personal context generations that called the model, by `status` (`success`, `error`). |
 
 Metric attributes must not contain user identifiers, prompts or completions.
+
+Counts that can be read from the databases, such as teachers with an active personal context per federal state, are not exported as metrics; dashboards query the database (see [personal-context.md](personal-context.md)).
 
 For local development, `devops/docker/monitoring.yml` starts Prometheus (with OTLP receiver) and Grafana.
 

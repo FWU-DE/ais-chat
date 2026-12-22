@@ -22,6 +22,36 @@ describe('scrubSentryEvent', () => {
     expect(scrubbed.request?.cookies).toBeUndefined();
   });
 
+  it('redacts the personal context in settings and generation server action bodies', () => {
+    const personalContext = '- Ich unterrichte Mathe an einem Gymnasium in Bremen';
+    const event = {
+      request: {
+        data: JSON.stringify([
+          {
+            settings: {
+              defaultSpeechVoice: 'voice',
+              personalContext: { isEnabled: true, content: personalContext },
+            },
+          },
+          { content: personalContext },
+        ]),
+      },
+    } as unknown as ErrorEvent;
+
+    const scrubbed = scrubSentryEvent(event);
+
+    expect(scrubbed.request?.data).not.toContain(personalContext);
+    expect(JSON.parse(scrubbed.request?.data as string)).toEqual([
+      {
+        settings: {
+          defaultSpeechVoice: 'voice',
+          personalContext: { isEnabled: true, content: '[REDACTED]' },
+        },
+      },
+      { content: '[REDACTED]' },
+    ]);
+  });
+
   const testData = {
     prompt: 'secret prompt',
     content: 'secret content',

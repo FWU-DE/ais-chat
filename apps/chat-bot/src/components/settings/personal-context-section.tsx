@@ -1,9 +1,12 @@
 'use client';
 
+import { MagicWandIcon, SpinnerIcon } from '@phosphor-icons/react';
 import { PERSONAL_CONTEXT_CONTENT_LENGTH_LIMIT, type PersonalContext } from '@shared/db/schema';
+import { Button } from '@ui/components/button';
 import { Label } from '@ui/components/label';
 import { Switch } from '@ui/components/switch';
 import { Textarea } from '@ui/components/textarea';
+import { InfoTooltip } from '@ui/components/tooltip';
 import { useTranslations } from 'next-intl';
 import React from 'react';
 
@@ -13,10 +16,14 @@ export function PersonalContextSection({
   personalContext,
   onChange,
   onSave,
+  isGenerating,
+  onGenerate,
 }: {
   personalContext: PersonalContext;
   onChange: (personalContext: PersonalContext) => void;
   onSave: (personalContext: PersonalContext) => void;
+  isGenerating: boolean;
+  onGenerate: () => void;
 }) {
   const t = useTranslations('settings.personal-context');
   const switchId = React.useId();
@@ -47,6 +54,25 @@ export function PersonalContextSection({
           <RichText>{(tags) => t.rich('description-exclusion', tags)}</RichText>
         </p>
       </div>
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          onClick={onGenerate}
+          disabled={isGenerating}
+          aria-busy={isGenerating}
+          data-testid="settings-personal-context-generate"
+        >
+          {/* Barlow sits low in its line box, so the icon is moved down to the text's optical center. */}
+          {isGenerating ? (
+            <SpinnerIcon className="size-4 translate-y-px animate-spin" aria-hidden="true" />
+          ) : (
+            <MagicWandIcon className="size-4 translate-y-px" aria-hidden="true" />
+          )}
+          {t('generate')}
+        </Button>
+        <InfoTooltip tooltip={t('generate-tooltip')} />
+      </div>
       <Label htmlFor={contentId} className="sr-only">
         {t('content-label')}
       </Label>
@@ -56,6 +82,7 @@ export function PersonalContextSection({
         onChange={(event) => onChange({ ...personalContext, content: event.target.value })}
         onBlur={() => onSave(personalContext)}
         placeholder={t('placeholder')}
+        disabled={isGenerating}
         maxLength={PERSONAL_CONTEXT_CONTENT_LENGTH_LIMIT}
         maxLengthErrorMessage={t('max-length', {
           maxLength: PERSONAL_CONTEXT_CONTENT_LENGTH_LIMIT.toLocaleString('de-DE'),

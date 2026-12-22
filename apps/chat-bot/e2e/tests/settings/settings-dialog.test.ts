@@ -188,3 +188,52 @@ test(
     await expect(page.getByLabel(/^assistant message /).last()).not.toContainText(marker);
   },
 );
+
+test(
+  'generates a personal context, replaces the text and saves it',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    // The teacher's own message in a general chat is part of the source for the generation.
+    await page.goto('/');
+    await sendMessage(page, 'Erstelle ein Arbeitsblatt zur Bruchrechnung für meine 6. Klasse.');
+
+    const dialog = await openPersonalContext(page);
+    const contentInput = dialog.getByRole('textbox', {
+      name: PERSONAL_CONTEXT_TEXTBOX,
+    });
+    const contextSwitch = dialog.getByRole('switch', { name: 'Persönlicher Kontext' });
+    const isEnabledBefore = await contextSwitch.getAttribute('aria-checked');
+    await fillAndSave(page, contentInput, '- Ich unterrichte an einer Realschule');
+
+    const generateButton = dialog.getByRole('button', { name: 'Kontext generieren' });
+    // The generated text is saved by the autosave, so wait for that save as well.
+    const generatedSaved = page.waitForResponse(
+      (response) =>
+        response.request().headers()['next-action'] !== undefined &&
+        (response.request().postData() ?? '').includes('"settings"'),
+    );
+    await generateButton.click();
+    await expect(generateButton).toBeDisabled();
+    await expect(contentInput).toBeDisabled();
+
+    await expect(
+      page.getByText('Persönlicher Kontext wurde generiert', { exact: true }),
+    ).toBeVisible({
+      timeout: 80_000,
+    });
+    await expect(generateButton).toBeEnabled();
+    await expect(contentInput).toBeEnabled();
+    const generated = await contentInput.inputValue();
+    expect(generated.trim().length).toBeGreaterThan(0);
+    expect(generated).not.toBe('- Ich unterrichte an einer Realschule');
+    // Generating doesn't change the context toggle.
+    await expect(contextSwitch).toHaveAttribute('aria-checked', String(isEnabledBefore));
+    expect((await generatedSaved).ok()).toBe(true);
+
+    await page.reload();
+    const reopenedDialog = await openPersonalContext(page);
+    await expect(
+      reopenedDialog.getByRole('textbox', { name: PERSONAL_CONTEXT_TEXTBOX }),
+    ).toHaveValue(generated);
+  },
+);

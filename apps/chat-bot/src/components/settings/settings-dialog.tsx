@@ -27,6 +27,7 @@ import { useUserSettings } from '@/components/providers/user-settings-provider';
 import { GeneralSettingsSection } from './general-settings-section';
 import { PersonalContextSection } from './personal-context-section';
 import { SettingsNavigation, type SettingsSection } from './settings-navigation';
+import { usePersonalContextGeneration } from './use-personal-context-generation';
 import { useSettingsAutosave } from './use-settings-autosave';
 
 // The draft only contains the stored settings. The empty personal context default is display-only
@@ -70,14 +71,29 @@ export function SettingsDialog({
   const [activeSection, setActiveSection] = React.useState<SettingsSection>('general');
   const activeNavigationItemRef = React.useRef<HTMLButtonElement>(null);
 
+  // Increases with every open, close and unmount, so a generation can tell if its dialog is still open.
+  const dialogSessionRef = React.useRef(0);
+  React.useEffect(() => {
+    const dialogSession = dialogSessionRef;
+    return () => {
+      dialogSession.current += 1;
+    };
+  }, []);
+
   const settingsAutosave = useSettingsAutosave({
     initialSettings: getDraftSettings(settings, isPersonalContextAvailable),
     onSaved: setSettings,
   });
   const personalContext = settingsAutosave.settings.personalContext ?? DEFAULT_PERSONAL_CONTEXT;
+  const generation = usePersonalContextGeneration({
+    dialogSessionRef,
+    getCurrentContent: () => getPersonalContext().content,
+    onGenerated: (content) => savePersonalContext({ ...getPersonalContext(), content }),
+  });
 
   if (open !== wasOpen) {
     setWasOpen(open);
+    generation.setIsGenerating(false);
     if (open) {
       setActiveSection('general');
       // A running save still holds the latest draft, which the provider doesn't know yet.
@@ -85,6 +101,10 @@ export function SettingsDialog({
         settingsAutosave.resetTo(getDraftSettings(settings, isPersonalContextAvailable));
       }
     }
+  }
+
+  function getPersonalContext() {
+    return settingsAutosave.getSettings().personalContext ?? DEFAULT_PERSONAL_CONTEXT;
   }
 
   function setPersonalContext(nextPersonalContext: PersonalContext) {
@@ -110,6 +130,7 @@ export function SettingsDialog({
   }
 
   async function handleOpenChange(nextOpen: boolean) {
+    dialogSessionRef.current += 1;
     onOpenChange(nextOpen);
     if (nextOpen) {
       return;
@@ -174,6 +195,8 @@ export function SettingsDialog({
                 personalContext={personalContext}
                 onChange={setPersonalContext}
                 onSave={savePersonalContext}
+                isGenerating={generation.isGenerating}
+                onGenerate={() => void generation.generate()}
               />
             }
           />

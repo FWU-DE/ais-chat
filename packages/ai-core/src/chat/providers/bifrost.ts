@@ -175,6 +175,7 @@ export function constructBifrostTextGenerationFn(model: AiModel): TextGeneration
       modelId: usageInfo.modelId,
       provider: usageInfo.provider,
       modelName: usageInfo.modelName,
+      ...(response.status === 'incomplete' ? { isIncomplete: true } : {}),
     };
   };
 }
