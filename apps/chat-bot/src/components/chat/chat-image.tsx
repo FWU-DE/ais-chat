@@ -6,10 +6,12 @@ import { createContext, useContext } from 'react';
 import type { Components } from 'react-markdown';
 
 import { MAX_SCALED_IMAGE_DIMENSION } from '@/const';
-import { getScaledImageUrl } from '@/utils/files/scaled-image';
+import { getImageUrlAtSize } from '@/utils/files/scaled-image';
 import { type ConversationImages, getChatImageAlt } from '@/utils/images/conversation-images';
 
+import { ImageFullscreen } from '../common/image-fullscreen';
 import { useBadgedImage } from '../hooks/use-badged-image';
+import { useChatImageLabels } from './chat-image-labels';
 
 export const ConversationImagesContext = createContext<ConversationImages>(new Map());
 
@@ -25,25 +27,44 @@ function AttachmentImage({ reference, alt }: { reference: string; alt?: string }
   const t = useTranslations('common');
   const images = useContext(ConversationImagesContext);
   const image = images.get(reference);
-  const source = image && (image.localUrl ?? getScaledImageUrl(image.id));
+  const { hiddenBadgeFileIds, setBadgeVisible } = useChatImageLabels();
+  const source = image && getImageUrlAtSize(image.id, image.localUrl);
   const markedUrl = useBadgedImage(image?.generated ? source : undefined);
   if (!image) return null;
 
-  const url = image.generated ? markedUrl : source;
+  const badgeSwitch = image.generated
+    ? {
+        checked: !hiddenBadgeFileIds.has(image.id),
+        disabled: !markedUrl,
+        onCheckedChange: (checked: boolean) => setBadgeVisible(image.id, checked),
+      }
+    : undefined;
+  const url = badgeSwitch?.checked ? markedUrl : source;
   const description = getChatImageAlt(alt, image, t('generated-image-alt'));
   return (
     <span data-chat-image-source={source} data-chat-image-alt={description}>
       {url === null && description}
       {url && (
-        <Image
+        <ImageFullscreen
+          fileId={image.id}
           src={url}
           alt={description}
-          data-chat-image=""
-          width={MAX_SCALED_IMAGE_DIMENSION}
-          height={MAX_SCALED_IMAGE_DIMENSION}
-          className="my-4 block h-auto w-[270px] max-w-full rounded-enterprise-md"
-          unoptimized
-        />
+          badgeSwitch={badgeSwitch}
+          className="my-4 w-[270px]"
+        >
+          <Image
+            src={url}
+            alt={description}
+            data-chat-image=""
+            width={MAX_SCALED_IMAGE_DIMENSION}
+            height={MAX_SCALED_IMAGE_DIMENSION}
+            className="h-auto w-full rounded-enterprise-md"
+            // Reuse the badge source and update offscreen copies that Firefox would leave stale.
+            crossOrigin={image.generated ? 'anonymous' : undefined}
+            loading={image.generated ? 'eager' : undefined}
+            unoptimized
+          />
+        </ImageFullscreen>
       )}
     </span>
   );

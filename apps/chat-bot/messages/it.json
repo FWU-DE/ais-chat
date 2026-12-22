@@ -1,5 +1,9 @@
 {
   "common": {
+    "open-image-fullscreen": "Apri immagine a schermo intero",
+    "image-fullscreen": "Immagine a schermo intero",
+    "image-load-error": "Impossibile caricare l’immagine",
+    "close": "Chiudi",
     "delete": "Cancella",
     "cancel": "Annulla",
     "information-disclaimer": "AIS.chat può commettere errori. Mantieni un atteggiamento critico e verifica tutte le informazioni.",
@@ -30,6 +34,13 @@
     "playback-speed": "Velocità di riproduzione",
     "audio-playback-position": "Posizione di riproduzione audio",
     "audio-waveform-loading": "Caricamento della forma d'onda..."
+  },
+  "image-generation": {
+    "copy-image-success": "Immagine copiata negli appunti",
+    "copy-image-error": "Impossibile copiare l’immagine",
+    "download-image-error": "Impossibile scaricare l’immagine",
+    "copy-image-tooltip": "Copia immagine",
+    "download-image-tooltip": "Scarica immagine"
   },
   "characters": {
     "shared": {

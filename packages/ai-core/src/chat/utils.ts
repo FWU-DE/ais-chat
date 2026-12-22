@@ -155,7 +155,8 @@ export function toOpenAITools(
       name: tool.name,
       description: tool.description,
       parameters: tool.parameters,
-      strict: true, // Always recommended: https://developers.openai.com/api/docs/guides/function-calling#strict-mode
+      // Always recommended for built-in tools: https://developers.openai.com/api/docs/guides/function-calling#strict-mode
+      strict: tool.strict ?? true,
     } satisfies OpenAI.Responses.FunctionTool;
   });
 }
@@ -172,7 +173,7 @@ export function toOpenAIChatTools(
         name: tool.name,
         description: tool.description,
         parameters: tool.parameters,
-        strict: true,
+        strict: tool.strict ?? true,
       },
     } satisfies OpenAI.Chat.Completions.ChatCompletionTool;
   });

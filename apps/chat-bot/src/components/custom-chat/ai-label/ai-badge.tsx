@@ -31,7 +31,7 @@ export function AiBadge({
         <span
           data-testid="ai-badge"
           className={cn(
-            'absolute flex rounded-full border-2 border-white bg-white',
+            'absolute flex',
             size === 'sm' ? '-right-1 -bottom-1 size-5' : 'right-1 bottom-1 size-9',
           )}
         >

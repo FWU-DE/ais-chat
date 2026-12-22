@@ -2,6 +2,7 @@
 
 import { ReactNode } from 'react';
 
+import { ChatImageLabelsProvider } from '@/components/chat/chat-image-labels';
 import { ConversationDownloadProvider } from '@/components/chat/conversation-download-context';
 import { ChatHeaderBar } from '@/components/chat/header-bar';
 import CustomChatHeader from '@/components/custom-chat/custom-chat-header';
@@ -82,14 +83,16 @@ export function PageLayoutSelector({
     // `useCustomChatHeaderContent()` is guaranteed to have a provider in the tree,
     // regardless of which header layout branch is currently rendered.
     <CustomChatHeaderContentProvider>
-      <ConversationDownloadProvider>
-        {layoutType && <DefaultPageHeader layoutConfig={layoutType} />}
-        <div
-          className={`data-page-layout h-full max-w-5xl mx-auto px-6 ${layoutType?.layout === 'chat' ? 'pb-4' : 'pb-8'}`}
-        >
-          {children}
-        </div>
-      </ConversationDownloadProvider>
+      <ChatImageLabelsProvider>
+        <ConversationDownloadProvider>
+          {layoutType && <DefaultPageHeader layoutConfig={layoutType} />}
+          <div
+            className={`data-page-layout h-full max-w-5xl mx-auto px-6 ${layoutType?.layout === 'chat' ? 'pb-4' : 'pb-8'}`}
+          >
+            {children}
+          </div>
+        </ConversationDownloadProvider>
+      </ChatImageLabelsProvider>
     </CustomChatHeaderContentProvider>
   );
 }

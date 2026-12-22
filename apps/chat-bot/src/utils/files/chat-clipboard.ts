@@ -31,12 +31,14 @@ async function inlineImage(wrapper: HTMLElement) {
 export async function getChatReplyHtml(content: HTMLElement, plainText = ''): Promise<string> {
   const clone = content.cloneNode(true) as HTMLElement;
   clone
-    .querySelectorAll('[data-copy-exclude], button, iframe, img:not([data-chat-image])')
+    .querySelectorAll('[data-copy-exclude], iframe, img:not([data-chat-image])')
     .forEach((element) => element.remove());
 
   const images = clone.querySelectorAll<HTMLElement>('[data-chat-image-source]');
   await Promise.all(Array.from(images, inlineImage));
 
+  // Fullscreen buttons contain the images we just embedded.
+  clone.querySelectorAll('button').forEach((button) => button.remove());
   clone
     .querySelectorAll<HTMLInputElement>('.task-list-item > input[type="checkbox"]')
     .forEach((checkbox) => {

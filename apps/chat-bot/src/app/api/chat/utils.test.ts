@@ -223,11 +223,14 @@ describe('determineImageAttachmentTypeForModel', () => {
     mutableImageAttachmentEnv.imageAttachmentMode = 'url';
   });
 
-  it('should return "base64" for claude model names', () => {
-    const model = anthropicModel;
+  it.each(['anthropic/claude-3-5-sonnet-v2@20241022', 'claude-3-5-sonnet-v2@20241022'])(
+    'should return "base64" for model name %s',
+    (name) => {
+      const model = { ...anthropicModel, name };
 
-    expect(determineImageAttachmentTypeForModel(model)).toBe('base64');
-  });
+      expect(determineImageAttachmentTypeForModel(model)).toBe('base64');
+    },
+  );
 
   it('should return "url" for gpt model names', () => {
     const model = openAiModel;

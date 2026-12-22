@@ -44,18 +44,23 @@ describe('formatConversationExport', () => {
     expect(blocks.at(-1)).toContain('Modell');
   });
 
-  it('resolves earlier images when downloading a single answer', () => {
-    const content = 'Vorher\n\n![](attachment://picture)\n\nNachher';
+  it('respects each image’s label when a reply compares earlier generated images', () => {
+    const content = 'Vorher\n\n![](attachment://original)\n\nNachher\n\n![](attachment://edit)';
     const { markdownBlocks } = formatConversationExport({
       ...header,
       messages: [{ id: 'a', role: 'assistant', content }],
-      images: new Map([['attachment://picture', { id: 'picture', generated: true }]]),
+      images: new Map([
+        ['attachment://original', { id: 'original', generated: true, localUrl: 'blob:original' }],
+        ['attachment://edit', { id: 'edit', generated: true }],
+      ]),
+      hiddenBadgeFileIds: new Set(['original']),
     });
     const blocks = markdownBlocks.map(({ markdown }) => markdown);
     expect(blocks.filter((block) => block.includes('attachment://'))).toEqual([content]);
     expect(blocks.join('\n')).not.toContain('scaled-image');
     const answer = markdownBlocks.find((block) => block.markdown === content);
-    expect(answer?.imageReferences?.get('attachment://picture')).toBeTypeOf('function');
+    expect(answer?.imageReferences?.get('attachment://original')).toBe('blob:original');
+    expect(answer?.imageReferences?.get('attachment://edit')).toBeTypeOf('function');
   });
 
   it('resolves an image immediately after generation, before file metadata arrives', () => {

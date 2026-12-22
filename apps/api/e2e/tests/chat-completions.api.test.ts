@@ -175,4 +175,101 @@ test.describe('POST /v1/chat/completions', () => {
       expect(responseBody).toContain('[DONE]');
     });
   });
+
+  test.describe('Tools', { tag: '@smoke' }, () => {
+    const tools = [
+      {
+        type: 'function',
+        function: {
+          name: 'get_weather',
+          description: 'Returns the current weather for a city',
+          parameters: {
+            type: 'object',
+            properties: { city: { type: 'string' } },
+            required: ['city'],
+          },
+        },
+      },
+    ];
+    const toolCallPrompt =
+      '[MOCK-LLM-COMMAND: Rufe das Tool get_weather mit den Argumenten {"city":"Munich"} auf und gib die Tool-Antwort aus]';
+
+    test('returns client-defined tool calls and accepts tool results', async ({ request }) => {
+      const textModel = await getModel(request, 'mock-echo-1');
+      const userMessage = { role: 'user', content: toolCallPrompt };
+
+      const response = await request.post('/v1/chat/completions', {
+        headers: authorizationHeader,
+        data: { model: textModel.name, messages: [userMessage], tools },
+      });
+
+      expect(response.status()).toBe(200);
+      const body = await response.json();
+      expect(body.choices[0].finish_reason).toBe('tool_calls');
+      const assistantMessage = body.choices[0].message;
+      expect(assistantMessage.tool_calls).toHaveLength(1);
+      expect(assistantMessage.tool_calls[0]).toMatchObject({
+        type: 'function',
+        function: { name: 'get_weather', arguments: '{"city":"Munich"}' },
+      });
+      expect(body.usage).toHaveProperty('total_tokens');
+
+      const followUp = await request.post('/v1/chat/completions', {
+        headers: authorizationHeader,
+        data: {
+          model: textModel.name,
+          messages: [
+            userMessage,
+            assistantMessage,
+            {
+              role: 'tool',
+              tool_call_id: assistantMessage.tool_calls[0].id,
+              content: 'Sunny, 3 °C',
+            },
+          ],
+          tools,
+        },
+      });
+
+      expect(followUp.status()).toBe(200);
+      const followUpBody = await followUp.json();
+      expect(followUpBody.choices[0].finish_reason).toBe('stop');
+      expect(followUpBody.choices[0].message.content).toContain('Sunny, 3 °C');
+    });
+
+    test('streams client-defined tool calls', async ({ request }) => {
+      const textModel = await getModel(request, 'mock-echo-1');
+
+      const response = await request.post('/v1/chat/completions', {
+        headers: authorizationHeader,
+        data: {
+          model: textModel.name,
+          messages: [{ role: 'user', content: toolCallPrompt }],
+          tools,
+          stream: true,
+        },
+      });
+
+      expect(response.status()).toBe(200);
+      const chunks = (await response.text())
+        .split('\n')
+        .filter((line: string) => line.startsWith('data:'))
+        .map((line: string) => line.replace('data: ', '').trim())
+        .filter((line: string) => line !== '' && line !== '[DONE]')
+        .map((line: string) => JSON.parse(line));
+
+      const toolCallDeltas = chunks.flatMap(
+        (chunk: { choices: { delta: { tool_calls?: unknown[] } }[] }) =>
+          chunk.choices[0]?.delta.tool_calls ?? [],
+      );
+      expect(toolCallDeltas).toEqual([
+        expect.objectContaining({
+          index: 0,
+          type: 'function',
+          function: { name: 'get_weather', arguments: '{"city":"Munich"}' },
+        }),
+      ]);
+      expect(chunks.at(-1).choices[0].finish_reason).toBe('tool_calls');
+    });
+  });
 });

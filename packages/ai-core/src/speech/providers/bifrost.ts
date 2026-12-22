@@ -2,6 +2,7 @@ import { instrumentOpenAiClient } from '@sentry/server-utils';
 import OpenAI from 'openai';
 import { z } from 'zod';
 
+import { extractBifrostFieldsFromHeaders, stripBifrostProviderPrefix } from '../../bifrost-headers';
 import { env } from '../../env';
 import { AiGenerationError, ProviderConfigurationError } from '../../errors';
 import {
@@ -114,7 +115,7 @@ async function requestSpeechStream({
   text: string;
   voice: string;
   abortSignal: AbortSignal;
-}): Promise<ReadableStream<Uint8Array>> {
+}) {
   let response: Response;
   try {
     response = await client.audio.speech.create(
@@ -137,14 +138,24 @@ async function requestSpeechStream({
     throw new AiGenerationError('No audio stream received from Bifrost Speech');
   }
 
-  return response.body;
+  const fields = extractBifrostFieldsFromHeaders(response.headers);
+  return {
+    body: response.body,
+    identity: {
+      provider: fields.provider,
+      modelName: stripBifrostProviderPrefix(
+        fields.resolved_model_used ?? fields.original_model_requested,
+        fields.provider,
+      ),
+    },
+  };
 }
 
 export function constructBifrostSpeechGenerationFn(model: AiModel): SpeechGenerationFn {
   const { client, modelName } = createBifrostClient(model);
 
   return async function getBifrostSpeech({ text, voice, abortSignal }) {
-    const body = await requestSpeechStream({
+    const { body, identity } = await requestSpeechStream({
       client,
       modelName,
       text,
@@ -165,7 +176,7 @@ export function constructBifrostSpeechGenerationFn(model: AiModel): SpeechGenera
     }
 
     // MP3 is a sequence of self-contained frames, so concatenating the deltas yields a valid file.
-    return { audioBuffer: Buffer.concat(parts), mimeType: MP3_MIME_TYPE, usage };
+    return { audioBuffer: Buffer.concat(parts), mimeType: MP3_MIME_TYPE, usage, ...identity };
   };
 }
 
@@ -175,7 +186,7 @@ export function constructBifrostStreamingSpeechGenerationFn(
   const { client, modelName } = createBifrostClient(model);
 
   return async function getBifrostSpeechStream({ text, voice, abortSignal }) {
-    const body = await requestSpeechStream({
+    const { body, identity } = await requestSpeechStream({
       client,
       modelName,
       text,
@@ -212,6 +223,11 @@ export function constructBifrostStreamingSpeechGenerationFn(
       }
     }
 
-    return { chunks: readChunks(), usage, mimeType: MP3_MIME_TYPE };
+    return {
+      chunks: readChunks(),
+      usage,
+      mimeType: MP3_MIME_TYPE,
+      ...identity,
+    };
   };
 }

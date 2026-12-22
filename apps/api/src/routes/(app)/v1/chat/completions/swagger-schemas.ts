@@ -25,11 +25,30 @@ export const completionRequestSchemaSwagger = {
                     type: 'string',
                     enum: ['system', 'user', 'assistant', 'developer'],
                   },
-                  content: { type: 'string' },
+                  content: { type: 'string', nullable: true },
+                  tool_calls: {
+                    type: 'array',
+                    description:
+                      'Tool calls requested by the model; execute them and send the results back as tool messages',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        id: { type: 'string' },
+                        type: { type: 'string', enum: ['function'] },
+                        function: {
+                          type: 'object',
+                          properties: {
+                            name: { type: 'string' },
+                            arguments: { type: 'string', description: 'JSON-encoded arguments' },
+                          },
+                        },
+                      },
+                    },
+                  },
                 },
                 // required: ["role", "content"],
               },
-              finish_reason: { type: 'string' },
+              finish_reason: { type: 'string', enum: ['stop', 'tool_calls', 'content_filter'] },
             },
             // required: ["index", "message", "finish_reason"],
           },
@@ -59,9 +78,11 @@ export const completionRequestSchemaSwagger = {
           properties: {
             role: {
               type: 'string',
-              enum: ['system', 'user', 'assistant', 'developer'],
+              enum: ['system', 'user', 'assistant', 'developer', 'tool'],
             },
             content: {
+              nullable: true,
+              description: 'May be null for assistant messages that only contain tool calls',
               oneOf: [
                 {
                   type: 'string',
@@ -110,13 +131,70 @@ export const completionRequestSchemaSwagger = {
                 },
               ],
             },
+            tool_calls: {
+              type: 'array',
+              description: 'Tool calls of a previous assistant message (role assistant only)',
+              items: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string' },
+                  type: { type: 'string', enum: ['function'] },
+                  function: {
+                    type: 'object',
+                    properties: {
+                      name: { type: 'string' },
+                      arguments: { type: 'string' },
+                    },
+                    required: ['name', 'arguments'],
+                  },
+                },
+                required: ['id', 'type', 'function'],
+              },
+            },
+            tool_call_id: {
+              type: 'string',
+              description: 'ID of the tool call this message answers (role tool only)',
+            },
           },
-          required: ['role', 'content'],
+          required: ['role'],
         },
       },
       max_tokens: { type: 'number', nullable: true },
       temperature: { type: 'number', default: 1 },
       stream: { type: 'boolean' },
+      tools: {
+        type: 'array',
+        description:
+          'Function tools the model may call. The API does not execute them: the response contains tool_calls that the client executes and answers with tool messages.',
+        items: {
+          type: 'object',
+          properties: {
+            type: { type: 'string', enum: ['function'] },
+            function: {
+              type: 'object',
+              properties: {
+                name: { type: 'string', pattern: '^[a-zA-Z0-9_-]{1,64}$' },
+                description: { type: 'string' },
+                parameters: {
+                  type: 'object',
+                  additionalProperties: true,
+                  description: 'JSON schema of the arguments',
+                },
+                strict: {
+                  type: 'boolean',
+                  nullable: true,
+                  default: false,
+                  description:
+                    'Enforce the schema exactly (OpenAI strict mode). The schema must then be strict-mode compatible.',
+                },
+              },
+              required: ['name'],
+            },
+          },
+          required: ['type', 'function'],
+        },
+      },
+      tool_choice: { type: 'string', enum: ['auto', 'none', 'required'] },
     },
     required: ['model', 'messages'],
     'x-examples': {
@@ -134,6 +212,29 @@ export const completionRequestSchemaSwagger = {
           max_tokens: 150,
           temperature: 0.7,
           stream: false,
+        },
+      },
+      tools: {
+        summary: 'Function calling',
+        description: 'Chat completion with a client-defined tool',
+        value: {
+          model: 'gpt-5-mini',
+          messages: [{ role: 'user', content: 'What is the weather in Munich?' }],
+          tools: [
+            {
+              type: 'function',
+              function: {
+                name: 'get_weather',
+                description: 'Returns the current weather for a city',
+                parameters: {
+                  type: 'object',
+                  properties: { city: { type: 'string' } },
+                  required: ['city'],
+                },
+              },
+            },
+          ],
+          tool_choice: 'auto',
         },
       },
       imageUrl: {
@@ -231,6 +332,6 @@ export const completionRequestSchemaSwagger = {
   },
   summary: 'Chat completion',
   description:
-    'proxy for openai compatible chat completion the standard is not fully implemented. Supports text input and image input. Image input is not supported for all models. If a model does not support image input, the request will fail with a generic 400 error. See examples for usage. example1 generic text usage, exampe 2-4 image usage. Usage is metered by the api key and the associated project. If the budget is exceeds the limit, the request will fail with a 429 error. o3-mini is a reasoning model and does not support max_tokens and temperature due to azure limitations.',
+    'proxy for openai compatible chat completion the standard is not fully implemented. Supports text input, image input and function calling with client-defined tools. Image input is not supported for all models. If a model does not support image input, the request will fail with a generic 400 error. See examples for usage. example1 generic text usage, exampe 2-4 image usage. Usage is metered by the api key and the associated project. If the budget is exceeds the limit, the request will fail with a 429 error. o3-mini is a reasoning model and does not support max_tokens and temperature due to azure limitations.',
   security: [{ bearerAuth: [] }],
 };

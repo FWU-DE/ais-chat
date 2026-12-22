@@ -7,6 +7,7 @@ import {
   buildIonosProviderConfig,
   buildOpenAiProviderConfig,
 } from './providers';
+import { buildKey } from './utils';
 
 function providerKey(
   overrides: Partial<LlmProviderKeyWithModels> & {
@@ -27,6 +28,24 @@ function providerKey(
     settings: overrides.settings,
   } as LlmProviderKeyWithModels;
 }
+
+describe('legacy model names', () => {
+  test('normalizes prefixed names for gateway aliases without changing stored mappings', () => {
+    const key = providerKey({
+      provider: 'google',
+      settings: { projectId: 'project', location: 'region', authCredentials: '{}' },
+    });
+    key.models[0]!.model.name = 'anthropic/claude-3-5-sonnet';
+    key.models[0]!.upstreamModelName = 'anthropic/claude-3-5-sonnet';
+
+    const config = buildKey('vertex', key, '');
+
+    expect(config.models).toEqual(['claude-3-5-sonnet']);
+    expect(config.aliases).toEqual({ 'claude-3-5-sonnet': 'claude-3-5-sonnet' });
+    expect(key.models[0]!.model.name).toBe('anthropic/claude-3-5-sonnet');
+    expect(key.models[0]!.upstreamModelName).toBe('anthropic/claude-3-5-sonnet');
+  });
+});
 
 describe('buildOpenAiProviderConfig', () => {
   test('uses the native "openai" provider for the default base URL', () => {
