@@ -107,6 +107,7 @@ describe('chat safety integration', () => {
     );
     expect(output).toContain('"content":"A "');
     expect(output).toContain('"content":"safe answer"');
+    expect(output.split('\n\n')[0]).toContain('"delta":{"role":"assistant","content":""}');
     expect(output).not.toContain('Thinking');
     expect(output).toContain('"finish_reason":"stop"');
   });

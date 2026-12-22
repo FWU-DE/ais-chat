@@ -80,7 +80,23 @@ export async function chatCompletionStream(
 
   return new ReadableStream<Uint8Array>({
     async start(controller) {
+      const enqueueChunk = (
+        delta: OpenAI.Chat.Completions.ChatCompletionChunk.Choice.Delta,
+        finishReason: OpenAI.Chat.Completions.ChatCompletionChunk.Choice['finish_reason'] = null,
+      ) => {
+        const chunk: OpenAI.Chat.Completions.ChatCompletionChunk = {
+          id,
+          object: 'chat.completion.chunk',
+          created,
+          model: model.name,
+          choices: [{ index: 0, delta, finish_reason: finishReason }],
+        };
+        controller.enqueue(encoder.encode('data: ' + JSON.stringify(chunk) + '\n\n'));
+      };
+
       try {
+        // As in the OpenAI API, the first chunk carries the role; the SDK's stream helper requires it
+        enqueueChunk({ role: 'assistant', content: '' });
         let toolCallCount = 0;
         for await (const event of stream) {
           let delta: OpenAI.Chat.Completions.ChatCompletionChunk.Choice.Delta;
@@ -94,37 +110,10 @@ export async function chatCompletionStream(
           } else {
             continue;
           }
-          const chunkObj: OpenAI.Chat.Completions.ChatCompletionChunk = {
-            id,
-            object: 'chat.completion.chunk',
-            created,
-            model: model.name,
-            choices: [
-              {
-                index: 0,
-                delta,
-                finish_reason: null,
-              },
-            ],
-          };
-          controller.enqueue(encoder.encode('data: ' + JSON.stringify(chunkObj) + '\n\n'));
+          enqueueChunk(delta);
         }
 
-        // Final chunk with finish_reason
-        const doneChunk: OpenAI.Chat.Completions.ChatCompletionChunk = {
-          id,
-          object: 'chat.completion.chunk',
-          created,
-          model: model.name,
-          choices: [
-            {
-              index: 0,
-              delta: {},
-              finish_reason: toolCallCount > 0 ? 'tool_calls' : 'stop',
-            },
-          ],
-        };
-        controller.enqueue(encoder.encode('data: ' + JSON.stringify(doneChunk) + '\n\n'));
+        enqueueChunk({}, toolCallCount > 0 ? 'tool_calls' : 'stop');
         controller.close();
       } catch (error) {
         const isContentFilter = ResponsibleAIError.is(error);
