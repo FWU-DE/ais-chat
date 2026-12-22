@@ -88,5 +88,12 @@ export async function streamSpeechSegments({
     }
   }
 
-  return { chunks: readChunks(), usage, mimeType: firstSegment.mimeType };
+  return {
+    chunks: readChunks(),
+    usage,
+    mimeType: firstSegment.mimeType,
+    // Multiple requests may use different routes; do not attribute all segments to the first.
+    provider: segments.length === 1 ? firstSegment.provider : undefined,
+    modelName: segments.length === 1 ? firstSegment.modelName : undefined,
+  };
 }

@@ -74,7 +74,7 @@ export async function* generateAgenticStreamWithBilling(
         if (event.usage.estimated) {
           recordEstimatedTokenUsage({
             modelName: billingModel.name,
-            provider: BIFROST_FALLBACK_PROVIDER,
+            provider: event.provider ?? BIFROST_FALLBACK_PROVIDER,
           });
         }
         if (onComplete) {

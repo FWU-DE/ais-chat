@@ -58,5 +58,5 @@ export function stripBifrostProviderPrefix(
     : deployment;
 }
 
-/** Reported as the provider when Bifrost doesn't name the upstream provider that served a request. */
+/** Gateway attribution when upstream identity is missing or speech spans multiple routed requests. */
 export const BIFROST_FALLBACK_PROVIDER = 'bifrost';

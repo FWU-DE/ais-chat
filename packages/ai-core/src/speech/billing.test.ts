@@ -100,6 +100,23 @@ describe('generateSpeechStreamWithBilling', () => {
     expect(mockStreamSpeechForModel).not.toHaveBeenCalled();
   });
 
+  it('reports the upstream identity immediately when available', async () => {
+    mockStreamSpeechForModel.mockResolvedValue({
+      ...makeStream(),
+      provider: 'azure',
+      modelName: 'upstream-tts',
+    });
+    const result = await generateSpeechStreamWithBilling(
+      'speech-model',
+      'hello',
+      'alloy',
+      'api-key',
+    );
+    expect(result.model.provider).toBe('azure');
+    for await (const chunk of result.chunks) expect(chunk).toEqual(Buffer.from('audio'));
+    expect(result.model).toEqual({ id: model.id, name: 'upstream-tts', provider: 'azure' });
+  });
+
   it('rejects unknown voices before access checks', async () => {
     await expect(
       generateSpeechStreamWithBilling('speech-model', 'hello', 'nova', 'api-key'),

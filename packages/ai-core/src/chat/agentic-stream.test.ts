@@ -28,9 +28,14 @@ vi.mock('../models', () => ({
   getTextModelByName: vi.fn(),
 }));
 
+vi.mock('./metrics/estimated-token-usage', () => ({
+  recordEstimatedTokenUsage: vi.fn(),
+}));
+
 import { assertApiKeyCanUseModel } from '../api-keys/access';
 import { billTextGenerationUsageToApiKey } from '../api-keys/billing';
 import { getTextModelById, getTextModelByName } from '../models';
+import { recordEstimatedTokenUsage } from './metrics/estimated-token-usage';
 import { generateAgenticStream } from './providers';
 
 const mockGenerateAgenticStream = vi.mocked(generateAgenticStream);
@@ -54,6 +59,21 @@ describe('generateAgenticStreamWithBilling', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
+
+  it.each(['azure', undefined])(
+    'reports estimated usage with routed provider %s',
+    async (provider) => {
+      mockGetTextModelById.mockResolvedValue(mockModel);
+      mockGenerateAgenticStream.mockImplementation(async function* () {
+        yield { type: 'finish', usage: { ...usage, estimated: true }, provider };
+      });
+      await consume(generateAgenticStreamWithBilling(selection, messages, 'api-key-123'));
+      expect(recordEstimatedTokenUsage).toHaveBeenCalledWith({
+        modelName: mockModel.name,
+        provider: provider ?? 'bifrost',
+      });
+    },
+  );
 
   it('checks the API key for a text model, then streams and bills', async () => {
     const finish = { type: 'finish', usage } as StreamEvent;

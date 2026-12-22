@@ -74,7 +74,11 @@ function withBilling(
     chunks: chunks(),
     mimeType: stream.mimeType,
     usage: stream.usage,
-    model: { id: model.id, name: model.name, provider: BIFROST_FALLBACK_PROVIDER },
+    model: {
+      id: model.id,
+      name: stream.modelName ?? model.name,
+      provider: stream.provider ?? BIFROST_FALLBACK_PROVIDER,
+    },
   };
 }
 

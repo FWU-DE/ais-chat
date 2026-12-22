@@ -4,7 +4,12 @@ import { AiGenerationError } from '../errors';
 import { streamSpeechSegments } from './stream-segments';
 import { MP3_MIME_TYPE, type SpeechStreamGenerationFn, type SpeechUsage } from './types';
 
-type FakeSegment = { chunks: string[]; usage: SpeechUsage; error?: Error };
+type FakeSegment = {
+  chunks: string[];
+  usage: SpeechUsage;
+  error?: Error;
+  identity?: { provider?: string; modelName?: string };
+};
 
 /** Fakes a provider that streams the configured chunks per input text and reports usage at the end. */
 function createFakeProvider(segmentsByText: Record<string, FakeSegment>) {
@@ -29,7 +34,12 @@ function createFakeProvider(segmentsByText: Record<string, FakeSegment>) {
       }
     }
 
-    return { chunks: chunks(), usage, mimeType: MP3_MIME_TYPE };
+    return {
+      chunks: chunks(),
+      usage,
+      mimeType: MP3_MIME_TYPE,
+      ...segment.identity,
+    };
   });
   return generateSpeechStream;
 }
@@ -43,6 +53,63 @@ async function collect(chunks: AsyncGenerator<Buffer>): Promise<string[]> {
 }
 
 describe('streamSpeechSegments', () => {
+  it.each([
+    {
+      identities: [
+        { provider: 'azure', modelName: 'tts' },
+        { provider: 'azure', modelName: 'tts' },
+      ],
+      expected: { provider: undefined, modelName: undefined },
+    },
+    {
+      identities: [
+        { provider: 'azure', modelName: 'tts' },
+        { provider: 'openai', modelName: 'tts' },
+      ],
+      expected: { provider: undefined, modelName: undefined },
+    },
+    {
+      identities: [{ provider: 'azure', modelName: 'tts' }, {}],
+      expected: { provider: undefined, modelName: undefined },
+    },
+    {
+      identities: [
+        { provider: 'azure', modelName: 'first' },
+        { provider: 'azure', modelName: 'second' },
+      ],
+      expected: { provider: undefined, modelName: undefined },
+    },
+  ])('omits identity for multiple requests: $identities', async ({ identities, expected }) => {
+    const result = await streamSpeechSegments({
+      segments: ['first', 'second'],
+      voice: 'alloy',
+      segmentTimeoutMs: 1000,
+      generateSpeechStream: createFakeProvider({
+        first: { chunks: ['a'], usage: { characters: 1 }, identity: identities[0] },
+        second: { chunks: ['b'], usage: { characters: 1 }, identity: identities[1] },
+      }),
+    });
+    await collect(result.chunks);
+    expect(result).toMatchObject(expected);
+  });
+
+  it('carries the identity of a single request', async () => {
+    const result = await streamSpeechSegments({
+      segments: ['first'],
+      voice: 'alloy',
+      segmentTimeoutMs: 1000,
+      generateSpeechStream: createFakeProvider({
+        first: {
+          chunks: ['a'],
+          usage: { characters: 1 },
+          identity: { provider: 'azure', modelName: 'tts' },
+        },
+      }),
+    });
+    expect(result).toMatchObject({ provider: 'azure', modelName: 'tts' });
+    await collect(result.chunks);
+  });
+
   it('streams all segments in order and sums their usage', async () => {
     const generateSpeechStream = createFakeProvider({
       first: { chunks: ['a1', 'a2'], usage: { characters: 5 } },

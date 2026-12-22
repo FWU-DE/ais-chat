@@ -215,8 +215,8 @@ function createSharedChatSpeechStrategy({
       await sendRabbitmqEvent(
         constructNewMessageEvent(
           createSharedChatUsageEventProps(context, {
-            provider: BIFROST_FALLBACK_PROVIDER,
-            modelName: model.name,
+            provider: result.provider ?? BIFROST_FALLBACK_PROVIDER,
+            modelName: result.modelName,
             promptTokens: 0,
             completionTokens: 0,
             costsInCent: await result.costsInCent,
