@@ -54,7 +54,10 @@ describe('generate image tool', () => {
   });
 
   it('offers one attempt per answer without putting file IDs in the tool definition', () => {
-    const references = tool.definition.parameters.properties.referenceFileIds;
+    const { properties } = tool.definition.parameters as {
+      properties: Record<string, { description?: string } | undefined>;
+    };
+    const references = properties.referenceFileIds;
     expect(tool.oncePerRun).toBe(true);
     expect(references?.description).not.toContain('earlier');
     expect(references?.description).not.toContain('document');
