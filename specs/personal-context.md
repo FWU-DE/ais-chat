@@ -19,7 +19,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - In scope:
   - A "Persönlicher Kontext" section in the settings dialog with the context toggle, a free text field and the "Kontext generieren" button.
   - Navigation between "Allgemein" (the existing settings) and "Persönlicher Kontext" in the settings dialog, as in the mockup.
-  - Autosave with a save status for the personal context.
+  - Autosave with one save status for all settings in the settings dialog, including the existing "Allgemein" settings.
   - Using the active personal context in general chats.
   - Context generation from the teacher's general chats and assistant chats of the last 90 days and the current free text.
   - An anonymous metric for context generations.
@@ -48,7 +48,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - AC-4: Given a teacher who has never changed the context toggle, the context toggle is off.
 - AC-5: Given the context toggle is off, the personal context is not used in general chats.
 - AC-6: Given the context toggle is switched off, the stored free text is kept and is shown again when the teacher opens the section. Switching the context toggle on again uses this text in general chats.
-- AC-7: Switching the context toggle is saved automatically, without closing the dialog, and a save status is shown.
+- AC-7: Switching the context toggle is saved automatically, without closing the dialog, and the save status is shown.
 - AC-8: Given the context toggle is off, the free text field and the "Kontext generieren" button can still be used. Editing or generating does not change the context toggle.
 
 ### Free text field
@@ -65,7 +65,13 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 
 - AC-11: Changes to the free text are saved automatically while typing, in the same way as in the edit forms of assistants, characters and learning scenarios. A save status is shown.
 - AC-12: Given saving fails, the save status shows an error and the entered text stays in the field.
-- AC-13: Given the teacher closes the settings dialog with unsaved changes, the dialog closes and the changes are saved. Given this saving fails, the dialog still closes and a toast shows "Die Einstellungen konnten nicht gespeichert werden." (`settings.toasts.save-error`), as for the existing settings.
+- AC-13: Given the teacher closes the settings dialog with unsaved changes, the dialog closes and the changes are saved. Given this saving fails, the dialog still closes and a toast shows "Die Einstellungen konnten nicht gespeichert werden." (`settings.toasts.save-error`). Given all changes were saved, closing the dialog shows no toast.
+
+### Saving all settings
+
+- AC-35: Changing the default voice or "Antworten im Chat primär als Audio" in "Allgemein" is saved automatically, without closing the dialog, and the save status is shown.
+- AC-36: The settings dialog shows one save status for all settings, in both sections and also when the feature toggle is off.
+- AC-37: Given the feature toggle is off, changes in "Allgemein" are saved automatically, and a stored personal context is kept.
 
 ### Use in chats
 
@@ -121,14 +127,14 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - Deleting the user deletes the personal context with the user settings.
   - The personal context is not deleted by the chat retention.
 - **Interfaces and errors:**
-  - Changes the settings dialog: navigation, the new section, autosave for this section. The existing "Allgemein" settings keep their current behavior.
+  - Changes the settings dialog: navigation, the new section, and autosave for all settings. The "Allgemein" settings were saved when the dialog closed; they are now saved automatically too, and the success toast on close is removed.
   - Changes the system prompt of general chats.
-  - New server action(s) to save the personal context and to generate it. Errors are shown as described in AC-12, AC-13, AC-26 and AC-28 to AC-30. The toasts reuse the existing keys `common.rate-limit-error` and `common.generic-error`; only the "no chats" toast needs a new key.
+  - The existing server action for the user settings also saves the personal context. A new server action generates it. Errors are shown as described in AC-12, AC-13, AC-26 and AC-28 to AC-30. The toasts reuse the existing keys `common.rate-limit-error` and `common.generic-error`; only the "no chats" toast needs a new key.
   - No public API changes.
 - **Access control:**
   - Only the logged-in user can read, change and generate their own personal context. There is no role check: only teachers can log in, students use shared chats via invite code (AC-18).
   - Context generation reads only the teacher's own conversations.
-  - Saving and generation are rejected when the feature toggle is off.
+  - Saving the personal context and generation are rejected when the feature toggle is off. The other settings can still be saved.
 - **Side effects:**
   - Context generation calls the auxiliary model of the federal state through the AI gateway (AC-32). It is not billed to the teacher.
   - The generation metric is exported via OTLP (AC-34).
@@ -141,7 +147,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - Unit tests: the model is not called in the empty case or when the budget is used up.
   - Unit tests: closing the dialog during generation aborts the call when possible and never saves the result.
   - Unit tests: the limit is part of the prompt; output within the limit needs no retry; output that is too long triggers exactly one shortening retry; a retry within the limit is saved; a retry that is still too long shows the generic error, and saves nothing.
-  - E2E: toggle and free text are saved automatically and survive reload; generation shows the loading state, replaces the text and shows the toast.
+  - E2E: toggle, free text and the "Allgemein" settings are saved automatically and survive reload; generation shows the loading state, replaces the text and shows the toast.
   - Unit tests: the generation counter is not incremented when the model is not called; it is incremented once with success for a valid output, also after a retry, after the dialog was closed and when saving fails; it is incremented once with error for a model error and for output that is still too long; it is not incremented for a generation cancelled before the model returned a response.
   - Manual check: the generation metric appears in local Grafana.
 - **Documentation impact:**
@@ -156,7 +162,8 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - The context toggle is off by default. Switching it off keeps the text.
 - Changes apply from the next message on, also in existing general chats. There is no snapshot per chat. Switching off takes effect immediately.
 - The personal context is used only in general chats, not in any custom chat, including the help assistant.
-- The free text field and the context toggle are saved automatically, unlike the existing settings, which are saved when the dialog closes.
+- All settings in the dialog are saved the same way: automatically, through one save path, with one save status. The personal context is a user setting like the others. The dialog will soon get many more settings; saving only on close would lose all changes since opening when the tab closes or crashes, and one failed save would lose them all at once without showing which failed. The "Allgemein" settings therefore change from save-on-close to autosave.
+- Closing the dialog shows a toast only when saving fails. A success toast is not needed, because the save status already shows that everything was saved.
 - **Conflict with the story:** the story says the AI suggestion "kann vor der Nutzung geprüft, bearbeitet oder verworfen werden". It was decided that the suggestion replaces the free text without preview and is saved automatically. The teacher can review, edit or delete it afterwards. Reviewing before use is still possible because the context toggle is off by default and generating does not change it.
 - The AI origin is made transparent by the info tooltip and the toast. There is no persistent "AI-generated" marker.
 - Generation may be used while the context toggle is off, and does not switch it on.
@@ -167,3 +174,121 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - Closing the dialog during context generation cancels it in the backend if possible. Otherwise it finishes, but the result is not saved.
 - Errors use fixed toasts: `common.rate-limit-error` for a used-up budget, "Keine aktiven Chats in den letzten 90 Tagen gefunden" when there is nothing to generate from, and `common.generic-error` for everything else.
 - Monitoring: a counter for context generations (success/failure). The number of teachers with an active personal context per federal state is not a metric: a Grafana dashboard outside the application reads it from the App DB, where the context toggle is stored with the user and the user's federal state. Switching the context toggle is not counted separately. The generation counter only counts generations that called the model, once per generation, by the result of the generation, not of saving. A generation cancelled before the model returned a response is not counted, so cancelling doesn't distort the error rate. The metric has no user identifiers.
+
+## Plan
+
+Storage: the personal context is stored in the existing App DB table `user_settings`, in the `settings` jsonb under the parent key `personalContext` with the keys `isEnabled` (boolean) and `content` (string, at most 20,000 characters). No migration is needed. A missing `personalContext` means "off and empty" (AC-4). The Grafana dashboard reads `settings->'personalContext'->>'isEnabled'` joined with `user_entity.federal_state_id`.
+
+`dbUpsertUserSettings` merges with `settings || $json`, which is a shallow merge: writing `personalContext` replaces the whole object. So `personalContext` is always written as a whole (both keys). Since T7, the dialog keeps one draft of all user settings and autosaves it through `updateUserSettingsAction`; there is no second save path that could write a stale copy. Without the feature toggle, the client sends the settings without `personalContext`, and the server rejects a `personalContext` with `ForbiddenError`.
+
+Generation uses a server action (repository rule). Server actions can't be cancelled, so a generation always finishes, even when the teacher closes the dialog. The action only returns the suggestion and never writes it to the database. The client puts it into the field and saves it with the normal autosave. When the dialog is closed or the section unmounted, the client ignores the result, so nothing is saved (AC-31). The call is billed to the federal state's API key; it is not counted in the teacher's budget (AC-32).
+
+### PR 1: Personal context in the settings and in the general chat
+
+- [x] T1 — Feature toggle, settings schema and save/load actions.
+  - Depends on: None.
+  - Touches: `packages/shared/src/db/schema.ts` (`isPersonalContextEnabled` in `federalStateFeatureTogglesSchema`; `personalContext: { isEnabled: boolean, content: string max 20,000 }` optional in `userSettingsSchema`), `packages/shared/src/users/user-settings-service.ts` (`getPersonalContext`, `updatePersonalContext` writing the whole `personalContext` object, `ForbiddenError` when the feature toggle is off; `updateUserSettings` drops `personalContext` from its input), `apps/chat-bot/src/app/(authed)/(chat-bot)/actions.ts` (`updatePersonalContextAction` with `requireAuth` + `runServerAction`, returning the full user settings; `updateUserSettingsAction` no longer accepts `personalContext`), `apps/chat-bot/src/server-action-names.ts`. Reading is unchanged: `getUserSettings` and the `(chat-bot)` layout return all user settings including `personalContext`, and `UserSettingsProvider` holds them. Admin checkbox in `apps/admin/src/app/ais-chat-app/federal-states/[federalStateId]/FederalStateDetailView.tsx`, `apps/chat-bot/e2e/tests/isolated/user-access.test.ts` (`featureToggleDefaults`).
+  - Covers: AC-2 (server side), AC-4, AC-6 (storage), AC-9 (server validation); access control and data model requirements.
+  - Verify: `pnpm --filter @ais-chat/shared test` with new tests: default without `personalContext`; > 20,000 characters rejected; rejected when the feature toggle is off; saving the personal context keeps `defaultSpeechVoice`/`defaultIsSpeechOnly`; saving the general settings keeps `personalContext`; `getUserSettings` returns `personalContext`.
+
+- [x] T2 — Settings dialog with navigation and the "Persönlicher Kontext" section.
+  - Depends on: T1.
+  - Touches: `apps/chat-bot/src/components/settings/settings-dialog.tsx` (split into `general-settings-section.tsx` and `personal-context-section.tsx` in the same folder), `apps/chat-bot/messages/de.json` (`settings.*`). Reuses `useFormAutosave` (`apps/chat-bot/src/hooks/use-form-autosave.ts`), `CustomChatFormState` for the save status, `Switch`, `Textarea` (`maxLength`, `maxLengthErrorMessage`, character count) and `InfoTooltip` from `@ui`. Navigation is a small vertical list of buttons (`aria-current`), horizontal on small screens; there is no tabs component in `@ui`, and `Sidebar` needs its own provider.
+  - Behavior: "Allgemein" keeps its draft and save-on-close behavior. The section reads the personal context from `useUserSettings()`, and autosaves it on toggle change and on blur/after typing. On close, a pending save is flushed; if it fails, the dialog still closes and `settings.toasts.save-error` is shown. No navigation and no section without the feature toggle (`useFederalState()`). After each successful save, the provider is updated with the returned settings (`setSettings`). The general section sends only its own keys, and its save result also updates the provider, so neither section overwrites the other. The "Kontext generieren" button is added in T5.
+  - Covers: AC-1 (without the button), AC-2 (UI), AC-3, AC-6, AC-7, AC-8 (field), AC-9, AC-10, AC-11, AC-12, AC-13; accessibility and responsiveness requirements.
+  - Verify: unit tests for the section (placeholder, limit, save status, close with a failed save); new e2e test `apps/chat-bot/e2e/tests/settings/personal-context.test.ts`: toggle and text are saved automatically and survive a reload; changing the voice in "Allgemein" and the text in "Persönlicher Kontext" in one session keeps both; section hidden without the feature toggle; manual check on a mobile viewport and with the keyboard.
+
+- [x] T3 — Use the personal context in the general chat.
+  - Depends on: T1.
+  - Touches: `apps/chat-bot/src/app/api/chat/chat-service.ts` (load the personal context with `getPersonalContext` only when there is no character, learning scenario or assistant and the feature toggle is on), `apps/chat-bot/src/app/api/chat/system-prompt.ts` (optional `personalContext` for `constructChatSystemPrompt`, appended only in `constructAisChatSystemPrompt`, marked as information from the teacher), new `apps/chat-bot/src/app/api/chat/system-prompt.test.ts`, `apps/chat-bot/src/app/api/chat/chat-service.test.ts`.
+  - Shared chats (`character-chat-service.ts`, `learning-scenario-chat-service.ts`) and image generation use other code paths and stay unchanged; the help assistant is an assistant and is excluded by the same check.
+  - Covers: AC-5, AC-14, AC-15, AC-16, AC-17, AC-18, AC-33.
+  - Verify: unit tests: the section is in the prompt only with feature toggle on, context toggle on and non-blank text; negative cases for each condition, for assistant, character, learning scenario and help assistant; the personal context is loaded per message (no caching). E2E with `MOCK_LLM_COMMANDS.RETURN_SYSTEM_PROMPT`: the text appears in a general chat after activation and disappears after deactivation in the same chat.
+
+- [x] T4 — Documentation for PR 1.
+  - Depends on: T1, T3.
+  - Touches: `docs/05-domain-model.md` (`personalContext` in user settings), `docs/06-runtime-view.md` (chat message: load personal context), `docs/09-glossary.md` (personal context, general chat).
+  - Covers: documentation impact.
+  - Verify: `pnpm format`; review.
+
+### PR 2: Context generation
+
+- [x] T5 — Generation service, server action and "Kontext generieren" button.
+  - Depends on: PR 1.
+  - Touches:
+    - `packages/shared/src/db/functions/personal-context.ts`: `dbGetUserMessagesForPersonalContext` (own non-deleted conversations of type `chat`, `created_at` within 90 days, no character or learning scenario, no assistant or an assistant other than `HELP_MODE_ASSISTANT_ID`; only non-deleted messages with role `user`; most recently started conversation first).
+    - `packages/shared/src/personal-context/personal-context-generation-service.ts`: feature toggle check; budget check with `userHasReachedTokenPointsLimit` → `TokenPointsExceededError`; empty case (no conversations and blank text) → own business error, model not called; input limited to a character budget, newest conversations first, cutting whole conversations; prompt with the current text (to keep), the 20,000 character limit and the content rules of AC-23; `getStrongAuxiliaryModel` (originally planned with `getAuxiliaryModel`) + `generateTextWithBilling`, no `dbInsertConversationUsage`; one shortening retry when the output is too long, then error. Returns the suggestion and never writes it.
+    - `packages/shared/src/personal-context/personal-context-meter.ts`: counter `personal_context_generation_total` with attribute `status` (`success`/`error`), following `web-scraper-meter.ts`; incremented once per generation after the model was called.
+    - `apps/chat-bot/src/app/(authed)/(chat-bot)/actions.ts`: `generatePersonalContextAction` with `requireAuth` + `runServerAction`; the current text is passed from the field so unsaved edits are included. `apps/chat-bot/src/error/get-error-message-by-type.ts` (or the section) maps the "no chats" error to its toast.
+    - `apps/chat-bot/src/components/settings/personal-context-section.tsx`: button with loading state, field disabled while running; result ignored when the section was unmounted or the dialog closed; on success the text replaces the field, is autosaved, and the toast "Persönlicher Kontext wurde generiert" is shown; error toasts `common.rate-limit-error`, "Keine aktiven Chats in den letzten 90 Tagen gefunden", `common.generic-error`. `de.json` keys for the button, tooltip, success toast and "no chats" toast.
+  - Covers: AC-1 (button), AC-8 (button), AC-19 to AC-32, AC-34.
+  - Verify: unit tests for the DB query filters (including a conversation started > 90 days ago with recent messages, help assistant, character, learning scenario, image generation, deleted conversations, assistant answers), the input budget order, the empty case and budget case without a model call, the retry (none / once / still too long), that the service never writes settings, the metric cases of AC-34, and the error mapping. Component test: a result that arrives after the dialog was closed is not saved. E2E: click → loading state and disabled field → text replaced → toast, with the mock LLM as auxiliary model where the seed allows it. Manual: closing the dialog during generation; metric visible in local Grafana (`devops/docker/monitoring.yml`).
+
+- [x] T6 — Documentation for PR 2.
+  - Depends on: T5.
+  - Touches: `docs/concepts/observability.md` (new metric), `docs/06-runtime-view.md` (context generation flow), optionally a short `docs/concepts/personal-context.md` linked in `docs/concepts/README.md`.
+  - Covers: documentation impact.
+  - Verify: `pnpm format`; review.
+
+### Follow-up: one save path for all settings
+
+- [x] T7 — Autosave all settings in the dialog through one action.
+  - Depends on: T1, T2, T5.
+  - Touches: `packages/shared/src/users/user-settings-service.ts` (`updateUserSettings` takes the feature toggles, writes all given keys, `ForbiddenError` for `personalContext` without the feature toggle; `updatePersonalContext` removed), `packages/shared/src/db/schema.ts` (`generalUserSettingsSchema` and `GeneralUserSettings` removed), `apps/chat-bot/src/app/(authed)/(chat-bot)/actions.ts` (`updateUserSettingsAction` passes the feature toggles; `updatePersonalContextAction` removed), `apps/chat-bot/src/components/settings/settings-dialog.tsx` (one draft of `UserSettings`, one `useFormAutosave`, one `CustomChatFormState` in the dialog header; select and switches save on change, the field on blur, close flushes and shows only the error toast; without the feature toggle `personalContext` is not sent), `general-settings-section.tsx`, `personal-context-section.tsx` (save status removed from the section), `apps/chat-bot/messages/de.json` (`settings.toasts.save-success` removed), tests and e2e tests (`settings-dialog.test.ts`, `personal-context.test.ts`), `docs/05-domain-model.md`, `docs/concepts/personal-context.md`.
+  - Behavior: on open, the draft is reset to the provider settings unless a save is still running. The save error is shown only while there are unsaved changes, so a reopened dialog doesn't show an old error. Generation keeps its rules (AC-25, AC-31).
+  - Covers: AC-7, AC-11, AC-12, AC-13, AC-35, AC-36, AC-37; access control (personal context rejected without the feature toggle).
+  - Verify: unit tests: `updateUserSettings` writes the personal context together with the other settings, rejects it without the feature toggle and saves the other settings without it; `updateUserSettingsAction` passes the feature toggles and rejects too long text. Component tests: changing a general setting saves without closing; one save status in both sections and without the feature toggle; personal context not sent without the feature toggle; close saves pending changes and shows a toast only on failure; existing personal context and generation tests on the new action. E2E: `settings-dialog.test.ts` (saved without closing, survives reload) and `personal-context.test.ts`. Quality gates.
+
+PR split: the work was done in one working copy and ships as one PR instead of the planned two (PR 1 and PR 2 together). The feature toggle stays off in all federal states until the feature is tested; switch it on in the admin app per federal state, and teachers get it at their next login. Rollback: switch the toggle off; it applies at the next login, stored personal contexts are kept. After the feature is fully tested, the toggle is removed in a follow-up change.
+
+Quality gates for every task: `pnpm format && pnpm lint && pnpm check-types && pnpm test`, checking exit codes.
+
+### Risks
+
+- With the auxiliary model (GPT-5 nano), the generation did not reliably avoid lines that rephrase the current text; this led to the switch to the strong auxiliary model. Output quality is still to be checked with realistic chats in the manual test or on staging.
+
+- Generations are not limited per teacher and don't count against the teacher's budget yet, so one teacher can trigger many paid calls on the federal state's API key. Accepted until billing to the teacher's budget is added (separate ticket).
+- The source query for generation loads all of the teacher's user messages of the last 90 days before the 100,000 character budget is applied (Copilot review, O1). Accepted for now.
+- Switching a setting on and off quickly while the first save is still running can show "Gespeichert" although only the first save was stored, if the second save fails (Copilot review). Accepted as a rare race.
+
+- Feature toggle changes reach logged-in teachers only at their next login (see Decisions). Accepted for a temporary guard.
+
+- The strong auxiliary model costs more per generation than the auxiliary model; together with the missing per-user limit this increases the cost risk on the federal state's API key until billing to the teacher's budget follows.
+- Chat history can be large. The input budget keeps the request within the model's context window; older conversations are dropped first.
+- The shallow jsonb merge: any code path that writes the full settings object with a stale `personalContext` would overwrite the text. Since T7 the dialog's single draft is the only writer, and the provider is updated after each save. Two open tabs still overwrite each other's changes (last save wins), as for the other settings before.
+- Generations can't be cancelled, so a closed dialog still costs a full generation on the federal state's API key. AC-31 allows this.
+- The 20,000-character text is part of the `user_settings` row, which the character, assistant and learning scenario services read when creating an entity. It is also sent to the browser on every full page load through the `(chat-bot)` layout and `UserSettingsProvider`. This was accepted to keep one source for all user settings.
+
+### Follow-up: Copilot review
+
+- [x] T8 — Fixes from the Copilot review of PR #1957.
+  - Depends on: T1 to T7.
+  - Touches:
+    - `apps/chat-bot/src/components/settings/settings-dialog.tsx`: read `isPersonalContextEnabled` from the session user (passed by the `(chat-bot)` layout through `UserSettingsProvider`) instead of `useFederalState()`; keep the default personal context display-only and send `personalContext` only after it was changed; invalidate the dialog session on unmount.
+    - `apps/chat-bot/src/components/settings/use-personal-context-generation.ts`: send `content` instead of `currentContent`.
+    - `apps/chat-bot/src/app/(authed)/(chat-bot)/actions.ts`: `generatePersonalContextAction({ content })`; check product access with the training status before generating.
+    - `packages/ai-core`: the Bifrost text generation returns whether the response is complete; other providers are unchanged.
+    - `packages/shared/src/personal-context/personal-context-generation-service.ts`: reject empty and incomplete responses (first call and retry).
+    - `apps/chat-bot/src/app/api/chat/chat-service.ts`: load the personal context before `createTextStream()`.
+    - `apps/chat-bot/e2e/tests/settings/settings-dialog.test.ts`: `personal-context.test.ts` merged into it, all tests on `teacherWithSettings` run serially (`test.describe.configure({ mode: 'serial' })`), and every change waits for the settings save response instead of the save status.
+  - Covers: AC-2, AC-13, AC-25, AC-31, AC-38, AC-39; privacy (no personal context in Sentry).
+  - Verify: unit tests for each change (session toggle, no `personalContext` without a change, unmount, `content` redacted by the scrubber, product access, empty and incomplete output incl. retry, load order); e2e settings tests; quality gates.
+
+## Verification
+
+Entries up to and including the "Generation prompt follow-up" were recorded on the combined branch of #1957 before it was split into stacked PRs, so test counts and commands refer to that branch. Each split PR adds its own check results at the end.
+
+- T7 unit (AC-7, AC-11 to AC-13, AC-35 to AC-37, access control) — `npx vitest run src/users/user-settings-service.test.ts` in `packages/shared` → Passed (19): `updateUserSettings` writes the personal context with the other settings, rejects it with `ForbiddenError` when the feature toggle is missing or off, saves the other settings without it and keeps the stored text. `npx vitest run src/components/settings "src/app/(authed)/(chat-bot)/actions.test.ts"` in `apps/chat-bot` → Passed (21 + 6): a general setting is saved without closing, together with the personal context; without the feature toggle `personalContext` is not sent; one save status with and without the feature toggle and in both sections; no toast on close after saving; an earlier save error is not shown after reopening; toggle, blur, close, generation and their failure cases on `updateUserSettingsAction`; the action passes the feature toggles and rejects too long text.
+- T7 quality gates — `pnpm format` (0), `pnpm lint` (0), `pnpm check-types` (0) → Passed. `pnpm test`: the first two runs failed with timeouts in files not touched by T7 (8 and then 1 `Test timed out in 5000ms`, e.g. `jsxgraph-board.test.ts`); the failed files pass on their own (83 tests), and a third full run → Passed (exit 0).
+- T7 e2e — `pnpm e2e e2e/tests/settings/ e2e/tests/api/db/personal-context-source.api.test.ts --project=chromium --project=firefox --project="api test"` → Passed (9). Not run: manual check of the save status in the dialog header on mobile and desktop.
+
+### Manual test follow-up
+
+- The component test "does not show the error of an earlier save after reopening the dialog" now waits for both save status phases (saving, then error); with the focus moved to the navigation it needed one more timer step.
+
+### Split PR: settings autosave
+
+- Contents: one draft and one save path (`useSettingsAutosave`, `updateUserSettingsAction`) for the existing "Allgemein" settings, one save status in the dialog header, no success toast on close, `general-settings-section.tsx`. No navigation and no personal context yet.
+- `npx vitest run src/components/settings` in `apps/chat-bot` → Passed (6): a changed setting is saved without closing and updates the provider; one save status; no toast after everything was saved; a failed save keeps the change; an earlier save error is not shown after reopening; a failed save on close closes the dialog and shows `settings.toasts.save-error`.
+- `pnpm format` (0), `pnpm lint` (0), `pnpm check-types` (0) → Passed. `pnpm test`: the first run had 3 timeouts (5 s) in `character-chat-service.test.ts`, `learning-scenario-chat-service.test.ts` and `web-search-tool.test.ts` (unchanged files; they pass on their own, 19 tests); `pnpm test` in `apps/chat-bot` again → Passed (694); shared 810, ai-core 340, admin 18.
+- `pnpm e2e e2e/tests/settings/ --project=chromium --project=firefox` → Passed (2).
