@@ -4,6 +4,7 @@ import { dbGetFilesInIds } from '@shared/db/functions/files';
 import { InvalidArgumentError, NotFoundError } from '@shared/error';
 import { getFileFromS3 } from '@shared/s3';
 
+import { verifySharedChatFileAccess } from '@/app/api/shared-chat/shared-chat-file-service';
 import { IMAGE_GENERATION_INPUT_LIMIT } from '@/configuration-text-inputs/const';
 import { getImageContentType, streamToBuffer } from '@/utils/files/image-data';
 
@@ -26,22 +27,23 @@ export function validateInputFiles({
   }
 }
 
+export type ImageInputOwner = { userId: string } | { userId: null; sharedSessionId: string };
+
 export async function fetchInputImages({
   inputFileIds,
-  userId,
-}: {
-  inputFileIds: string[];
-  userId: string;
-}): Promise<ImageGenerationInputImage[]> {
+  ...owner
+}: { inputFileIds: string[] } & ImageInputOwner): Promise<ImageGenerationInputImage[]> {
   if (inputFileIds.length === 0) return [];
 
-  const recordsById = new Map((await dbGetFilesInIds(inputFileIds)).map((file) => [file.id, file]));
+  const files = await dbGetFilesInIds(inputFileIds);
+  if (owner.userId === null) await verifySharedChatFileAccess(files, owner.sharedSessionId);
+  const recordsById = new Map(files.map((file) => [file.id, file]));
 
   return Promise.all(
     inputFileIds.map(async (fileId) => {
       const record = recordsById.get(fileId);
 
-      if (!record || record.userId !== userId) {
+      if (!record || record.userId !== owner.userId) {
         throw new NotFoundError(`Input file not found or not owned by user: ${fileId}`);
       }
 

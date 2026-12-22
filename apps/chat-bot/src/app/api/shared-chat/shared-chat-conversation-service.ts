@@ -1,4 +1,3 @@
-import type { Message as AiCoreMessage } from '@ais-chat/ai-core';
 import { mergeToolCallTextIntoFinalMessages } from '@shared/conversation/merge-tool-call-text';
 import { dbGetFilesInIds, linkFilesToSharedChatMessage } from '@shared/db/functions/files';
 import {
@@ -11,14 +10,22 @@ import {
   dbInsertSharedChatContentBatch,
 } from '@shared/db/functions/shared-chat-conversation';
 import { ForbiddenError, InvalidArgumentError } from '@shared/error';
+import { verify } from '@shared/shared-chat';
 import { isToolRelatedMessage } from '@shared/utils/tool-related-message';
 
 import type { ChatMessage } from '@/types/chat';
 import { getActivitySteps } from '@/utils/chat/messages';
 
+import type { ChatReply } from '../chat/chat-response-stream';
 import { verifySharedChatFileAccess } from './shared-chat-file-service';
 
-type SharedChatFile = { id: string; name: string; type: string; size: number };
+type SharedChatFile = {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  metadata?: { generatedImage: true };
+};
 
 export type SharedChatConversationHistory = {
   messages: ChatMessage[];
@@ -53,10 +60,17 @@ export async function loadSharedChatConversationMessages({
   const messageFileIds = await dbGetSharedChatConversationMessageFileIds(conversation.id);
   const fileIds = messageFileIds.map((mapping) => mapping.fileId);
   const files = await dbGetFilesInIds([...new Set(fileIds)]);
-  const filesById = new Map(
-    files.map((file) => [
-      file.id,
-      { id: file.id, name: file.name, type: file.type, size: file.size },
+  verify.filesDoNotBelongToAnyUser(files);
+  const filesById = new Map<string, SharedChatFile>(
+    files.map(({ id, name, type, size, metadata }) => [
+      id,
+      {
+        id,
+        name,
+        type,
+        size,
+        metadata: metadata?.generatedImage === true ? { generatedImage: true } : undefined,
+      },
     ]),
   );
 
@@ -146,17 +160,15 @@ export async function prepareSharedChatConversation({
     : [];
 
   return {
+    conversation,
     messages: [...openingMessages, ...previousMessages, userMessage],
     fileIds: [...new Set([...currentFileIds, ...storedFileIds])],
     persistResponse: async ({
       assistantMessageId,
       agentLoopMessages,
       reasoningSummary,
-    }: {
-      assistantMessageId: string;
-      agentLoopMessages: AiCoreMessage[];
-      reasoningSummary?: string;
-    }) => {
+      generatedImageId,
+    }: ChatReply) => {
       const finalMessageIndex = agentLoopMessages.length - 1;
       const messagesToPersist = agentLoopMessages.map((message, index) => ({
         // The final assistant message gets the ID that was returned to the client for streaming
@@ -170,12 +182,19 @@ export async function prepareSharedChatConversation({
         toolCallId: message.toolCallId ?? null,
       }));
 
-      await dbInsertSharedChatContentBatch(
+      const inserted = await dbInsertSharedChatContentBatch(
         messagesToPersist.map((message, index) => ({
           ...message,
           orderNumber: userMessageOrderNumber + 1 + index,
         })),
       );
+      if (generatedImageId && inserted.some(({ id }) => id === assistantMessageId)) {
+        await linkFilesToSharedChatMessage({
+          conversationId: conversation.id,
+          conversationMessageId: assistantMessageId,
+          fileIds: [generatedImageId],
+        });
+      }
     },
   };
 }

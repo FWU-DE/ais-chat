@@ -19,7 +19,7 @@ export function getConversationImages({
   messages: Pick<ChatMessage, 'id' | 'role' | 'activitySteps'>[];
   fileMapping?: FileMapping;
   previews?: FileMapping;
-  imageUrl?: (file: ConversationDownloadFile) => string;
+  imageUrl?: (fileId: string, previewUrl?: string) => string | undefined;
 }): ConversationImages {
   const images = new Map<string, ConversationImage>();
   for (const { id, role, activitySteps } of messages) {
@@ -28,16 +28,22 @@ export function getConversationImages({
       for (const step of activitySteps ?? []) {
         if (step.kind !== 'tool' || step.tool !== TOOL_NAMES.generateImage) continue;
         const fileId = step.generatedImageId;
-        if (fileId && !step.failed) {
-          images.set(getDocumentAttachmentReference(fileId), { id: fileId, generated: true });
-        }
+        if (!fileId || step.failed) continue;
+        const localUrl = imageUrl?.(fileId);
+        // Never fall back to the authenticated route while a shared session is unavailable.
+        if (imageUrl && !localUrl) continue;
+        images.set(getDocumentAttachmentReference(fileId), {
+          id: fileId,
+          generated: true,
+          localUrl,
+        });
       }
     }
     for (const file of [...(fileMapping?.get(id) ?? []), ...(previews?.get(id) ?? [])]) {
       if (!file.id || !isImageFile(file.name)) continue;
       const key = getDocumentAttachmentReference(file.id);
       const previous = images.get(key);
-      const localUrl = imageUrl?.(file) ?? file.localUrl ?? previous?.localUrl;
+      const localUrl = imageUrl?.(file.id, file.localUrl) ?? file.localUrl ?? previous?.localUrl;
       // Anonymous chats need a scoped URL or local preview.
       if (!fileMapping && !localUrl) continue;
       images.set(key, {

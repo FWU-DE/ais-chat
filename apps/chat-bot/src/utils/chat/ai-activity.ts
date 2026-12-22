@@ -83,7 +83,8 @@ export function createAiActivityCollector({
 
         const step = activity.createStep(toolCall);
         return [
-          hideSensitiveDetails && step.tool === TOOL_NAMES.retrieveEntireFile
+          hideSensitiveDetails &&
+          (step.tool === TOOL_NAMES.retrieveEntireFile || step.tool === TOOL_NAMES.generateImage)
             ? { ...step, detail: undefined }
             : step,
         ];

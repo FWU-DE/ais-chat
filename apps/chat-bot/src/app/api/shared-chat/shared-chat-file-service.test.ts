@@ -35,7 +35,9 @@ const uploadedFile = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.dbGetMappedSharedChatFileIdsMock.mockResolvedValue([{ fileId: uploadedFile.id }]);
+  mocks.dbGetMappedSharedChatFileIdsMock.mockResolvedValue([
+    { fileId: uploadedFile.id, messageId: 'user-message-1' },
+  ]);
 });
 
 describe('combineSharedRelatedFiles', () => {
@@ -65,7 +67,7 @@ describe('combineSharedRelatedFiles', () => {
     expect(mocks.dbGetFilesInIdsMock).not.toHaveBeenCalled();
   });
 
-  it('associates uploaded files with the latest user message id', async () => {
+  it('associates uploaded files with the mapped user message id', async () => {
     mocks.dbGetFilesInIdsMock.mockResolvedValue([uploadedFile]);
     const { combineSharedRelatedFiles } = await import('./shared-chat-file-service');
 
@@ -73,7 +75,6 @@ describe('combineSharedRelatedFiles', () => {
       relatedFileEntities: [relatedFile],
       fileIds: ['uploaded-file'],
       sharedSessionId: 'session-1',
-      userMessageId: 'user-message-1',
     });
 
     expect(mocks.dbGetFilesInIdsMock).toHaveBeenCalledWith(['uploaded-file']);
@@ -91,7 +92,6 @@ describe('combineSharedRelatedFiles', () => {
       relatedFileEntities: [relatedFile],
       fileIds: ['uploaded-file'],
       sharedSessionId: 'session-1',
-      userMessageId: 'user-message-1',
     });
 
     expect(result).toEqual([

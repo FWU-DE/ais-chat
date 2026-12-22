@@ -10,8 +10,8 @@ import { useTranslations } from 'next-intl';
 import { ReactNode, RefObject, SyntheticEvent, useEffect, useRef, useState } from 'react';
 
 import { loadSharedChatConversationMessagesAction } from '@/app/api/shared-chat/actions';
+import { ChatImageLabelsProvider } from '@/components/chat/chat-image-labels';
 import { ChatInputBox } from '@/components/chat/chat-input-box';
-import type { ConversationDownloadFile } from '@/components/chat/conversation-download-context';
 import { InitialChatContentDisplay } from '@/components/chat/initial-content-display';
 import { SharedChatHeader } from '@/components/chat/shared-header-bar';
 import ExpiredChatModal from '@/components/common/expired-chat-modal';
@@ -313,7 +313,7 @@ export default function GenericSharedChat({
             restoredFiles.map((file) => ({
               ...file,
               createdAt: new Date(),
-              metadata: null,
+              metadata: file.metadata ?? null,
               userId: null,
               localUrl: isImageFile(file.name)
                 ? getSharedChatImageUrl({
@@ -368,9 +368,9 @@ export default function GenericSharedChat({
       : messages.length === 0;
   const showChatInputBox =
     !historyLoading && (dialogStartMode === 'explicit' ? dialogStarted : true);
-  const imageUrl = (file: ConversationDownloadFile) =>
+  const imageUrl = (fileId: string) =>
     getSharedChatImageUrl({
-      fileId: file.id,
+      fileId,
       inviteCode,
       entityType: sharedEntityType,
       entityId: entity.id,
@@ -382,7 +382,7 @@ export default function GenericSharedChat({
     : undefined;
 
   return (
-    <>
+    <ChatImageLabelsProvider>
       {!chatUsable && (
         <ExpiredChatModal
           conversationMessages={uiMessages}
@@ -500,6 +500,6 @@ export default function GenericSharedChat({
         </div>
       </div>
       <StreamingFinishedMarker status={status} />
-    </>
+    </ChatImageLabelsProvider>
   );
 }

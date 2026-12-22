@@ -1,17 +1,10 @@
-import {
-  type ModelUsage,
-  runAgentLoop,
-  SharedChatExpiredError,
-  TokenPointsExceededError,
-  type TokenUsage,
-} from '@ais-chat/ai-core';
+import { SharedChatExpiredError, TokenPointsExceededError } from '@ais-chat/ai-core';
 import {
   dbGetCharacterByIdAndInviteCode,
   dbUpdateTokenUsageByCharacterChatId,
 } from '@shared/db/functions/character';
 import { dbGetRelatedCharacterFiles } from '@shared/db/functions/files';
 import { NotFoundError } from '@shared/error';
-import { logError } from '@shared/logging';
 import {
   constructNewMessageEvent,
   constructTokenBudgetExceededEvent,
@@ -25,11 +18,11 @@ import {
 
 import { getUserAndContextByUserId } from '@/auth/utils';
 import { ChatMessage, SendMessageResult } from '@/types/chat';
-import { createTextStream } from '@/utils/streaming';
 import { checkProductAccess } from '@/utils/vidis/access';
 
-import { createAiActivityStream } from '../chat/ai-activity-stream';
 import { buildTools } from '../chat/build-tools';
+import { type ChatUsage, streamChatResponse } from '../chat/chat-response-stream';
+import { resolveImageGeneration } from '../chat/image-generation';
 import { prepareAgentMessages } from '../chat/prepare-agent-messages';
 import {
   annotateMessageAttachmentNames,
@@ -132,9 +125,8 @@ export async function sendCharacterMessage({
   // Get related files and web sources
   const relatedFileEntities = await combineSharedRelatedFiles({
     relatedFileEntities: await dbGetRelatedCharacterFiles(character.id),
-    fileIds: sharedChatConversation.fileIds ?? fileIds,
+    fileIds: sharedChatConversation.fileIds,
     sharedSessionId,
-    userMessageId: userMessage.id,
   });
   const urls = extractUrls({
     character,
@@ -151,7 +143,13 @@ export async function sendCharacterMessage({
     annotateMessageAttachmentNames(sharedChatConversation.messages, relatedFileEntities),
   );
 
+  const { imageGeneration, prompt: imagePrompt } = await resolveImageGeneration({
+    federalState: teacherUserAndContext.federalState,
+    conversation: sharedChatConversation.conversation,
+    customChat: character,
+  });
   const messagesWithImages = await prepareAgentMessages({
+    includeEarlierImageIds: imageGeneration !== undefined,
     messages: prunedMessages,
     relatedFileEntities,
     model: definedModel,
@@ -160,12 +158,10 @@ export async function sendCharacterMessage({
     apiKeyId,
   });
 
-  const { stream, signal: generationSignal, update, done, error: streamError } = createTextStream();
-  const assistantMessageId = crypto.randomUUID();
-
   const tools = buildTools({
     user: teacherUserAndContext,
     characterId: character.id,
+    imageGeneration,
     webSearchSettings: character,
     relatedFileEntities,
     attachedLinks: character.attachedLinks,
@@ -175,23 +171,14 @@ export async function sendCharacterMessage({
     apiKeyId,
   });
 
-  const aiActivity = createAiActivityStream(update, { hideSensitiveDetails: true });
-
   // Build system prompt
-  const systemPrompt = constructCharacterSystemPrompt({
-    character,
-    activeToolDefinitions: Object.values(tools.toolRegistry).map((entry) => entry.definition),
-  });
+  const systemPrompt =
+    constructCharacterSystemPrompt({
+      character,
+      activeToolDefinitions: Object.values(tools.toolRegistry).map((entry) => entry.definition),
+    }) + imagePrompt;
 
-  const persistUsage = async ({
-    usage,
-    priceInCents,
-    modelUsages,
-  }: {
-    usage: TokenUsage;
-    priceInCents: number;
-    modelUsages: ModelUsage[];
-  }) => {
+  const persistUsage = async ({ usage, priceInCents, modelUsages }: ChatUsage) => {
     if (modelUsages.length === 0) {
       return;
     }
@@ -231,48 +218,14 @@ export async function sendCharacterMessage({
     );
   };
 
-  runAgentLoop({
+  return streamChatResponse({
     modelSelection,
     apiKeyId,
     messages: convertToAiCoreMessages(systemPrompt, messagesWithImages),
     toolRegistry: tools.toolRegistry,
     agentName: resolveAgentNameForTracing({ characterId: character.id }),
-    abortSignal: generationSignal,
-    onTextChunk: (delta) => {
-      update(delta);
-    },
-    onReasoningSummary: aiActivity.onReasoningSummary,
-    onToolCalls: aiActivity.onToolCalls,
-    onToolResult: aiActivity.onToolResult,
-    onComplete: async ({ usage, priceInCents, modelUsages, agentLoopMessages }) => {
-      try {
-        aiActivity.finish();
-        await sharedChatConversation.persistResponse({
-          assistantMessageId,
-          agentLoopMessages,
-          reasoningSummary: aiActivity.getReasoningSummary(),
-        });
-        await persistUsage({ usage, priceInCents, modelUsages });
-        done();
-      } catch (error) {
-        logError('Error persisting shared character chat completion:', error);
-        streamError(error instanceof Error ? error : new Error('Unknown error'));
-      }
-    },
-    onError: async (error, billedUsage) => {
-      logError('Error during character chat streaming:', error);
-      try {
-        await persistUsage(billedUsage);
-      } catch (persistenceError) {
-        logError('Error persisting failed character chat usage:', persistenceError);
-      } finally {
-        streamError(error);
-      }
-    },
+    shared: true,
+    persistResponse: sharedChatConversation.persistResponse,
+    persistUsage,
   });
-
-  return {
-    stream,
-    messageId: assistantMessageId,
-  };
 }

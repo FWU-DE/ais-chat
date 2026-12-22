@@ -44,7 +44,7 @@ export function formatConversationExport({
 }: {
   messages: Pick<ChatMessage, 'id' | 'role' | 'content' | 'activitySteps'>[];
   fileMapping?: ReadonlyMap<string, readonly ConversationDownloadFile[]>;
-  imageUrl?: (file: ConversationDownloadFile) => string;
+  imageUrl?: (fileId: string) => string;
   images?: ConversationImages;
   hiddenBadgeFileIds?: ReadonlySet<string>;
   createdAt: string;

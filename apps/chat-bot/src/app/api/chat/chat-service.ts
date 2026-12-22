@@ -1,10 +1,4 @@
-import {
-  type Message as AiCoreMessage,
-  type ModelUsage,
-  runAgentLoop,
-  TokenPointsExceededError,
-  type TokenUsage,
-} from '@ais-chat/ai-core';
+import { TokenPointsExceededError } from '@ais-chat/ai-core';
 import {
   getAssistantForExistingConversation,
   getAssistantForNewChat,
@@ -40,7 +34,6 @@ import {
   getLearningScenarioForChatSession,
   getLearningScenarioForExistingConversation,
 } from '@shared/learning-scenarios/learning-scenario-service';
-import { logError } from '@shared/logging';
 import {
   constructNewMessageEvent,
   constructTokenBudgetExceededEvent,
@@ -50,18 +43,16 @@ import { userHasReachedTokenPointsLimit } from '@shared/users/usage';
 
 import { UserAndContext } from '@/auth/types';
 import { ChatMessage, SendMessageResult } from '@/types/chat';
-import { TOOL_NAMES } from '@/types/tool-names';
 import { convertMessageModelToMessage } from '@/utils/chat/messages';
 import { deepEqual } from '@/utils/object';
-import { createTextStream } from '@/utils/streaming';
 
 import { ingestWebContent } from '../rag/ingestWebContent';
 import { resolveAgentNameForTracing } from '../utils/agent-name';
 import { extractUrls } from '../utils/extract-urls';
 import { getChatModelSelection } from '../utils/model-circuit-breaker';
 import { getAuxiliaryModel, getModelAndApiKeyWithResult, getSafetyModel } from '../utils/utils';
-import { createAiActivityStream } from './ai-activity-stream';
 import { buildTools } from './build-tools';
+import { type ChatReply, type ChatUsage, streamChatResponse } from './chat-response-stream';
 import { resolveImageGeneration } from './image-generation';
 import { prepareAgentMessages } from './prepare-agent-messages';
 import { constructChatSystemPrompt } from './system-prompt';
@@ -415,8 +406,6 @@ export async function sendChatMessage({
     apiKeyId,
   });
 
-  const { stream, signal: generationSignal, update, done, error: streamError } = createTextStream();
-
   const tools = buildTools({
     user,
     characterId,
@@ -432,8 +421,6 @@ export async function sendChatMessage({
     apiKeyId,
     imageGeneration,
   });
-  const aiActivity = createAiActivityStream(update);
-  let generatedImageId: string | undefined;
 
   // Build system prompt
   const systemPrompt =
@@ -446,18 +433,9 @@ export async function sendChatMessage({
       activeToolDefinitions: Object.values(tools.toolRegistry).map((entry) => entry.definition),
     }) + imagePrompt;
 
-  const assistantMessageId = crypto.randomUUID();
   const assistantMessageOrderNumber = userMessageOrderNumber + 1;
 
-  async function persistUsage({
-    usage,
-    priceInCents,
-    modelUsages,
-  }: {
-    usage: TokenUsage;
-    priceInCents: number;
-    modelUsages: ModelUsage[];
-  }) {
+  async function persistUsage({ usage, priceInCents, modelUsages }: ChatUsage) {
     if (modelUsages.length === 0) {
       return;
     }
@@ -499,9 +477,13 @@ export async function sendChatMessage({
     );
   }
 
-  async function persistAssistantMessage(agentLoopMessages: AiCoreMessage[]) {
-    aiActivity.finish();
-    const reasoningSummary = aiActivity.getReasoningSummary();
+  async function persistAssistantMessage({
+    assistantMessageId,
+    agentLoopMessages,
+    reasoningSummary,
+    generatedImageId,
+    failed,
+  }: ChatReply) {
     const finalMessageIndex = agentLoopMessages.length - 1;
     // Persist tool call/result messages and the final assistant message in one query
     const messagesToInsert = agentLoopMessages.map((msg, index) => ({
@@ -522,9 +504,15 @@ export async function sendChatMessage({
 
     await dbInsertChatContentBatch(messagesToInsert);
 
-    await linkGeneratedImage();
+    if (generatedImageId) {
+      await linkFilesToConversation({
+        fileIds: [generatedImageId],
+        conversationMessageId: assistantMessageId,
+        conversationId: activeConversation.id,
+      });
+    }
 
-    if (messages.length <= 2 || activeConversation.name === null) {
+    if (!failed && (messages.length <= 2 || activeConversation.name === null)) {
       const chatTitle = await getChatTitle({
         modelId: auxiliaryModel.id,
         apiKeyId: activeAuxiliaryModelAndApiKey.apiKeyId,
@@ -538,77 +526,14 @@ export async function sendChatMessage({
     }
   }
 
-  async function linkGeneratedImage() {
-    if (generatedImageId === undefined) {
-      return;
-    }
-    await linkFilesToConversation({
-      fileIds: [generatedImageId],
-      conversationMessageId: assistantMessageId,
-      conversationId: activeConversation.id,
-    });
-  }
-
-  async function persistEmptyAssistantMessage() {
-    await dbInsertChatContent({
-      id: assistantMessageId,
-      content: '',
-      role: 'assistant',
-      userId: user.id,
-      orderNumber: assistantMessageOrderNumber,
-      modelName: definedModel.name,
-      conversationId: activeConversation.id,
-      isLegacyAggregatedContent: false,
-    });
-    await linkGeneratedImage();
-  }
-
-  runAgentLoop({
+  return streamChatResponse({
     modelSelection,
     apiKeyId,
     messages: convertToAiCoreMessages(systemPrompt, messagesWithImages),
     toolRegistry: tools.toolRegistry,
     agentName: resolveAgentNameForTracing({ characterId, learningScenarioId, assistantId }),
-    abortSignal: generationSignal,
-    onTextChunk: (delta: string) => {
-      update(delta);
-    },
-    onReasoningSummary: aiActivity.onReasoningSummary,
-    onToolCalls: aiActivity.onToolCalls,
-    onToolResult: (event) => {
-      const { name, result } = event;
-      if (
-        name === TOOL_NAMES.generateImage &&
-        'fileId' in result &&
-        typeof result.fileId === 'string'
-      ) {
-        generatedImageId = result.fileId;
-      }
-      aiActivity.onToolResult(event);
-    },
-    onComplete: async (result) => {
-      try {
-        // The API key was already charged, even if saving or linking the reply fails.
-        await persistAssistantMessage(result.agentLoopMessages).finally(() => persistUsage(result));
-        done();
-      } catch (error) {
-        logError('Error during agent loop completion:', error);
-        streamError(error instanceof Error ? error : new Error('Unknown error'));
-      }
-    },
-    onError: async (error: Error, billedUsage) => {
-      try {
-        await persistEmptyAssistantMessage().finally(() => persistUsage(billedUsage));
-      } catch (persistenceError) {
-        logError('Error saving failed reply or usage', persistenceError);
-      } finally {
-        streamError(error);
-      }
-    },
+    shared: false,
+    persistResponse: persistAssistantMessage,
+    persistUsage,
   });
-
-  return {
-    stream,
-    messageId: assistantMessageId,
-  };
 }

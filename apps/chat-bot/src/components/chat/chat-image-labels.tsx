@@ -7,7 +7,6 @@ type ChatImageLabels = {
   setBadgeVisible: (fileId: string, visible: boolean) => void;
 };
 
-// Shared chats render uploads without a label switch or a provider.
 const ChatImageLabelsContext = createContext<ChatImageLabels>({
   hiddenBadgeFileIds: new Set(),
   setBadgeVisible: () => {},
