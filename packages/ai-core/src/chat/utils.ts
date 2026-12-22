@@ -84,25 +84,16 @@ export function toOpenAIResponsesInput(messages: Message[]): OpenAI.Responses.Re
         } satisfies OpenAI.Responses.ResponseInputItem.FunctionCallOutput,
       ];
     }
-    if (message.role === 'assistant' && message.toolCalls && message.toolCalls.length > 0) {
-      const result: OpenAI.Responses.ResponseInputItem[] = message.toolCalls.map(
-        (toolCall) =>
-          ({
-            type: 'function_call',
-            status: 'completed',
-            arguments: toolCall.arguments,
-            call_id: toolCall.id,
-            name: toolCall.name,
-          }) satisfies OpenAI.Responses.ResponseFunctionToolCall,
-      );
-      if (message.content) {
-        result.unshift({
-          role: message.role,
-          content: message.content,
-        } satisfies OpenAI.Responses.EasyInputMessage);
-      }
-      return result;
-    }
+    const toolCallItems = (message.role === 'assistant' ? (message.toolCalls ?? []) : []).map(
+      (toolCall) =>
+        ({
+          type: 'function_call',
+          status: 'completed',
+          arguments: toolCall.arguments,
+          call_id: toolCall.id,
+          name: toolCall.name,
+        }) satisfies OpenAI.Responses.ResponseFunctionToolCall,
+    );
 
     // If message has image attachments, convert to multimodal content format
     if (message.role !== 'system' && message.attachments && message.attachments.length > 0) {
@@ -125,13 +116,14 @@ export function toOpenAIResponsesInput(messages: Message[]): OpenAI.Responses.Re
           role: message.role as 'user' | 'assistant' | 'system',
           content: contentParts,
         } satisfies OpenAI.Responses.EasyInputMessage,
+        ...toolCallItems,
       ];
     }
 
     // A failed generation is persisted as an empty assistant message. Anthropic rejects empty
     // text blocks, so one failed answer would otherwise break every later request in the chat.
     if (message.role === 'assistant' && !message.content) {
-      return [];
+      return toolCallItems;
     }
 
     // Simple text message
@@ -140,6 +132,7 @@ export function toOpenAIResponsesInput(messages: Message[]): OpenAI.Responses.Re
         role: message.role as 'user' | 'assistant' | 'system',
         content: message.content,
       } satisfies OpenAI.Responses.EasyInputMessage,
+      ...toolCallItems,
     ];
   });
 }

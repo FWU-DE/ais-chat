@@ -59,7 +59,7 @@ const toolSchema = z.object({
     name: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
     description: z.string().optional(),
     parameters: z.record(z.string(), z.unknown()).optional(),
-    strict: z.boolean().optional().nullable(),
+    strict: z.boolean().nullish(),
   }),
 });
 

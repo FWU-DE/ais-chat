@@ -9,13 +9,7 @@ import {
 } from '../../bifrost-headers';
 import { env } from '../../env';
 import { AiGenerationError, ProviderConfigurationError } from '../../errors';
-import type {
-  AgenticStreamFn,
-  AiModel,
-  TextGenerationFn,
-  TextStreamFn,
-  TokenUsage,
-} from '../types';
+import type { AgenticStreamFn, AiModel, TextGenerationFn } from '../types';
 import { toOpenAIResponsesInput } from '../utils';
 import { parseCacheUsage } from './bifrost-usage';
 import { streamOpenAICompatibleAgenticResponse } from './openai-compatible';
@@ -89,70 +83,6 @@ async function resolveBifrostUsageInfo(
     return { modelId, provider: fields.provider, modelName };
   }
   return { provider: fields.provider, modelName };
-}
-
-export function constructBifrostTextStreamFn(model: AiModel): TextStreamFn {
-  const { client, modelName } = createBifrostClient(model);
-
-  return async function* getBifrostTextStream(
-    { messages, maxTokens, fallbackModels, abortSignal },
-    onComplete,
-  ) {
-    const { data: stream, response: httpResponse } = await client.responses
-      .create(
-        {
-          model: modelName,
-          input: toOpenAIResponsesInput(messages),
-          stream: true,
-          max_output_tokens: maxTokens,
-          ...model.additionalParameters,
-          ...getReasoningRequestParams(model),
-          ...(fallbackModels?.length ? { fallbacks: fallbackModels.map(getBifrostModelName) } : {}),
-        },
-        { signal: abortSignal },
-      )
-      .withResponse();
-    const headerFields = extractBifrostFieldsFromHeaders(httpResponse.headers);
-
-    let usage: TokenUsage | undefined;
-    let modelId: string | undefined;
-
-    for await (const event of stream) {
-      if (event.type === 'response.output_text.delta') {
-        yield event.delta;
-      }
-
-      if (
-        (event.type === 'response.completed' ||
-          event.type === 'response.incomplete' ||
-          event.type === 'response.failed') &&
-        event.response.usage
-      ) {
-        usage = {
-          completionTokens: event.response.usage.output_tokens,
-          promptTokens: event.response.usage.input_tokens,
-          totalTokens: event.response.usage.total_tokens,
-          ...parseCacheUsage(event.response.usage),
-        };
-        ({ modelId } = await resolveBifrostUsageInfo(headerFields, [
-          model,
-          ...(fallbackModels ?? []),
-        ]));
-      }
-    }
-
-    if (!usage) {
-      throw new AiGenerationError('No usage data returned from Bifrost stream');
-    }
-
-    if (onComplete) {
-      if (modelId) {
-        await onComplete(usage, modelId);
-      } else {
-        await onComplete(usage);
-      }
-    }
-  };
 }
 
 export function constructBifrostAgenticStreamFn(model: AiModel): AgenticStreamFn {
