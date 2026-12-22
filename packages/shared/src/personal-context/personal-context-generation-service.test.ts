@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   generateTextWithBilling: vi.fn(),
   dbGetFederalState: vi.fn(),
   dbGetUserMessagesForPersonalContext: vi.fn(),
-  getAuxiliaryModel: vi.fn(),
+  getStrongAuxiliaryModel: vi.fn(),
   userHasReachedTokenPointsLimit: vi.fn(),
   incrementPersonalContextGenerationCounter: vi.fn(),
   dbUpsertUserSettings: vi.fn(),
@@ -22,7 +22,7 @@ vi.mock('@shared/db/functions/personal-context', () => ({
   dbGetUserMessagesForPersonalContext: mocks.dbGetUserMessagesForPersonalContext,
 }));
 vi.mock('@shared/llm-models/auxiliary-model-service', () => ({
-  getAuxiliaryModel: mocks.getAuxiliaryModel,
+  getStrongAuxiliaryModel: mocks.getStrongAuxiliaryModel,
 }));
 vi.mock('@shared/users/usage', () => ({
   userHasReachedTokenPointsLimit: mocks.userHasReachedTokenPointsLimit,
@@ -100,14 +100,14 @@ describe('generatePersonalContext', () => {
     vi.resetAllMocks();
     mocks.userHasReachedTokenPointsLimit.mockResolvedValue(false);
     mocks.dbGetFederalState.mockResolvedValue({ id: 'DE-BY', apiKeyId: 'api-key-1' });
-    mocks.getAuxiliaryModel.mockResolvedValue({ id: 'aux-model' });
+    mocks.getStrongAuxiliaryModel.mockResolvedValue({ id: 'aux-model' });
     mocks.dbGetUserMessagesForPersonalContext.mockResolvedValue([
       conversation('c-2', '2026-12-10T00:00:00.000Z', ['Arbeitsblatt Mathe Klasse 8']),
       conversation('c-1', '2026-11-01T00:00:00.000Z', ['Englischtext A2']),
     ]);
   });
 
-  it('generates a suggestion with the auxiliary model from the current text and recent chats', async () => {
+  it('generates a suggestion with the strong auxiliary model from the current text and recent chats', async () => {
     modelReturns('- Ich unterrichte Mathe und Englisch');
 
     const result = await generatePersonalContext({
@@ -117,7 +117,7 @@ describe('generatePersonalContext', () => {
     });
 
     expect(result).toBe('- Ich unterrichte Mathe und Englisch');
-    expect(mocks.getAuxiliaryModel).toHaveBeenCalledWith('DE-BY');
+    expect(mocks.getStrongAuxiliaryModel).toHaveBeenCalledWith('DE-BY');
     expect(mocks.generateTextWithBilling).toHaveBeenCalledTimes(1);
     const [modelId, messages, apiKeyId] = mocks.generateTextWithBilling.mock.calls[0]!;
     expect(modelId).toBe('aux-model');

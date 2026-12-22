@@ -21,7 +21,7 @@ Teachers store free text about themselves and their preferences in the settings 
 2. Reads the teacher's own messages with `dbGetUserMessagesForPersonalContext`: general chats and assistant chats **started** in the last 90 days, without the help assistant, characters, learning scenarios, image generation, deleted chats and messages, and without assistant answers. Newest chat first.
 3. No chats and blank text: `PersonalContextNoSourceError`, no model call.
 4. Keeps the newest chats within a character budget (`PERSONAL_CONTEXT_SOURCE_CHARACTER_BUDGET`) and drops older chats as a whole.
-5. Calls the federal state's auxiliary model with `generateTextWithBilling`. The prompt keeps the current text unless chats clearly contradict it and contains the 20,000 character limit. If the output is too long, one shortening call follows; if still too long, `PersonalContextTooLongError`.
+5. Calls the federal state's strong auxiliary model with `generateTextWithBilling`. The prompt keeps the current text unless chats clearly contradict it and contains the 20,000 character limit. If the output is too long, one shortening call follows; if still too long, `PersonalContextTooLongError`.
 6. Returns the suggestion. It is never saved by the server.
 
 The client replaces the field with the suggestion and saves it with the normal autosave. Server actions can't be cancelled, so a generation always finishes; if the dialog was closed meanwhile, the client drops the result and nothing is saved.

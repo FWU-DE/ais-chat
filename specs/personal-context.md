@@ -102,7 +102,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 
 ### Model and costs
 
-- AC-32: A context generation, including a shortening retry (AC-26), uses the auxiliary model of the federal state. Its costs are not counted in the teacher's budget and do not appear in the teacher's usage.
+- AC-32: A context generation, including a shortening retry (AC-26), uses the strong auxiliary model of the federal state. Its costs are not counted in the teacher's budget and do not appear in the teacher's usage.
 - AC-33: Using the personal context in a general chat is charged as part of the normal chat request, as with any other part of the prompt.
 
 ### Monitoring
@@ -140,7 +140,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - Context generation reads only the teacher's own conversations.
   - Saving the personal context and generation are rejected when the feature toggle is off. The other settings can still be saved.
 - **Side effects:**
-  - Context generation calls the auxiliary model of the federal state through the AI gateway (AC-32). It is not billed to the teacher.
+  - Context generation calls the strong auxiliary model of the federal state through the AI gateway (AC-32). It is not billed to the teacher.
   - The generation metric is exported via OTLP (AC-34).
 - **Other criteria:**
   - All new UI text goes into `de.json` only.
@@ -181,7 +181,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - The AI origin is made transparent by the info tooltip and the toast. There is no persistent "AI-generated" marker.
 - Generation may be used while the context toggle is off, and does not switch it on.
 - The basis for context generation is the current free text (weighted strongly) and the teacher's own messages in general chats and assistant chats started in the last 90 days, most recently started first. The 90 days are measured from the start of the chat, not its latest message. Characters, learning scenarios, the help assistant and the LLM's answers are excluded because role play, student tasks or AI text would distort the information about the teacher.
-- Context generation uses the auxiliary model of the federal state, not the strong auxiliary model. Its costs are not billed to the teacher's budget, because costs are currently tied to conversations. Billing is a separate ticket. Generation is still blocked when the teacher's budget is used up (AC-29), so the behavior is already in place once billing follows.
+- Context generation uses the strong auxiliary model of the federal state. It was first planned with the auxiliary model, but in the manual test the auxiliary model (GPT-5 nano) copied prompt rules into the output and rephrased existing lines, so the strong model was chosen for better instruction following, accepting higher costs per generation. Its costs are not billed to the teacher's budget, because costs are currently tied to conversations. Billing is a separate ticket. Generation is still blocked when the teacher's budget is used up (AC-29), so the behavior is already in place once billing follows.
 - The 20,000 character limit is given to the model. Output that is too long gets exactly one shortening retry; if it is still too long, the generation fails with the generic error. Output is never cut off, so the teacher never gets an incomplete context.
 - When there is nothing to generate from, the budget is used up or generation fails, the button stays active and a toast explains the reason. The text stays unchanged.
 - Closing the dialog during context generation cancels it in the backend if possible. Otherwise it finishes, but the result is not saved.
@@ -230,7 +230,7 @@ Generation uses a server action (repository rule). Server actions can't be cance
   - Depends on: PR 1.
   - Touches:
     - `packages/shared/src/db/functions/personal-context.ts`: `dbGetUserMessagesForPersonalContext` (own non-deleted conversations of type `chat`, `created_at` within 90 days, no character or learning scenario, no assistant or an assistant other than `HELP_MODE_ASSISTANT_ID`; only non-deleted messages with role `user`; most recently started conversation first).
-    - `packages/shared/src/personal-context/personal-context-generation-service.ts`: feature toggle check; budget check with `userHasReachedTokenPointsLimit` → `TokenPointsExceededError`; empty case (no conversations and blank text) → own business error, model not called; input limited to a character budget, newest conversations first, cutting whole conversations; prompt with the current text (to keep), the 20,000 character limit and the content rules of AC-23; `getAuxiliaryModel` + `generateTextWithBilling`, no `dbInsertConversationUsage`; one shortening retry when the output is too long, then error. Returns the suggestion and never writes it.
+    - `packages/shared/src/personal-context/personal-context-generation-service.ts`: feature toggle check; budget check with `userHasReachedTokenPointsLimit` → `TokenPointsExceededError`; empty case (no conversations and blank text) → own business error, model not called; input limited to a character budget, newest conversations first, cutting whole conversations; prompt with the current text (to keep), the 20,000 character limit and the content rules of AC-23; `getStrongAuxiliaryModel` (originally planned with `getAuxiliaryModel`) + `generateTextWithBilling`, no `dbInsertConversationUsage`; one shortening retry when the output is too long, then error. Returns the suggestion and never writes it.
     - `packages/shared/src/personal-context/personal-context-meter.ts`: counter `personal_context_generation_total` with attribute `status` (`success`/`error`), following `web-scraper-meter.ts`; incremented once per generation after the model was called.
     - `apps/chat-bot/src/app/(authed)/(chat-bot)/actions.ts`: `generatePersonalContextAction` with `requireAuth` + `runServerAction`; the current text is passed from the field so unsaved edits are included. `apps/chat-bot/src/error/get-error-message-by-type.ts` (or the section) maps the "no chats" error to its toast.
     - `apps/chat-bot/src/components/settings/personal-context-section.tsx`: button with loading state, field disabled while running; result ignored when the section was unmounted or the dialog closed; on success the text replaces the field, is autosaved, and the toast "Persönlicher Kontext wurde generiert" is shown; error toasts `common.rate-limit-error`, "Keine aktiven Chats in den letzten 90 Tagen gefunden", `common.generic-error`. `de.json` keys for the button, tooltip, success toast and "no chats" toast.
@@ -258,7 +258,7 @@ Quality gates for every task: `pnpm format && pnpm lint && pnpm check-types && p
 
 ### Risks
 
-- GPT-5 nano does not reliably avoid lines that rephrase the current text. Accepted; to be checked with realistic chats in the manual test or on staging.
+- With the auxiliary model (GPT-5 nano), the generation did not reliably avoid lines that rephrase the current text; this led to the switch to the strong auxiliary model. Output quality is still to be checked with realistic chats in the manual test or on staging.
 
 - Generations are not limited per teacher and don't count against the teacher's budget yet, so one teacher can trigger many paid calls on the federal state's API key. Accepted until billing to the teacher's budget is added (separate ticket).
 - The source query for generation loads all of the teacher's user messages of the last 90 days before the 100,000 character budget is applied (Copilot review, O1). Accepted for now.
@@ -266,7 +266,7 @@ Quality gates for every task: `pnpm format && pnpm lint && pnpm check-types && p
 
 - Feature toggle changes reach logged-in teachers only at their next login (see Decisions). Accepted for a temporary guard.
 
-- The auxiliary model (default `gpt-4o-mini`) may ignore the length limit or drop parts of the existing text more often than a strong model; the retry and the generic error cover the length, the prompt and a manual check cover the content.
+- The strong auxiliary model costs more per generation than the auxiliary model; together with the missing per-user limit this increases the cost risk on the federal state's API key until billing to the teacher's budget follows.
 - Chat history can be large. The input budget keeps the request within the model's context window; older conversations are dropped first.
 - The shallow jsonb merge: any code path that writes the full settings object with a stale `personalContext` would overwrite the text. Since T7 the dialog's single draft is the only writer, and the provider is updated after each save. Two open tabs still overwrite each other's changes (last save wins), as for the other settings before.
 - Generations can't be cancelled, so a closed dialog still costs a full generation on the federal state's API key. AC-31 allows this.
@@ -393,3 +393,4 @@ Not proven by automated checks: AC-18 and AC-33 (code checks only), the content 
   - Stored text with the 5 rule lines, 5 runs: the rule lines were kept, as specified (AC-21).
   - Stored text without the 5 rule lines (standing in for the manual cleanup), after adding "keep every line word for word", "lasting facts, never 'Die Chats zeigen ...'" and "nothing that the current text already says": 5 runs kept all 7 lines and contained no rules, placeholders or meta comments; 2 returned the text unchanged, 3 added 7–13 lines that mostly rephrase existing ones.
   - `npx vitest run src/personal-context` in `packages/shared` → Passed (23).
+- Switched the generation to the strong auxiliary model (`getStrongAuxiliaryModel`), including the shortening retry (AC-32). `npx vitest run src/personal-context` in `packages/shared` → Passed (23); the test checks that the strong auxiliary model of the federal state is used. Not run: an output check with the strong model. Locally, GPT-5.5 is not assigned to the `DE-TEST` API key, so `getStrongAuxiliaryModel` falls back to GPT-5 nano; the 5 runs done after the switch therefore still used GPT-5 nano and don't count. The output is to be checked in the manual test or on staging.

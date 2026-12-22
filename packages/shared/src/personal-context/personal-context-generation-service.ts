@@ -8,7 +8,7 @@ import {
 import { PERSONAL_CONTEXT_CONTENT_LENGTH_LIMIT, type UserRole } from '@shared/db/schema';
 import { ForbiddenError } from '@shared/error';
 import type { FederalStateModel } from '@shared/federal-states/types';
-import { getAuxiliaryModel } from '@shared/llm-models/auxiliary-model-service';
+import { getStrongAuxiliaryModel } from '@shared/llm-models/auxiliary-model-service';
 import { incrementPersonalContextGenerationCounter } from '@shared/personal-context/personal-context-meter';
 import { userHasReachedTokenPointsLimit } from '@shared/users/usage';
 
@@ -68,7 +68,7 @@ export async function generatePersonalContext({
 
   const [{ apiKeyId }, model] = await Promise.all([
     dbGetFederalState(user.federalState.id),
-    getAuxiliaryModel(user.federalState.id),
+    getStrongAuxiliaryModel(user.federalState.id),
   ]);
   if (!apiKeyId) {
     throw new AiGenerationError(`No API key configured for federal state ${user.federalState.id}`);

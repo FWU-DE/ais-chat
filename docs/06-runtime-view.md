@@ -90,7 +90,7 @@ sequenceDiagram
     actor Teacher
     participant App as AIS.chat
     participant DB as App DB
-    participant LLM as Auxiliary model
+    participant LLM as Strong auxiliary model
 
     Teacher->>App: Kontext generieren (current text)
     App->>DB: Check budget
