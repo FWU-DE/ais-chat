@@ -4,15 +4,19 @@ import { ClipboardTextIcon, GearSixIcon } from '@phosphor-icons/react';
 import { Button } from '@ui/components/button';
 import { cn } from '@ui/lib/utils';
 import { useTranslations } from 'next-intl';
+import type React from 'react';
 
 export type SettingsSection = 'general' | 'personal-context';
 
 export function SettingsNavigation({
   activeSection,
   onSectionChange,
+  activeItemRef,
 }: {
   activeSection: SettingsSection;
   onSectionChange: (section: SettingsSection) => void;
+  /** Receives the button of the active section, e.g. to focus it when the dialog opens. */
+  activeItemRef?: React.Ref<HTMLButtonElement>;
 }) {
   const t = useTranslations('settings');
   const items = [
@@ -28,6 +32,7 @@ export function SettingsNavigation({
           return (
             <li key={value}>
               <Button
+                ref={isActive ? activeItemRef : undefined}
                 type="button"
                 variant="ghost"
                 aria-current={isActive ? 'page' : undefined}

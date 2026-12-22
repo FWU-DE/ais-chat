@@ -69,6 +69,7 @@ export function SettingsDialog({
 
   const [wasOpen, setWasOpen] = React.useState(open);
   const [activeSection, setActiveSection] = React.useState<SettingsSection>('general');
+  const activeNavigationItemRef = React.useRef<HTMLButtonElement>(null);
 
   // Increases with every open, close and unmount, so a generation can tell if its dialog is still open.
   const dialogSessionRef = React.useRef(0);
@@ -139,9 +140,17 @@ export function SettingsDialog({
         <DialogContent
           className={
             isPersonalContextAvailable
-              ? 'max-w-[min(64rem,calc(100%-2rem))]'
+              ? // Fixed height, sized for the personal context, so switching sections doesn't resize it.
+                'max-w-[min(64rem,calc(100%-2rem))] h-[min(48rem,85vh)]'
               : 'max-w-[min(42rem,calc(100%-2rem))]'
           }
+          // Start on the active navigation entry instead of the first focusable element, which is
+          // the save status in the header.
+          onOpenAutoFocus={(event) => {
+            if (!activeNavigationItemRef.current) return;
+            event.preventDefault();
+            activeNavigationItemRef.current.focus();
+          }}
           // Opened programmatically, so Radix has no trigger to restore focus to.
           onCloseAutoFocus={(event) => {
             if (!restoreFocusRef?.current) return;
@@ -164,6 +173,7 @@ export function SettingsDialog({
             isPersonalContextAvailable={isPersonalContextAvailable}
             activeSection={activeSection}
             onSectionChange={setActiveSection}
+            activeNavigationItemRef={activeNavigationItemRef}
             general={
               <GeneralSettingsSection
                 userId={userId}
@@ -197,12 +207,14 @@ function SettingsDialogBody({
   isPersonalContextAvailable,
   activeSection,
   onSectionChange,
+  activeNavigationItemRef,
   general,
   personalContext,
 }: {
   isPersonalContextAvailable: boolean;
   activeSection: SettingsSection;
   onSectionChange: (section: SettingsSection) => void;
+  activeNavigationItemRef: React.Ref<HTMLButtonElement>;
   general: React.ReactNode;
   personalContext: React.ReactNode;
 }) {
@@ -211,8 +223,12 @@ function SettingsDialogBody({
   }
 
   return (
-    <div className="flex min-h-0 flex-col gap-6 sm:flex-row sm:gap-8">
-      <SettingsNavigation activeSection={activeSection} onSectionChange={onSectionChange} />
+    <div className="flex min-h-0 flex-1 flex-col gap-6 sm:flex-row sm:gap-8">
+      <SettingsNavigation
+        activeSection={activeSection}
+        onSectionChange={onSectionChange}
+        activeItemRef={activeNavigationItemRef}
+      />
       <div className="min-w-0 flex-1 overflow-y-auto">
         {activeSection === 'general' ? general : personalContext}
       </div>

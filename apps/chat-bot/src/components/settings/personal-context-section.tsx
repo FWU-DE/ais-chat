@@ -63,10 +63,11 @@ export function PersonalContextSection({
           aria-busy={isGenerating}
           data-testid="settings-personal-context-generate"
         >
+          {/* Barlow sits low in its line box, so the icon is moved down to the text's optical center. */}
           {isGenerating ? (
-            <SpinnerIcon className="animate-spin" aria-hidden="true" />
+            <SpinnerIcon className="size-4 translate-y-px animate-spin" aria-hidden="true" />
           ) : (
-            <MagicWandIcon aria-hidden="true" />
+            <MagicWandIcon className="size-4 translate-y-px" aria-hidden="true" />
           )}
           {t('generate')}
         </Button>

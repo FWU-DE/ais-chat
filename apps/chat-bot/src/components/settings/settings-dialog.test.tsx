@@ -273,6 +273,24 @@ describe('SettingsDialog personal context', () => {
     document.body.innerHTML = '';
   });
 
+  it('focuses the active navigation entry "Allgemein" when the dialog opens', async () => {
+    ({ unmount } = renderDialog());
+    await flushPromises();
+
+    expect(document.activeElement).toBe(getByTestId('settings-navigation-general'));
+  });
+
+  it('keeps the dialog height when switching sections', () => {
+    ({ unmount } = renderDialog());
+    const dialog = document.querySelector('[role="dialog"]')!;
+    const heightClass = [...dialog.classList].find((name) => name.startsWith('h-['));
+
+    openPersonalContextSection();
+
+    expect(heightClass).toBe('h-[min(48rem,85vh)]');
+    expect(document.querySelector('[role="dialog"]')!.classList).toContain(heightClass);
+  });
+
   it('hides the navigation and the section when the feature toggle is off', () => {
     mocks.featureToggles = {};
     ({ unmount } = renderDialog());
@@ -388,6 +406,8 @@ describe('SettingsDialog personal context', () => {
 
       typeContent('Klasse 9');
       blurContent();
+      // Saving, then the error: each status stays visible for a minimum time.
+      await waitForStatus();
       await waitForStatus();
       expect(document.body.textContent).toContain('save-error');
 

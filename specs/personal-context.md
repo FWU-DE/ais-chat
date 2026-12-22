@@ -120,6 +120,8 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - **Non-functional requirements:**
   - Accessibility: The context toggle, the button, the info tooltip and the free text field have accessible labels. The save status, the loading state and the toasts are announced to screen readers. The section can be used with the keyboard only.
   - Responsiveness: The settings dialog with navigation works on mobile, tablet and desktop.
+  - With the feature toggle on, the settings dialog has a fixed height sized for the "Persönlicher Kontext" section (at most 48rem and 85% of the viewport), so switching sections doesn't change its height.
+  - When the settings dialog opens, the keyboard focus is on the active navigation entry ("Allgemein"), not on the save status.
   - Privacy: The personal context is personal data. Only the teacher can see it in the application. It is not logged, not sent to Sentry, and not part of metric attributes. The generation metric contains no user identifiers.
   - Privacy: Context generation only reads the teacher's own conversations that still exist under the federal state's chat retention.
 - **Data model:**
@@ -372,3 +374,11 @@ Not proven by automated checks: AC-18 and AC-33 (code checks only), the content 
   - E2E: `pnpm e2e e2e/tests/settings/ e2e/tests/api/db/personal-context-source.api.test.ts --project=chromium --project=firefox --project="api test"` → Passed (9). Setup: a VS Code process held the admin port, so `pnpm dev:ports` assigned new ports.
   - Gates: `pnpm format` (0), `pnpm lint` (0), `pnpm check-types` (0), `pnpm test` (0; app 732, shared 852, ai-core 341, shared-core 13, admin 18) → Passed.
 - CI `check_types` failed on the PR because `main` itself fails since TD-1866 (#1929): `ToolDefinition.parameters` became a union, so `generate-image-tool.test.ts:57` (from TD-1833) reads `properties` from `unknown`. Rebased on `origin/main` (`4a1eb5659`) and cast the parameters in that test the same way as `jsxgraph-tool.test.ts`. `pnpm check-types` → Passed (0); `pnpm format` (0), `pnpm lint` (0); `npx vitest run src/app/api/chat/tools/generate-image-tool.test.ts` → Passed (9). `pnpm test`: one timeout in `jsxgraph-board.test.ts` (5 s, file unchanged by this PR) in two runs on this machine; the file passes on its own (8 tests); shared 852, ai-core 342, api 68 passed.
+
+### Manual test follow-up
+
+- Focus on open: the dialog focuses the active navigation entry (`onOpenAutoFocus`) instead of the save status. Browser: after opening, `document.activeElement` was `settings-navigation-general`. Component test "focuses the active navigation entry" → Passed; it failed without the change.
+- Fixed height: with the feature toggle on, the dialog has `h-[min(48rem,85vh)]`. Browser (715×918): 768 px in "Allgemein", "Persönlicher Kontext" and back, the section fits without scrolling. Component test "keeps the dialog height when switching sections" → Passed; it failed without the change.
+- Button alignment: the icon is `size-4` and moved down 1 px (`translate-y-px`), because Barlow's glyphs sit low in their line box. Browser: icon center 328 px, text ink center 329 px (before: 327 / 329). Checked by screenshot; not covered by a test.
+- The component test "does not show the error of an earlier save after reopening the dialog" now waits for both save status phases (saving, then error); with the focus moved to the navigation it needed one more timer step.
+- `pnpm format` (0), `pnpm lint` (0), `pnpm check-types` (0); `pnpm test` in `apps/chat-bot`: 733 passed, 1 timeout in `jsxgraph-board.test.ts` (unchanged file, passes on its own); `pnpm e2e e2e/tests/settings/ --project=chromium --project=firefox` → Passed (8).
