@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { authorizationHeader, getImageModel } from '../utils/api.js';
+import { authorizationHeader, getImageModel } from '../utils/api';
 
 test.describe('POST /v1/images/generations', () => {
   test('returns 401 without authentication', { tag: '@smoke' }, async ({ request }) => {

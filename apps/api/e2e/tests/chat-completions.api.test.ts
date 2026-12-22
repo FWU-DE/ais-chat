@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { authorizationHeader, getModel, getTextModel } from '../utils/api.js';
+import { authorizationHeader, getModel, getTextModel } from '../utils/api';
 
 test.describe('POST /v1/chat/completions', () => {
   test.describe('Non-streaming', () => {

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { authorizationHeader } from '../utils/api.js';
+import { authorizationHeader } from '../utils/api';
 
 test.describe('GET /v1/models', { tag: '@smoke' }, () => {
   test('returns 401 without authentication', async ({ request }) => {

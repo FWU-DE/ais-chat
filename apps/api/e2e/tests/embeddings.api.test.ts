@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { authorizationHeader, getEmbeddingModel } from '../utils/api.js';
+import { authorizationHeader, getEmbeddingModel } from '../utils/api';
 
 test.describe('POST /v1/embeddings', () => {
   test('returns 401 without authentication', { tag: '@smoke' }, async ({ request }) => {
