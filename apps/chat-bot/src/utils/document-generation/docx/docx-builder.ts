@@ -23,9 +23,6 @@ import {
 import type { Blockquote, Root, RootContent } from 'mdast';
 import type { DocxOptions, RemarkDocxPlugin } from 'remark-docx';
 import remarkDocx from 'remark-docx';
-import { htmlPlugin } from 'remark-docx/plugins/html';
-import { imagePlugin } from 'remark-docx/plugins/image';
-import { latexPlugin } from 'remark-docx/plugins/latex';
 import { shikiPlugin } from 'remark-docx/plugins/shiki';
 
 import {
@@ -36,6 +33,7 @@ import { remarkPlotImages } from '../document-plots/plot-image-plugin';
 
 // Preinstalled on Windows, macOS and iPadOS, and the font of the PDF export.
 const DOCUMENT_FONT = 'Arial';
+const HEADING_COLOR = '000000';
 const TABLE_CELL_PADDING = 80;
 const CODE_BLOCK_HORIZONTAL_PADDING = 160;
 const CODE_BLOCK_VERTICAL_PADDING = 120;
@@ -211,7 +209,7 @@ const styledBlocksPlugin: RemarkDocxPlugin = async () => ({
                       children: context
                         .render(cell.children, {
                           ...context,
-                          rtl: undefined,
+                          direction: undefined,
                         })
                         .filter(
                           (child): child is ParagraphChild =>
@@ -258,14 +256,8 @@ function createDocxOptions(imageReferences: DocumentImageReferences): DocxOption
   };
 
   return {
-    plugins: [
-      htmlPlugin(),
-      latexPlugin(),
-      imagePlugin({ load: loadImage }),
-      paddedCodeBlockPlugin,
-      styledBlocksPlugin,
-      highlightedBlockPlugin,
-    ],
+    image: { load: loadImage },
+    plugins: [paddedCodeBlockPlugin, styledBlocksPlugin, highlightedBlockPlugin],
     spacing: 80,
     thematicBreak: 'line',
     orderedListFormat: [
@@ -279,14 +271,15 @@ function createDocxOptions(imageReferences: DocumentImageReferences): DocxOption
         document: {
           run: { font: DOCUMENT_FONT, size: 22 },
         },
-        title: { run: { font: DOCUMENT_FONT, bold: true, size: 40 } },
-        heading1: { run: { font: DOCUMENT_FONT, bold: true, size: 28 } },
-        heading2: {
-          run: { font: DOCUMENT_FONT, bold: true, size: 22 },
-        },
-        heading3: {
+        // remark-docx merges these over its blue defaults
+        heading1: { run: { font: DOCUMENT_FONT, bold: true, size: 40, color: HEADING_COLOR } },
+        heading2: { run: { font: DOCUMENT_FONT, bold: true, size: 28, color: HEADING_COLOR } },
+        heading3: { run: { font: DOCUMENT_FONT, bold: true, size: 22, color: HEADING_COLOR } },
+        heading4: {
           run: { font: DOCUMENT_FONT, size: 18, bold: false, italics: true, color: '666666' },
         },
+        heading5: { run: { font: DOCUMENT_FONT, size: 22, italics: true, color: HEADING_COLOR } },
+        heading6: { run: { font: DOCUMENT_FONT, size: 22, color: HEADING_COLOR } },
         listParagraph: { run: { font: DOCUMENT_FONT, size: 22 } },
       },
       characterStyles: [
@@ -305,16 +298,16 @@ export async function markdownToDocxBlob(exportDocument: ConversationExport): Pr
   const processor = createMarkdownProcessor()
     .use(remarkPlotImages)
     .use(remarkDocx, createDocxOptions(documentImages));
-  const processedRoots = await Promise.all(
-    exportDocument.markdownBlocks.map(async ({ markdown, imageReferences }, blockIndex) => {
+  const parsedRoots = exportDocument.markdownBlocks.map(
+    ({ markdown, imageReferences }, blockIndex) => {
       const root = processor.parse(markdown) as Root;
       prepareDocumentBlock(root, { blockIndex, allowedImages: imageReferences, documentImages });
-      return (await processor.run(root)) as Root;
-    }),
+      return root;
+    },
   );
   const combinedRoot: Root = {
     type: 'root',
-    children: processedRoots.flatMap((root, index): RootContent[] => {
+    children: parsedRoots.flatMap((root, index): RootContent[] => {
       if (!exportDocument.markdownBlocks[index]?.highlighted) {
         return root.children;
       }
@@ -333,9 +326,12 @@ export async function markdownToDocxBlob(exportDocument: ConversationExport): Pr
       children: [{ type: 'text', value: PARAGRAPH_SPACER }],
     });
   }
-  const arrayBuffer = await processor.stringify(combinedRoot);
+  // remark-docx builds the binary in its transformer and stringify reads it back from the same file.
+  const file = { data: {} };
+  const renderedRoot = (await processor.run(combinedRoot, file)) as Root;
+  const bytes = await processor.stringify(renderedRoot, file);
 
-  return new Blob([arrayBuffer], {
+  return new Blob([new Uint8Array(bytes)], {
     type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   });
 }
