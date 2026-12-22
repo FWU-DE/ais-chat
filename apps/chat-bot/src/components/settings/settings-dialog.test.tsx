@@ -43,8 +43,9 @@ vi.mock('@/components/common/toast', () => ({
   useToast: () => ({ success: mocks.toastSuccess, error: mocks.toastError }),
 }));
 
+// The database toggle must not decide the dialog; only the session value from the provider does.
 vi.mock('@/components/providers/federal-state-provider', () => ({
-  useFederalState: () => ({ featureToggles: mocks.featureToggles }),
+  useFederalState: () => ({ featureToggles: { isPersonalContextEnabled: true } }),
 }));
 
 vi.mock('@/components/providers/user-settings-provider', () => ({
@@ -52,6 +53,7 @@ vi.mock('@/components/providers/user-settings-provider', () => ({
     settings: mocks.settings,
     setSettings: mocks.setSettings,
     speechVoices: mocks.speechVoices,
+    isPersonalContextEnabled: mocks.featureToggles.isPersonalContextEnabled === true,
   }),
 }));
 
@@ -211,6 +213,33 @@ describe('SettingsDialog general settings', () => {
       openPersonalContextSection();
       expect(document.querySelectorAll('[data-testid="autosave-saved"]')).toHaveLength(1);
     }
+  });
+
+  it('does not send the empty default personal context when none was loaded', async () => {
+    mocks.featureToggles = { isPersonalContextEnabled: true };
+    mocks.settings = {};
+    ({ unmount } = renderDialog());
+
+    act(() => getByTestId('settings-speech-only-switch').click());
+    await flushPromises();
+
+    expect(mocks.updateUserSettingsAction).toHaveBeenCalledWith({
+      settings: { defaultIsSpeechOnly: true },
+    });
+  });
+
+  it('sends the personal context once it was changed, also when none was loaded', async () => {
+    mocks.featureToggles = { isPersonalContextEnabled: true };
+    mocks.settings = {};
+    ({ unmount } = renderDialog());
+    openPersonalContextSection();
+
+    act(() => getByTestId('settings-personal-context-switch').click());
+    await flushPromises();
+
+    expect(mocks.updateUserSettingsAction).toHaveBeenCalledWith({
+      settings: { personalContext: { isEnabled: true, content: '' } },
+    });
   });
 
   it('shows no toast when the dialog closes after everything was saved', async () => {
@@ -417,7 +446,7 @@ describe('SettingsDialog context generation', () => {
     expect(button.disabled).toBe(true);
     expect(button.getAttribute('aria-busy')).toBe('true');
     expect(textarea.disabled).toBe(true);
-    expect(mocks.generatePersonalContextAction).toHaveBeenCalledWith({ currentContent: '- Mathe' });
+    expect(mocks.generatePersonalContextAction).toHaveBeenCalledWith({ content: '- Mathe' });
 
     await act(async () => {
       generation.resolve({ success: true, value: '- Mathe\n- Klasse 8' });
@@ -471,6 +500,23 @@ describe('SettingsDialog context generation', () => {
     expect((getByTestId('settings-personal-context-generate') as HTMLButtonElement).disabled).toBe(
       false,
     );
+  });
+
+  it('does not save a result that arrives after the dialog was unmounted', async () => {
+    const generation = deferred<unknown>();
+    mocks.generatePersonalContextAction.mockReturnValue(generation.promise);
+    const dialog = renderDialog();
+    openPersonalContextSection();
+
+    clickGenerate();
+    dialog.unmount();
+    await act(async () => {
+      generation.resolve({ success: true, value: '- Zu spät' });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(mocks.updateUserSettingsAction).not.toHaveBeenCalled();
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
   });
 
   it('does not save a result that arrives after the dialog was closed', async () => {

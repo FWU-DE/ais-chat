@@ -8,14 +8,17 @@ import deleteConversation, {
 import { dbGetRelatedFiles } from '@shared/db/functions/files';
 import { dbUpdateUserTermsVersion } from '@shared/db/functions/user';
 import { personalContextSchema, UserSettings, userSettingsSchema } from '@shared/db/schema';
+import { ForbiddenError } from '@shared/error';
 import { trackInfoBannerView } from '@shared/info-banners/info-banner-service';
 import { generatePersonalContext } from '@shared/personal-context/personal-context-generation-service';
 import { getRemainingTokenVolumePercentageByUser } from '@shared/users/user-budget-service';
 import { updateUserSettings } from '@shared/users/user-settings-service';
 
 import { requireAuth } from '@/auth/requireAuth';
+import { userHasCompletedTraining } from '@/auth/utils';
 import { VERSION } from '@/components/modals/const';
 import { GENERATE_PERSONAL_CONTEXT_ACTION_NAME } from '@/server-action-names';
+import { checkProductAccess } from '@/utils/vidis/access';
 
 export async function deleteConversationAction({ conversationId }: { conversationId: string }) {
   const { user } = await requireAuth();
@@ -97,19 +100,23 @@ export async function updateUserSettingsAction({ settings }: { settings: UserSet
 /**
  * Generates a suggestion for the personal context. Only returns the suggestion; the client
  * saves it like a manual edit, so a closed dialog never stores a result.
+ * The parameter is named `content` so that the Sentry scrubber redacts it.
  */
-export async function generatePersonalContextAction({
-  currentContent,
-}: {
-  currentContent: string;
-}) {
-  const { user, federalState } = await requireAuth();
+export async function generatePersonalContextAction({ content }: { content: string }) {
+  const [{ user, federalState }, hasCompletedTraining] = await Promise.all([
+    requireAuth(),
+    userHasCompletedTraining(),
+  ]);
 
   return runServerAction(GENERATE_PERSONAL_CONTEXT_ACTION_NAME, async () => {
-    const parsedCurrentContent = personalContextSchema.shape.content.parse(currentContent);
+    const productAccess = checkProductAccess({ ...user, federalState, hasCompletedTraining });
+    if (!productAccess.hasAccess) {
+      throw new ForbiddenError(productAccess.errorType);
+    }
+    const parsedContent = personalContextSchema.shape.content.parse(content);
     return generatePersonalContext({
       user: { id: user.id, userRole: user.userRole, federalState },
-      currentContent: parsedCurrentContent,
+      currentContent: parsedContent,
     });
   })();
 }

@@ -6,10 +6,12 @@ import { updateUserSettings } from '@shared/users/user-settings-service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { requireAuth } from '@/auth/requireAuth';
+import { userHasCompletedTraining } from '@/auth/utils';
 
 import { generatePersonalContextAction, updateUserSettingsAction } from './actions';
 
 vi.mock('@/auth/requireAuth', () => ({ requireAuth: vi.fn() }));
+vi.mock('@/auth/utils', () => ({ userHasCompletedTraining: vi.fn() }));
 vi.mock('@shared/personal-context/personal-context-generation-service', () => ({
   generatePersonalContext: vi.fn(),
 }));
@@ -24,6 +26,7 @@ describe('personal context actions', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(requireAuth).mockResolvedValue({ user, federalState } as never);
+    vi.mocked(userHasCompletedTraining).mockResolvedValue(true);
   });
 
   describe('updateUserSettingsAction', () => {
@@ -64,7 +67,7 @@ describe('personal context actions', () => {
     it('returns the suggestion for the logged-in user and the current text', async () => {
       vi.mocked(generatePersonalContext).mockResolvedValue('- Vorschlag');
 
-      await expect(generatePersonalContextAction({ currentContent: '- Bisher' })).resolves.toEqual({
+      await expect(generatePersonalContextAction({ content: '- Bisher' })).resolves.toEqual({
         success: true,
         value: '- Vorschlag',
       });
@@ -80,15 +83,41 @@ describe('personal context actions', () => {
     ])('returns %s by name so the client can show the matching toast', async (name, error) => {
       vi.mocked(generatePersonalContext).mockRejectedValue(error);
 
-      await expect(generatePersonalContextAction({ currentContent: '' })).resolves.toMatchObject({
+      await expect(generatePersonalContextAction({ content: '' })).resolves.toMatchObject({
         success: false,
         error: { name },
       });
     });
 
+    it('rejects without a model call when the required training is missing', async () => {
+      vi.mocked(requireAuth).mockResolvedValue({
+        user,
+        federalState: { ...federalState, mandatoryCertificationTeacher: true },
+      } as never);
+      vi.mocked(userHasCompletedTraining).mockResolvedValue(false);
+
+      await expect(generatePersonalContextAction({ content: '- Bisher' })).resolves.toMatchObject({
+        success: false,
+        error: { name: 'ForbiddenError' },
+      });
+      expect(generatePersonalContext).not.toHaveBeenCalled();
+    });
+
+    it('generates when the required training is completed', async () => {
+      vi.mocked(requireAuth).mockResolvedValue({
+        user,
+        federalState: { ...federalState, mandatoryCertificationTeacher: true },
+      } as never);
+      vi.mocked(generatePersonalContext).mockResolvedValue('- Vorschlag');
+
+      await expect(generatePersonalContextAction({ content: '- Bisher' })).resolves.toMatchObject({
+        success: true,
+      });
+    });
+
     it('rejects a current text longer than 20,000 characters without generating', async () => {
       const result = await generatePersonalContextAction({
-        currentContent: 'a'.repeat(PERSONAL_CONTEXT_CONTENT_LENGTH_LIMIT + 1),
+        content: 'a'.repeat(PERSONAL_CONTEXT_CONTENT_LENGTH_LIMIT + 1),
       });
 
       expect(result.success).toBe(false);

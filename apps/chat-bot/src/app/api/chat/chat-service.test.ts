@@ -973,6 +973,22 @@ describe('Message preparation helpers', () => {
 });
 
 describe('sendChatMessage personal context', () => {
+  it('fails before building tools and starting the agent loop when loading the personal context fails', async () => {
+    mocks.getPersonalContextForChatMock.mockRejectedValue(new Error('settings read failed'));
+    const { sendChatMessage } = await import('./chat-service');
+
+    await expect(
+      sendChatMessage({
+        conversationId: conversation.id,
+        messages,
+        modelId: mainModel.id,
+        user: createUser(),
+      }),
+    ).rejects.toThrow('settings read failed');
+    expect(mocks.buildToolsMock).not.toHaveBeenCalled();
+    expect(mocks.runAgentLoopMock).not.toHaveBeenCalled();
+  });
+
   it('loads the personal context for a general chat and passes it to the system prompt', async () => {
     mocks.getPersonalContextForChatMock.mockResolvedValue('- Ich unterrichte Mathe');
     const user = createUser();

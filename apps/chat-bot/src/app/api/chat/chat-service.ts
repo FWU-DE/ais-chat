@@ -426,6 +426,20 @@ export async function sendChatMessage({
     apiKeyId,
   });
 
+  // The personal context is only used in the general chat and is read per message,
+  // so changes apply from the next message on. Loaded before the stream is created, so a
+  // failure here doesn't leave a started stream behind.
+  const isGeneralChat =
+    activeCharacter === undefined &&
+    activeLearningScenario === undefined &&
+    activeAssistant === undefined;
+  const personalContext = isGeneralChat
+    ? await getPersonalContextForChat({
+        userId: user.id,
+        featureToggles: user.federalState.featureToggles,
+      })
+    : undefined;
+
   const { stream, signal: generationSignal, update, done, error: streamError } = createTextStream();
 
   const tools = buildTools({
@@ -445,19 +459,6 @@ export async function sendChatMessage({
   });
   const aiActivity = createAiActivityStream(update);
   let generatedImageId: string | undefined;
-
-  // The personal context is only used in the general chat and is read per message,
-  // so changes apply from the next message on.
-  const isGeneralChat =
-    activeCharacter === undefined &&
-    activeLearningScenario === undefined &&
-    activeAssistant === undefined;
-  const personalContext = isGeneralChat
-    ? await getPersonalContextForChat({
-        userId: user.id,
-        featureToggles: user.federalState.featureToggles,
-      })
-    : undefined;
 
   // Build system prompt
   const systemPrompt = constructChatSystemPrompt({

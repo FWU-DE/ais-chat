@@ -43,7 +43,7 @@ export function usePersonalContextGeneration({
     const dialogSession = dialogSessionRef.current;
     setIsGenerating(true);
     try {
-      const result = await generatePersonalContextAction({ currentContent: getCurrentContent() });
+      const result = await generatePersonalContextAction({ content: getCurrentContent() });
       if (dialogSession !== dialogSessionRef.current) {
         return;
       }

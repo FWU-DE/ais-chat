@@ -18,3 +18,11 @@ export class PersonalContextTooLongError extends BusinessError {
     this.name = 'PersonalContextTooLongError';
   }
 }
+
+/** The model returned an empty response or stopped before finishing, so the text may be cut off. */
+export class PersonalContextInvalidResponseError extends BusinessError {
+  constructor(message = 'Generated personal context is empty or incomplete') {
+    super(message, 500);
+    this.name = 'PersonalContextInvalidResponseError';
+  }
+}

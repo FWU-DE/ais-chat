@@ -12,7 +12,11 @@ import { getAuxiliaryModel } from '@shared/llm-models/auxiliary-model-service';
 import { incrementPersonalContextGenerationCounter } from '@shared/personal-context/personal-context-meter';
 import { userHasReachedTokenPointsLimit } from '@shared/users/usage';
 
-import { PersonalContextNoSourceError, PersonalContextTooLongError } from './errors';
+import {
+  PersonalContextInvalidResponseError,
+  PersonalContextNoSourceError,
+  PersonalContextTooLongError,
+} from './errors';
 import {
   constructPersonalContextGenerationUserPrompt,
   PERSONAL_CONTEXT_GENERATION_SYSTEM_PROMPT,
@@ -139,7 +143,12 @@ async function generateText({
     ],
     apiKeyId,
   );
-  return stripCodeFence(result.text);
+  // Never replace the teacher's text with nothing or with a cut-off answer.
+  const text = stripCodeFence(result.text);
+  if (result.isIncomplete === true || text.length === 0) {
+    throw new PersonalContextInvalidResponseError();
+  }
+  return text;
 }
 
 function stripCodeFence(text: string): string {

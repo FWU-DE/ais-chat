@@ -22,7 +22,6 @@ import React from 'react';
 
 import { useToast } from '@/components/common/toast';
 import { CustomChatFormState } from '@/components/custom-chat/custom-chat-form-state';
-import { useFederalState } from '@/components/providers/federal-state-provider';
 import { useUserSettings } from '@/components/providers/user-settings-provider';
 
 import { GeneralSettingsSection } from './general-settings-section';
@@ -31,15 +30,20 @@ import { SettingsNavigation, type SettingsSection } from './settings-navigation'
 import { usePersonalContextGeneration } from './use-personal-context-generation';
 import { useSettingsAutosave } from './use-settings-autosave';
 
-// Without the feature toggle the personal context is not sent, because the server rejects it.
+// The draft only contains the stored settings. The empty personal context default is display-only
+// and is added to the draft once the teacher changes it, so saving another setting never writes
+// the default over a stored personal context, e.g. when loading the settings failed. Without the
+// feature toggle the personal context is not sent, because the server rejects it.
 function getDraftSettings(
   settings: UserSettings,
   isPersonalContextAvailable: boolean,
 ): UserSettings {
-  const { personalContext, ...otherSettings } = settings;
-  return isPersonalContextAvailable
-    ? { ...otherSettings, personalContext: personalContext ?? DEFAULT_PERSONAL_CONTEXT }
-    : otherSettings;
+  if (isPersonalContextAvailable) {
+    return settings;
+  }
+  const otherSettings = { ...settings };
+  delete otherSettings.personalContext;
+  return otherSettings;
 }
 
 export function SettingsDialog({
@@ -56,16 +60,24 @@ export function SettingsDialog({
   const t = useTranslations('settings');
   const tCommon = useTranslations('common');
   const toast = useToast();
-  const federalState = useFederalState();
-  const isPersonalContextAvailable =
-    federalState?.featureToggles?.isPersonalContextEnabled === true;
-  const { settings, setSettings, speechVoices } = useUserSettings();
+  const {
+    settings,
+    setSettings,
+    speechVoices,
+    isPersonalContextEnabled: isPersonalContextAvailable,
+  } = useUserSettings();
 
   const [wasOpen, setWasOpen] = React.useState(open);
   const [activeSection, setActiveSection] = React.useState<SettingsSection>('general');
 
-  // Increases with every open and close, so a generation can tell if its dialog is still open.
+  // Increases with every open, close and unmount, so a generation can tell if its dialog is still open.
   const dialogSessionRef = React.useRef(0);
+  React.useEffect(() => {
+    const dialogSession = dialogSessionRef;
+    return () => {
+      dialogSession.current += 1;
+    };
+  }, []);
 
   const settingsAutosave = useSettingsAutosave({
     initialSettings: getDraftSettings(settings, isPersonalContextAvailable),

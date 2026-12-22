@@ -45,7 +45,11 @@ import { PERSONAL_CONTEXT_CONTENT_LENGTH_LIMIT } from '@shared/db/schema';
 import { ForbiddenError } from '@shared/error';
 import type { FederalStateModel } from '@shared/federal-states/types';
 
-import { PersonalContextNoSourceError, PersonalContextTooLongError } from './errors';
+import {
+  PersonalContextInvalidResponseError,
+  PersonalContextNoSourceError,
+  PersonalContextTooLongError,
+} from './errors';
 import {
   generatePersonalContext,
   limitConversationsToCharacterBudget,
@@ -84,9 +88,10 @@ function conversation(
   return { conversationId: id, createdAt: new Date(createdAt), userMessages };
 }
 
-function modelReturns(...texts: string[]) {
-  for (const text of texts) {
-    mocks.generateTextWithBilling.mockResolvedValueOnce({ text, priceInCents: 1 });
+function modelReturns(...responses: (string | { text: string; isIncomplete: boolean })[]) {
+  for (const response of responses) {
+    const value = typeof response === 'string' ? { text: response } : response;
+    mocks.generateTextWithBilling.mockResolvedValueOnce({ ...value, priceInCents: 1 });
   }
 }
 
@@ -208,6 +213,57 @@ describe('generatePersonalContext', () => {
       expect(mocks.incrementPersonalContextGenerationCounter).toHaveBeenCalledExactlyOnceWith(
         'error',
       );
+    });
+  });
+
+  describe('empty or incomplete responses', () => {
+    const tooLong = 'a'.repeat(PERSONAL_CONTEXT_CONTENT_LENGTH_LIMIT + 1);
+
+    it.each([
+      ['empty', ''],
+      ['whitespace-only', '  \n\t '],
+      ['an empty code block', '```\n\n```'],
+    ])('rejects an %s response and counts it as error', async (_name, text) => {
+      modelReturns(text);
+
+      await expect(
+        generatePersonalContext({ user: createUser(), currentContent: '- Text', now }),
+      ).rejects.toBeInstanceOf(PersonalContextInvalidResponseError);
+      expect(mocks.generateTextWithBilling).toHaveBeenCalledTimes(1);
+      expect(mocks.incrementPersonalContextGenerationCounter).toHaveBeenCalledExactlyOnceWith(
+        'error',
+      );
+    });
+
+    it('rejects a response that stopped before finishing, even if it is short', async () => {
+      modelReturns({ text: '- Ich unterrichte Ma', isIncomplete: true });
+
+      await expect(
+        generatePersonalContext({ user: createUser(), currentContent: '- Text', now }),
+      ).rejects.toBeInstanceOf(PersonalContextInvalidResponseError);
+      expect(mocks.incrementPersonalContextGenerationCounter).toHaveBeenCalledExactlyOnceWith(
+        'error',
+      );
+    });
+
+    it.each([
+      ['empty', ''],
+      ['incomplete', { text: '- Gekürzt, aber abgeschnit', isIncomplete: true }],
+    ] as const)('rejects an %s shortening retry', async (_name, retry) => {
+      modelReturns(tooLong, retry);
+
+      await expect(
+        generatePersonalContext({ user: createUser(), currentContent: '- Text', now }),
+      ).rejects.toBeInstanceOf(PersonalContextInvalidResponseError);
+      expect(mocks.generateTextWithBilling).toHaveBeenCalledTimes(2);
+    });
+
+    it('accepts a complete response', async () => {
+      modelReturns({ text: '- Ich unterrichte Mathe', isIncomplete: false });
+
+      await expect(
+        generatePersonalContext({ user: createUser(), currentContent: '', now }),
+      ).resolves.toBe('- Ich unterrichte Mathe');
     });
   });
 

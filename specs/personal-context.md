@@ -94,9 +94,11 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 - AC-27: After the context generation, the teacher can edit or delete the generated text like manually entered text.
 - AC-28: Given no general chats or assistant chats were started in the last 90 days and the free text is empty, the free text stays unchanged and a toast shows "Keine aktiven Chats in den letzten 90 Tagen gefunden".
 - AC-29: Given the teacher's budget is used up, the free text stays unchanged and a toast shows the text of `common.rate-limit-error`. Nothing is generated.
+- AC-38: Given the model's response is empty or contains only whitespace, or the model stopped before finishing (for example at its output limit), the free text stays unchanged and a toast shows the text of `common.generic-error`. This applies to the first call and to the shortening retry. Such output is never saved.
+- AC-39: Given the federal state requires training and the teacher has not completed it, the context generation is rejected without a model call, the free text stays unchanged, and a toast shows the text of `common.generic-error`.
 - AC-30: Given the context generation fails for any other reason, the free text stays unchanged and a toast shows the text of `common.generic-error`. The button and the free text field can be used again.
 
-- AC-31: Given the teacher closes the settings dialog while the context generation runs, the context generation is cancelled if the model call can still be aborted. If it can't be aborted, it finishes. In both cases, the free text stays unchanged.
+- AC-31: Given the teacher closes the settings dialog, or the dialog disappears for another reason such as navigation, while the context generation runs, the context generation is cancelled if the model call can still be aborted. If it can't be aborted, it finishes. In both cases, the free text stays unchanged.
 
 ### Model and costs
 
@@ -159,12 +161,17 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 
 - No special handling for students. Only teachers can log in; students only use shared chats via invite code, where the personal context is not used.
 - The feature is enabled per federal state with a feature toggle. The toggle is only a temporary guard until the feature is fully implemented and tested, and will be removed afterwards.
-- Like the other feature toggles, `isPersonalContextEnabled` is read from the teacher's session, which is filled at login, when saving, generating and in the chat. Only the settings dialog reads the current value on page load. Changing the toggle takes full effect for a teacher at the next login (sessions last at most 8 hours). Until then, a teacher who is already logged in keeps the previous state on the server: after switching on, saving the personal context and generation can be rejected; after switching off, a stored personal context can still be used in the general chat. This is accepted because the toggle is temporary and not used to switch the feature off quickly; no session refresh is added for it.
+- Like the other feature toggles, `isPersonalContextEnabled` is read from the teacher's session, which is filled at login: in the settings dialog, when saving, when generating and in the chat. Changing the toggle takes effect for a teacher at the next login (sessions last at most 8 hours); until then the teacher keeps the previous state everywhere. Because the dialog and the server read the same value, a teacher never sees the section while the server rejects it. This is accepted because the toggle is temporary and not used to switch the feature off quickly; no session refresh is added for it.
 - The context toggle is off by default. Switching it off keeps the text.
 - Changes apply from the next message on, also in existing general chats. There is no snapshot per chat. Switching off takes effect immediately.
 - The personal context is used only in general chats, not in any custom chat, including the help assistant.
 - All settings in the dialog are saved the same way: automatically, through one save path, with one save status. The personal context is a user setting like the others. The dialog will soon get many more settings; saving only on close would lose all changes since opening when the tab closes or crashes, and one failed save would lose them all at once without showing which failed. The "Allgemein" settings therefore change from save-on-close to autosave.
 - Closing the dialog shows a toast only when saving fails. A success toast is not needed, because the save status already shows that everything was saved.
+- Generation checks product access (mandatory training) like the chat and image generation (AC-39).
+- An incomplete or empty model response is an error, not a suggestion (AC-38); it is counted as `error` in the metric.
+- There is no separate per-user limit for generations. A generation costs a few cents, the button is disabled while one runs, and billing to the teacher's budget (separate ticket) will then limit it through AC-29. The remaining risk is recorded under Risks.
+- The personal context is sent with the settings only after the teacher changed it in the dialog. The empty default is only shown. So if the stored settings could not be loaded, changing another setting can't overwrite a stored personal context.
+- The generation action's text parameter is named `content`, which the Sentry scrubber already redacts.
 - All prompts sent to the LLM are written in English (personal context section of the chat prompt, generation and shortening prompts). The generated personal context itself is German.
 - Free text is saved when the field loses focus, like in the entity edit forms; there is no save while typing.
 - **Conflict with the story:** the story says the AI suggestion "kann vor der Nutzung geprüft, bearbeitet oder verworfen werden". It was decided that the suggestion replaces the free text without preview and is saved automatically. The teacher can review, edit or delete it afterwards. Reviewing before use is still possible because the context toggle is off by default and generating does not change it.
@@ -248,6 +255,10 @@ Quality gates for every task: `pnpm format && pnpm lint && pnpm check-types && p
 
 ### Risks
 
+- Generations are not limited per teacher and don't count against the teacher's budget yet, so one teacher can trigger many paid calls on the federal state's API key. Accepted until billing to the teacher's budget is added (separate ticket).
+- The source query for generation loads all of the teacher's user messages of the last 90 days before the 100,000 character budget is applied (Copilot review, O1). Accepted for now.
+- Switching a setting on and off quickly while the first save is still running can show "Gespeichert" although only the first save was stored, if the second save fails (Copilot review). Accepted as a rare race.
+
 - Feature toggle changes reach logged-in teachers only at their next login (see Decisions). Accepted for a temporary guard.
 
 - The auxiliary model (default `gpt-4o-mini`) may ignore the length limit or drop parts of the existing text more often than a strong model; the retry and the generic error cover the length, the prompt and a manual check cover the content.
@@ -255,6 +266,21 @@ Quality gates for every task: `pnpm format && pnpm lint && pnpm check-types && p
 - The shallow jsonb merge: any code path that writes the full settings object with a stale `personalContext` would overwrite the text. Since T7 the dialog's single draft is the only writer, and the provider is updated after each save. Two open tabs still overwrite each other's changes (last save wins), as for the other settings before.
 - Generations can't be cancelled, so a closed dialog still costs a full generation on the federal state's API key. AC-31 allows this.
 - The 20,000-character text is part of the `user_settings` row, which the character, assistant and learning scenario services read when creating an entity. It is also sent to the browser on every full page load through the `(chat-bot)` layout and `UserSettingsProvider`. This was accepted to keep one source for all user settings.
+
+### Follow-up: Copilot review
+
+- [x] T8 — Fixes from the Copilot review of PR #1957.
+  - Depends on: T1 to T7.
+  - Touches:
+    - `apps/chat-bot/src/components/settings/settings-dialog.tsx`: read `isPersonalContextEnabled` from the session user (passed by the `(chat-bot)` layout through `UserSettingsProvider`) instead of `useFederalState()`; keep the default personal context display-only and send `personalContext` only after it was changed; invalidate the dialog session on unmount.
+    - `apps/chat-bot/src/components/settings/use-personal-context-generation.ts`: send `content` instead of `currentContent`.
+    - `apps/chat-bot/src/app/(authed)/(chat-bot)/actions.ts`: `generatePersonalContextAction({ content })`; check product access with the training status before generating.
+    - `packages/ai-core`: the Bifrost text generation returns whether the response is complete; other providers are unchanged.
+    - `packages/shared/src/personal-context/personal-context-generation-service.ts`: reject empty and incomplete responses (first call and retry).
+    - `apps/chat-bot/src/app/api/chat/chat-service.ts`: load the personal context before `createTextStream()`.
+    - `apps/chat-bot/e2e/tests/settings/settings-dialog.test.ts`: `personal-context.test.ts` merged into it, all tests on `teacherWithSettings` run serially (`test.describe.configure({ mode: 'serial' })`), and every change waits for the settings save response instead of the save status.
+  - Covers: AC-2, AC-13, AC-25, AC-31, AC-38, AC-39; privacy (no personal context in Sentry).
+  - Verify: unit tests for each change (session toggle, no `personalContext` without a change, unmount, `content` redacted by the scrubber, product access, empty and incomplete output incl. retry, load order); e2e settings tests; quality gates.
 
 ## Verification
 
@@ -336,3 +362,12 @@ Not proven by automated checks: AC-18 and AC-33 (code checks only), the content 
 - Final gates — `pnpm format` (0), `pnpm lint` (0), `pnpm check-types` (0), `pnpm db:check` (0), `pnpm test` (0; app 653, shared 843, ai-core 335, admin 13) → Passed. E2E as in T7 → Passed (9, Chromium, Firefox, api test).
 - Not confirmed: a run that accidentally included the whole Chromium suite (338 tests, stopped after 97) had failures in school sharing, plot, document generation and link tests. These areas are not touched by this change and the failures were not investigated; CI runs them on the PR.
 - After rebasing on `origin/main` (`52b94065e`; one glossary table conflict resolved by keeping both new rows): `pnpm format` (0), `pnpm lint` (0), `pnpm check-types` (0), `pnpm db:check` (0) → Passed. `pnpm test`: the first run timed out in `character-chat-service.test.ts` and `learning-scenario-chat-service.test.ts` (5 s, as in T1, not touched); both pass on their own (6 tests), and `pnpm test` in `apps/chat-bot` → Passed (726); shared 845, ai-core 339, admin 18 passed. E2E settings, DB query (Chromium, Firefox, api test) → Passed (9).
+- T8 (Copilot review; AC-2, AC-13, AC-25, AC-31, AC-38, AC-39, privacy) →
+  - `npx vitest run src/components/settings` in `apps/chat-bot` → Passed (24): the section depends only on the session value from `UserSettingsProvider` (the database toggle is mocked as on); no `personalContext` is sent for a change of another setting when none was loaded; it is sent once changed; a result after unmount is dropped; `content` is sent. Removing the unmount cleanup, or putting the default back into the draft, each made one test fail.
+  - `npx vitest run "src/app/(authed)/(chat-bot)/actions.test.ts"` → Passed (8): `content` is passed on; without the required training the action returns `ForbiddenError` and doesn't generate; with completed training it generates.
+  - `npx vitest run src/app/api/chat/chat-service.test.ts` → Passed (28): when loading the personal context fails, no tools are built and the agent loop doesn't start; this test failed with the previous order.
+  - `npx vitest run src/personal-context` in `packages/shared` → Passed (23): empty, whitespace-only, empty code block and incomplete responses are rejected (first call and shortening retry) and counted as `error`; a complete response is accepted. Without the check, 6 tests failed.
+  - `npx vitest run src/chat/providers/bifrost.test.ts` in `packages/ai-core` → Passed (11): `isIncomplete` is `true` for `status: 'incomplete'` and not set otherwise.
+  - `npx vitest run src/sentry/scrub.test.ts` in `packages/shared-core` → Passed (5): the personal context in a settings save body and in a generation body (`content`) is redacted.
+  - E2E: `pnpm e2e e2e/tests/settings/ e2e/tests/api/db/personal-context-source.api.test.ts --project=chromium --project=firefox --project="api test"` → Passed (9). Setup: a VS Code process held the admin port, so `pnpm dev:ports` assigned new ports.
+  - Gates: `pnpm format` (0), `pnpm lint` (0), `pnpm check-types` (0), `pnpm test` (0; app 732, shared 852, ai-core 341, shared-core 13, admin 18) → Passed.
