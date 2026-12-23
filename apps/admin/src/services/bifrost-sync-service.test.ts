@@ -31,6 +31,15 @@ it('does not submit an empty provider list until confirmed', async () => {
   });
 });
 
+it('reports unavailable when the sync POST authentication fails after a successful status read', async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ phase: 'idle' }));
+  fetchMock.mockResolvedValueOnce(
+    Response.json({ error: 'authentication unavailable' }, { status: 503 }),
+  );
+  expect(await startBifrostSync({ emptyProviders: true })).toEqual({ kind: 'unavailable' });
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
 it('requires confirmation for the current failed rollout even if an older one was confirmed', async () => {
   const runId = 'eb428af3-9004-4f49-aa32-59802afae215';
   const failedStatus = () =>

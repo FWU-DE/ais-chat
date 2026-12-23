@@ -13,6 +13,32 @@ beforeEach(async () => {
 afterEach(() => h.close());
 
 describe('authentication', () => {
+  test.each([
+    [Object.assign(new Error(TOKEN), { name: 'TimeoutError' }), { category: 'timeout' }],
+    [
+      Object.assign(new Error(TOKEN), { code: 403, body: TOKEN }),
+      { category: 'review-unavailable', httpStatus: 403 },
+    ],
+    [new Error(TOKEN), { category: 'review-unavailable' }],
+  ])('logs only safe authentication diagnostics', async (error, diagnostics) => {
+    const log = { error: vi.fn() };
+    const app = createServer(
+      h.makeOrchestrator(),
+      { reviewToken: vi.fn().mockRejectedValue(error) },
+      log,
+    );
+    try {
+      const response = await app.inject({ method: 'GET', url: '/v1/status', headers: h.auth });
+      expect(response.statusCode).toBe(503);
+      expect(log.error).toHaveBeenCalledExactlyOnceWith(
+        diagnostics,
+        'Bifrost sync authentication failed',
+      );
+      expect(JSON.stringify(log.error.mock.calls)).not.toContain(TOKEN);
+    } finally {
+      await app.close();
+    }
+  });
   test('does not start a sync when the caller disconnects during TokenReview', async () => {
     const review = Promise.withResolvers<boolean>();
     const reviewing = Promise.withResolvers<void>();

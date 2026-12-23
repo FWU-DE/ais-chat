@@ -147,6 +147,7 @@ export async function startBifrostSync(
     case 422:
       return { kind: 'invalid' };
     case 401:
+    case 503:
       return { kind: 'unavailable' };
     default:
       return { kind: 'unknown' };

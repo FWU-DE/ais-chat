@@ -37,7 +37,9 @@ Set `BIFROST_SYNC_AUTH_MODE=token-review` and `BIFROST_SYNC_ADMIN_SERVICE_ACCOUN
 
 The sync service uses its own in-cluster credentials for TokenReview. Bind a ClusterRole granting `create` on `tokenreviews` in API group `authentication.k8s.io` to its ServiceAccount; this permission is cluster-scoped and separate from the Bifrost namespace rollout permissions. Allow service egress to the Kubernetes API.
 
-Project a token with `audience: bifrost-sync` into the admin pod and set `BIFROST_SYNC_TOKEN_FILE` to its path. Prepare RBAC and token projection before switching; remove static sync tokens and Secret references after verifying successful syncs and rejection of missing tokens, wrong ServiceAccounts and wrong audiences. Keep the sync service's Bifrost admin credentials.
+Prepare RBAC and project a token with `audience: bifrost-sync` into the admin pod without setting `BIFROST_SYNC_TOKEN_FILE`; both apps still use static authentication. Once compatible images are deployed, coordinate setting that variable in the admin and selecting `token-review` in the service: independent deployments can temporarily interrupt sync with `401` responses. Remove static sync tokens and Secret references after verifying successful syncs and rejection of missing tokens, wrong ServiceAccounts and wrong audiences. Keep the sync service's Bifrost admin credentials.
+
+Authentication infrastructure failures emit a fixed service log event with a timeout category or numeric HTTP status when available; tokens and upstream error details are not logged.
 
 Docker Compose keeps `static` mode with `BIFROST_SYNC_TOKEN`; TokenReview requires Kubernetes mode. The legacy admin write path remains available until prod has migrated to the service.
 

@@ -51,7 +51,7 @@ const orchestrator = new Orchestrator(
   },
   logger,
 );
-const server = createServer(orchestrator, authentication);
+const server = createServer(orchestrator, authentication, logger);
 
 let shuttingDown = false;
 const shutdown = async (): Promise<void> => {
