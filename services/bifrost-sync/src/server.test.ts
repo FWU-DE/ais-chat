@@ -208,10 +208,10 @@ describe('GET /v1/status and /metrics', () => {
     await h.post(syncRequest());
     await h.runToEnd();
 
-    const status = await h.status();
-    expect(status.phase).toBe('idle');
-    expect(status.lastRun?.result).toBe('ok');
-    expect(status.lastSyncedHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(await h.status()).toEqual({
+      phase: 'idle',
+      lastRun: expect.objectContaining({ result: 'ok' }),
+    });
   });
 
   test('exposes only the phase and the last success', async () => {

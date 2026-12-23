@@ -52,8 +52,8 @@ export class Orchestrator {
   }
 
   status(): SyncStatus {
-    const { phase, run, lastRun, lastSyncedHash } = this.state;
-    return { phase, run, lastRun, lastSyncedHash };
+    const { phase, run, lastRun } = this.state;
+    return { phase, run, lastRun };
   }
 
   check(providers: BifrostProviderConfig[]): SyncCheckStatus {

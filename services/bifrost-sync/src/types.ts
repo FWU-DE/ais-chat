@@ -1,6 +1,6 @@
 import type { SyncStatus } from '@ais-chat/api-database/bifrost-provider-sync/contract';
 
-export type State = SyncStatus & { lastSuccessAt?: string };
+export type State = SyncStatus & { lastSyncedHash?: string; lastSuccessAt?: string };
 
 export type Instance = {
   id: string;
