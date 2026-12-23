@@ -61,6 +61,13 @@ export function createServer(orchestrator: Orchestrator, options: ServerOptions)
 
   app.get('/v1/status', () => orchestrator.status());
 
+  app.post('/v1/syncs/check', (request, reply) => {
+    const parsed = parseSyncRequest(request.body);
+    if (!parsed.ok)
+      return reply.code(422).send({ error: 'invalid request', issues: parsed.issues });
+    return orchestrator.check(parsed.request.providers);
+  });
+
   app.get('/metrics', (_request, reply) => {
     const state = orchestrator.metrics();
     const lines = [

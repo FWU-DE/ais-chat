@@ -143,10 +143,13 @@ export const syncStatusSchema = z.object({
   lastRun: syncRunOutcomeSchema
     .extend({ id: z.uuid(), startedAt: z.string().optional(), finishedAt: z.string() })
     .optional(),
-  lastSyncedHash: z.string().optional(),
 });
 
 export type SyncStatus = z.infer<typeof syncStatusSchema>;
+export const syncCheckStatusSchema = syncStatusSchema.extend({
+  configuration: z.enum(['unknown', 'synced', 'needs-sync']),
+});
+export type SyncCheckStatus = z.infer<typeof syncCheckStatusSchema>;
 export type RunInfo = z.infer<typeof runInfoSchema>;
 export type RunOutcome = z.infer<typeof syncRunOutcomeSchema>;
 export type SyncError = z.infer<typeof syncErrorSchema>;
