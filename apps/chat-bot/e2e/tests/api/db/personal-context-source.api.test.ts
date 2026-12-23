@@ -123,12 +123,53 @@ test.describe('dbGetUserMessagesForPersonalContext', () => {
       await insertConversation('deleted-chat', { createdAt: daysAgo(2), deletedAt: now });
       await insertConversation('other-user', { createdAt: daysAgo(1), userId: otherUserId });
 
-      const result = await dbGetUserMessagesForPersonalContext({ userId, startedAfter });
+      const result = await dbGetUserMessagesForPersonalContext({
+        userId,
+        startedAfter,
+        characterBudget: 100_000,
+      });
 
       expect(result.map((conversation) => conversation.userMessages)).toEqual([
         ['general-new: erste Frage', 'general-new: zweite Frage'],
         ['assistant-chat: Frage'],
         ['general-89-days: Frage'],
+      ]);
+    },
+  );
+
+  test(
+    'loads only the newest chats that fit into the character budget',
+    { tag: '@smoke' },
+    async () => {
+      await db.delete(conversationTable).where(eq(conversationTable.userId, userId));
+      const content = (name: string) => `${name}: ${'x'.repeat(100)}`;
+      await insertConversation('budget-newest', { createdAt: daysAgo(1) }, [
+        { role: 'user', content: content('budget-newest') },
+      ]);
+      await insertConversation('budget-middle', { createdAt: daysAgo(2) }, [
+        { role: 'user', content: content('budget-middle') },
+      ]);
+      await insertConversation('budget-oldest', { createdAt: daysAgo(3) }, [
+        { role: 'user', content: content('budget-oldest') },
+      ]);
+      const chatLength = content('budget-newest').length;
+
+      const load = async (characterBudget: number) =>
+        (await dbGetUserMessagesForPersonalContext({ userId, startedAfter, characterBudget })).map(
+          (conversation) => conversation.userMessages,
+        );
+
+      // The newest chat is always loaded, even if it alone exceeds the budget.
+      expect(await load(chatLength - 1)).toEqual([[content('budget-newest')]]);
+      expect(await load(chatLength)).toEqual([[content('budget-newest')]]);
+      expect(await load(2 * chatLength)).toEqual([
+        [content('budget-newest')],
+        [content('budget-middle')],
+      ]);
+      expect(await load(3 * chatLength)).toEqual([
+        [content('budget-newest')],
+        [content('budget-middle')],
+        [content('budget-oldest')],
       ]);
     },
   );

@@ -61,6 +61,7 @@ export async function generatePersonalContext({
   const conversations = await dbGetUserMessagesForPersonalContext({
     userId: user.id,
     startedAfter: new Date(now.getTime() - PERSONAL_CONTEXT_SOURCE_DAYS * DAY_IN_MS),
+    characterBudget: PERSONAL_CONTEXT_SOURCE_CHARACTER_BUDGET,
   });
   if (conversations.length === 0 && currentContent.trim().length === 0) {
     throw new PersonalContextNoSourceError();

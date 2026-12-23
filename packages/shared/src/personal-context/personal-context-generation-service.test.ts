@@ -53,6 +53,7 @@ import {
 import {
   generatePersonalContext,
   limitConversationsToCharacterBudget,
+  PERSONAL_CONTEXT_SOURCE_CHARACTER_BUDGET,
   PERSONAL_CONTEXT_SOURCE_DAYS,
 } from './personal-context-generation-service';
 import {
@@ -141,7 +142,7 @@ describe('generatePersonalContext', () => {
     );
   });
 
-  it('reads chats started in the last 90 days', async () => {
+  it('reads chats started in the last 90 days, limited to the character budget', async () => {
     modelReturns('- Text');
 
     await generatePersonalContext({ user: createUser(), currentContent: '', now });
@@ -149,6 +150,7 @@ describe('generatePersonalContext', () => {
     expect(mocks.dbGetUserMessagesForPersonalContext).toHaveBeenCalledWith({
       userId: 'user-1',
       startedAfter: new Date(now.getTime() - PERSONAL_CONTEXT_SOURCE_DAYS * 24 * 60 * 60 * 1000),
+      characterBudget: PERSONAL_CONTEXT_SOURCE_CHARACTER_BUDGET,
     });
   });
 
