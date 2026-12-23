@@ -2,7 +2,7 @@ import { assertApiKeyCanUseModel } from '../api-keys/access';
 import { billTextGenerationUsageToApiKey } from '../api-keys/billing';
 import { hasAccessToModel } from '../api-keys/model-access';
 import { normalizeAiGenerationError } from '../errors';
-import { getTextModelById, getTextModelByName } from '../models';
+import { getTextModelById } from '../models';
 import { getUsedModelId, normalizeModelSelection } from './model-selection';
 import { generateText, generateTextStream } from './providers';
 import type { GenerationOptions, Message, ModelSelection, TokenUsage } from './types';
@@ -155,50 +155,4 @@ async function resolveFallbackModels(modelIds: string[] | undefined, apiKeyId: s
 
 function getModelById<T extends { id: string }>(models: T[], modelId: string | undefined) {
   return modelId ? models.find((candidate) => candidate.id === modelId) : undefined;
-}
-
-// ── Name-based variants (for API app) ──
-
-/**
- * Generates text using a model looked up by name, with access control and billing.
- *
- * @param modelName - The name of the text model to use for generation
- * @param messages - The conversation messages (system, user, assistant)
- * @param apiKeyId - The ID of the API key to verify access and bill usage
- * @param options - Optional generation options (e.g. tools, temperature, abort signal)
- *
- * @returns A promise that resolves to an object containing the generated text response, usage, price, and model metadata
- */
-export async function generateTextByNameWithBilling(
-  modelName: string,
-  messages: Message[],
-  apiKeyId: string,
-  options?: GenerationOptions,
-) {
-  const model = await getTextModelByName(modelName, apiKeyId);
-  const textResponse = await generateTextWithBilling(model.id, messages, apiKeyId, options);
-  return { ...textResponse, model };
-}
-
-/**
- * Generates streaming text using a model looked up by name, with access control.
- *
- * @param modelName - The name of the text model to use for generation
- * @param messages - The conversation messages (system, user, assistant)
- * @param apiKeyId - The ID of the API key to verify access and bill usage
- * @param onComplete - Optional callback to be invoked after stream completion with usage and price data
- * @param options - Optional generation options (e.g. tools, temperature, abort signal)
- *
- * @returns An object with the model and an async generator that yields text chunks
- */
-export async function generateTextStreamByNameWithBilling(
-  modelName: string,
-  messages: Message[],
-  apiKeyId: string,
-  onComplete?: (result: { usage: TokenUsage; priceInCents: number }) => void | Promise<void>,
-  options?: GenerationOptions,
-) {
-  const model = await getTextModelByName(modelName, apiKeyId);
-  const stream = generateTextStreamWithBilling(model.id, messages, apiKeyId, onComplete, options);
-  return { stream, model };
 }

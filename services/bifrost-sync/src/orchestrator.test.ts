@@ -17,11 +17,11 @@ beforeEach(async () => {
 afterEach(() => h.close());
 
 describe('sync', () => {
-  test('syncs on one pod, restarts all pods and sets lastSyncedHash', async () => {
+  test('syncs on one pod, restarts all pods and records the synced configuration', async () => {
     expect((await h.post(syncRequest())).statusCode).toBe(202);
     await h.runToEnd();
     expect((await h.status()).lastRun?.result).toBe('ok');
-    expect((await h.status()).lastSyncedHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(h.orchestrator.check(syncRequest().providers).configuration).toBe('synced');
     expect(h.sync).toHaveBeenCalledExactlyOnceWith(
       { baseUrl: 'http://bifrost-a:8080', username: 'admin', password: 'admin-test-password' },
       syncRequest().providers,
@@ -57,7 +57,6 @@ describe('sync', () => {
     expect(status.lastRun?.errors).toEqual([
       { provider: 'pd', step: 'provider', message: 'Bifrost responded with HTTP 500' },
     ]);
-    expect(status.lastSyncedHash).toBeUndefined();
     expect(h.sync).toHaveBeenCalledTimes(1);
     expect(h.cluster.patches).toHaveLength(1);
     expect(h.logs.some((line) => line.level === 'error' && line.msg === 'run failed')).toBe(true);
@@ -88,7 +87,7 @@ describe('single-pod and local sync', () => {
     await singlePod();
     await h.post(syncRequest());
     await h.runToEnd();
-    expect((await h.status()).lastSyncedHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(h.orchestrator.check(syncRequest().providers).configuration).toBe('synced');
     expect(h.cluster.patches).toHaveLength(0);
     expect((await h.post(rotatedProviderRequest())).statusCode).toBe(202);
     await h.runToEnd();
@@ -154,10 +153,11 @@ describe('hash and preconditions', () => {
   test('a credential change starts another sync', async () => {
     await h.post(syncRequest());
     await h.runToEnd();
-    const before = (await h.status()).lastSyncedHash;
-    expect((await h.post(rotatedProviderRequest())).statusCode).toBe(202);
+    const rotated = rotatedProviderRequest();
+    expect((await h.post(rotated)).statusCode).toBe(202);
     await h.runToEnd();
-    expect((await h.status()).lastSyncedHash).not.toBe(before);
+    expect(h.orchestrator.check(rotated.providers).configuration).toBe('synced');
+    expect(h.orchestrator.check(syncRequest().providers).configuration).toBe('needs-sync');
   });
 
   test('failed never skips even when the hash matches an earlier success', async () => {

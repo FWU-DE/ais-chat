@@ -8,6 +8,8 @@ if (!API_KEY) {
   );
 }
 
+export const apiKey: string = API_KEY;
+
 export const authorizationHeader = {
   Authorization: `Bearer ${API_KEY}`,
 };

@@ -2,6 +2,10 @@
 
 The core flows of the chatbot. All AI requests are executed in-process via `@ais-chat/ai-core`; the chatbot does not use the public REST API (`apps/api`).
 
+## Bifrost configuration check
+
+The admin server sends the desired provider configuration to the sync service's `POST /v1/syncs/check` endpoint. The service compares its hash with the last successful sync and returns the run status and configuration state without writes or restarts; provider keys and hashes stay out of the browser.
+
 ## Login
 
 Teachers log in via VIDIS using OpenID Connect. The flow is handled by Auth.js. The user profile is taken from the claims of the ID token.

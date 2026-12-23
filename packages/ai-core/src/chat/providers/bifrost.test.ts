@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AiModel } from '../types';
-import { constructBifrostTextGenerationFn, constructBifrostTextStreamFn } from './bifrost';
+import type { StreamEvent } from '../types';
+import { constructBifrostAgenticStreamFn, constructBifrostTextGenerationFn } from './bifrost';
 
 const { responsesCreateMock, openAiConstructorMock, instrumentOpenAiClientMock, MockOpenAI } =
   vi.hoisted(() => {
@@ -172,16 +173,14 @@ describe('Bifrost chat provider', () => {
         },
       }),
     );
-    const onComplete = vi.fn();
-    const chunks: string[] = [];
-    for await (const chunk of constructBifrostTextStreamFn(model)(
-      { messages: [{ role: 'user', content: 'Hi' }], model: model.name },
-      onComplete,
-    )) {
-      chunks.push(chunk);
+    const events: StreamEvent[] = [];
+    for await (const event of constructBifrostAgenticStreamFn(model)({
+      messages: [{ role: 'user', content: 'Hi' }],
+      model: model.name,
+    })) {
+      events.push(event);
     }
-    expect(chunks).toEqual([]);
-    expect(onComplete).toHaveBeenCalledWith(expected);
+    expect(events).toEqual([{ type: 'finish', usage: expected }]);
   });
 
   it('uses the same logical name regardless of provider settings', async () => {
@@ -242,27 +241,24 @@ describe('Bifrost chat provider', () => {
       );
 
       const model = createBifrostModel('ionos');
-      const streamText = constructBifrostTextStreamFn(model);
-      const onComplete = vi.fn();
-      const chunks: string[] = [];
+      const events: StreamEvent[] = [];
 
-      for await (const chunk of streamText(
-        { messages: [{ role: 'user', content: 'Hello' }], model: model.name },
-        onComplete,
-      )) {
-        chunks.push(chunk);
+      for await (const event of constructBifrostAgenticStreamFn(model)({
+        messages: [{ role: 'user', content: 'Hello' }],
+        model: model.name,
+      })) {
+        events.push(event);
       }
 
-      expect(chunks).toEqual(['Hello', ' world']);
+      expect(events).toEqual([
+        { type: 'text', delta: 'Hello' },
+        { type: 'text', delta: ' world' },
+        { type: 'finish', usage: { promptTokens: 4, completionTokens: 5, totalTokens: 9 } },
+      ]);
       expect(responsesCreateMock).toHaveBeenCalledWith(
         expect.objectContaining({ model: 'gpt-5' }),
         expect.anything(),
       );
-      expect(onComplete).toHaveBeenCalledWith({
-        promptTokens: 4,
-        completionTokens: 5,
-        totalTokens: 9,
-      });
     },
   );
 
@@ -295,22 +291,24 @@ describe('Bifrost chat provider', () => {
     );
 
     const model = createBifrostModel('azure');
-    const streamText = constructBifrostTextStreamFn(model);
-    const onComplete = vi.fn();
-
-    const chunks: string[] = [];
-    for await (const chunk of streamText(
-      { messages: [{ role: 'user', content: 'Hi' }], model: model.name },
-      onComplete,
-    )) {
-      chunks.push(chunk);
+    const events: StreamEvent[] = [];
+    for await (const event of constructBifrostAgenticStreamFn(model)({
+      messages: [{ role: 'user', content: 'Hi' }],
+      model: model.name,
+    })) {
+      events.push(event);
     }
 
-    expect(chunks).toEqual(['Hi']);
-    expect(onComplete).toHaveBeenCalledWith(
-      { promptTokens: 1, completionTokens: 2, totalTokens: 3 },
-      model.id,
-    );
+    expect(events).toEqual([
+      { type: 'text', delta: 'Hi' },
+      {
+        type: 'finish',
+        usage: { promptTokens: 1, completionTokens: 2, totalTokens: 3 },
+        modelId: model.id,
+        provider: 'azure',
+        modelName: 'gpt-5',
+      },
+    ]);
   });
 
   it('uses the actual deployment when identifying a fallback response', async () => {

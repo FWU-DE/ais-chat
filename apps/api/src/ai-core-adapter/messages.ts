@@ -52,76 +52,46 @@ export function convertToAiCoreMessages(messages: ChatCompletionMessageParam[]):
         m.role === 'tool',
     )
     .map((m): Message => {
-      if (m.role === 'tool') {
-        return {
-          role: 'tool',
-          content: getTextContent(m.content),
-          toolCallId: m.tool_call_id,
-        };
-      }
-
-      if (m.role === 'assistant' && m.tool_calls?.length) {
-        return {
-          role: 'assistant',
-          content: getTextContent(m.content),
-          toolCalls: m.tool_calls
-            .filter((toolCall) => toolCall.type === 'function')
-            .map((toolCall) => ({
-              id: toolCall.id,
-              name: toolCall.function.name,
-              arguments: toolCall.function.arguments,
-            })),
-        };
-      }
-
       // Map 'developer' role to 'system' since ai-core doesn't have a developer role
       const role: Message['role'] = m.role === 'developer' ? 'system' : m.role;
+      const toolFields = {
+        ...(m.role === 'tool' ? { toolCallId: m.tool_call_id } : {}),
+        ...(m.role === 'assistant' && m.tool_calls?.length
+          ? {
+              toolCalls: m.tool_calls
+                .filter((toolCall) => toolCall.type === 'function')
+                .map((toolCall) => ({
+                  id: toolCall.id,
+                  name: toolCall.function.name,
+                  arguments: toolCall.function.arguments,
+                })),
+            }
+          : {}),
+      };
 
-      if (typeof m.content === 'string') {
-        return {
-          role,
-          content: m.content,
-        };
+      if (!Array.isArray(m.content)) {
+        return { role, content: m.content ?? '', ...toolFields };
       }
 
-      if (Array.isArray(m.content)) {
-        const textParts: string[] = [];
-        const attachments: ChatAttachment[] = [];
-
-        for (const part of m.content) {
-          if (part.type === 'text') {
-            textParts.push(part.text);
-          } else if (part.type === 'image_url') {
-            attachments.push({
-              type: 'image',
-              url: part.image_url.url,
-              contentType: inferImageContentType(part.image_url.url),
-            });
-          }
+      const textParts: string[] = [];
+      const attachments: ChatAttachment[] = [];
+      for (const part of m.content) {
+        if (part.type === 'text') {
+          textParts.push(part.text);
+        } else if (part.type === 'image_url') {
+          attachments.push({
+            type: 'image',
+            url: part.image_url.url,
+            contentType: inferImageContentType(part.image_url.url),
+          });
         }
-
-        return {
-          role,
-          content: textParts.join('\n'),
-          ...(attachments.length > 0 ? { attachments } : {}),
-        };
       }
 
       return {
         role,
-        content: m.content ?? '',
+        content: textParts.join('\n'),
+        ...(attachments.length > 0 ? { attachments } : {}),
+        ...toolFields,
       };
     });
-}
-
-function getTextContent(
-  content: string | Array<{ type: string; text?: string }> | null | undefined,
-) {
-  if (typeof content === 'string') {
-    return content;
-  }
-  return (content ?? [])
-    .filter((part) => part.type === 'text')
-    .map((part) => part.text ?? '')
-    .join('\n');
 }
