@@ -42,6 +42,10 @@ async function convertToDocumentXml(markdownBlocks: ConversationExport['markdown
   return zip.file('word/document.xml')!.async('string');
 }
 
+function extractXmlText(xml: string) {
+  return (xml.match(/>([^<]*)</g) ?? []).map((segment) => segment.slice(1, -1)).join('');
+}
+
 describe('markdownToDocxBlob', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -70,7 +74,16 @@ describe('markdownToDocxBlob', () => {
       '→ ☐ ☑ Sonderzeichen',
     ]);
 
-    expect(bytes.length).toBeGreaterThan(0);
+    const archive = await JSZip.loadAsync(bytes);
+    const xml = await archive.file('word/document.xml')!.async('string');
+    expect(xml).toContain('<w:tbl>');
+    expect(xml).toContain('<w:numPr>');
+    expect(xml).toContain('beispiel.ts');
+    expect(extractXmlText(xml)).toContain('const x = 1;');
+    expect(xml).toContain('ohne Sprache');
+    expect(xml).toContain('<m:oMath');
+    expect(xml).toContain('<w:br/>');
+    expect(xml).toContain('<w:pBdr>');
   });
 
   it('does not activate plots when the document has none', async () => {
@@ -127,16 +140,37 @@ describe('markdownToDocxBlob', () => {
     ]);
 
     expect(xml).toContain('w:fill="E3EEFB"');
-    expect(xml.replace(/<[^>]+>/g, '')).toContain('Arbeitsauftrag');
+    expect(extractXmlText(xml)).toContain('Arbeitsauftrag');
     // Word reports unreadable content when a table cell ends with a nested table.
     expect(xml).not.toMatch(/<\/w:tbl>\s*<\/w:tc>/);
   });
 
+  it('styles headings by markdown depth in black', async () => {
+    const { bytes } = await convert(['# A\n\n## B\n\n### C\n\n#### D']);
+    const archive = await JSZip.loadAsync(bytes);
+    const xml = await archive.file('word/document.xml')!.async('string');
+    const styles = await archive.file('word/styles.xml')!.async('string');
+    const styleOf = (id: string) =>
+      styles.match(new RegExp(`w:styleId="${id}"[^]*?</w:style>`))![0];
+
+    expect(xml).toContain('<w:pStyle w:val="Heading3"/>');
+    expect(styles).not.toMatch(/w:val="(2E74B5|1F4D78)"/);
+    expect(styleOf('Heading1')).toMatch(/<w:sz w:val="40"\/>/);
+    expect(styleOf('Heading2')).toMatch(/<w:sz w:val="28"\/>/);
+    expect(styleOf('Heading3')).toMatch(/<w:b\/>[^]*?<w:sz w:val="22"\/>/);
+    expect(styleOf('Heading3')).toContain('<w:color w:val="000000"/>');
+    expect(styleOf('Heading4')).toContain('<w:i/>');
+  });
+
   it('keeps regular blockquotes as indented paragraphs', async () => {
-    const xml = await convertToDocumentXml([{ markdown: '> Zitat' }]);
+    const { bytes } = await convert(['> Zitat']);
+    const archive = await JSZip.loadAsync(bytes);
+    const xml = await archive.file('word/document.xml')!.async('string');
+    const styles = await archive.file('word/styles.xml')!.async('string');
 
     expect(xml).not.toContain('w:fill="E3EEFB"');
-    expect(xml).toMatch(/<w:ind w:left="\d+"/);
+    expect(xml).toContain('<w:pStyle w:val="Quote"/>');
+    expect(styles).toMatch(/w:styleId="Quote"[^]*?<w:ind w:left="720" w:right="720"/);
   });
 
   function mockDocumentImage() {
