@@ -18,7 +18,7 @@ Teachers store free text about themselves and their preferences in the settings 
 `generatePersonalContextAction` calls `generatePersonalContext` (`packages/shared/src/personal-context/`):
 
 1. Checks the feature toggle and the teacher's budget (`TokenPointsExceededError`). The budget check stays although the generation is not billed to the teacher yet.
-2. Reads the teacher's own messages with `dbGetUserMessagesForPersonalContext`: general chats and assistant chats **started** in the last 90 days, without the help assistant, characters, learning scenarios, image generation, deleted chats and messages, and without assistant answers. Newest chat first.
+2. Reads the teacher's own messages with `dbGetUserMessagesForPersonalContext`: general chats and assistant chats **started** in the last 90 days, without the help assistant, characters, learning scenarios, image generation, deleted chats and messages, and without assistant answers. Newest chat first. The query first reads the size of each chat's messages without their text, and then loads the messages of only as many newest chats as the character budget needs, so older chats are never transferred.
 3. No chats and blank text: `PersonalContextNoSourceError`, no model call.
 4. Keeps the newest chats within a character budget (`PERSONAL_CONTEXT_SOURCE_CHARACTER_BUDGET`) and drops older chats as a whole.
 5. Calls the federal state's strong auxiliary model with `generateTextWithBilling`. The prompt keeps the current text unless chats clearly contradict it and contains the 20,000 character limit. If the output is too long, one shortening call follows; if still too long, `PersonalContextTooLongError`.

@@ -261,7 +261,6 @@ Quality gates for every task: `pnpm format && pnpm lint && pnpm check-types && p
 - With the auxiliary model (GPT-5 nano), the generation did not reliably avoid lines that rephrase the current text; this led to the switch to the strong auxiliary model. Output quality is still to be checked with realistic chats in the manual test or on staging.
 
 - Generations are not limited per teacher and don't count against the teacher's budget yet, so one teacher can trigger many paid calls on the federal state's API key. Accepted until billing to the teacher's budget is added (separate ticket).
-- The source query for generation loads all of the teacher's user messages of the last 90 days before the 100,000 character budget is applied (Copilot review, O1). Accepted for now.
 - The completion status (`isIncomplete`, T8) is only reported for models routed via Bifrost. Models with `useBifrost = false` don't report it, so a cut-off but non-empty answer would be accepted. Accepted, because the direct provider code is to be removed (TD-1484).
 - Switching a setting on and off quickly while the first save is still running can show "Gespeichert" although only the first save was stored, if the second save fails (Copilot review). Accepted as a rare race.
 
