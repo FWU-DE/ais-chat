@@ -1,10 +1,13 @@
+import {
+  BifrostProviderSyncError,
+  type BifrostProviderSyncOptions,
+  deleteStaleManagedProviders,
+  ensureBifrostVirtualKeyProviderAccess,
+  syncBifrostProvider,
+} from '@ais-chat/bifrost';
+
 import { dbGetAllProviderKeysWithModels, type LlmProviderKeyWithModels } from '../functions';
-import { syncBifrostProvider } from './client';
-import { BifrostProviderSyncError } from './error';
 import { buildBifrostProviderConfigs } from './provider-config-builder';
-import { deleteStaleManagedProviders } from './stale-providers';
-import { type BifrostProviderSyncOptions } from './types';
-import { ensureBifrostVirtualKeyProviderAccess } from './virtual-key-sync';
 
 /**
  * Mirrors API DB model/provider configuration into Bifrost.
@@ -65,7 +68,4 @@ export async function syncAllBifrostProviders(options: BifrostProviderSyncOption
   await syncBifrostProviders(await dbGetAllProviderKeysWithModels(), options);
 }
 
-export * from './error';
 export { buildBifrostProviderConfigs } from './provider-config-builder';
-export * from './types';
-export { ensureBifrostVirtualKeyProviderAccess } from './virtual-key-sync';

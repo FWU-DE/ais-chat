@@ -1,5 +1,10 @@
+import type {
+  BifrostProvider,
+  BifrostProviderConfig,
+  BifrostProviderSyncLogger,
+} from '@ais-chat/bifrost';
+
 import type { LlmProviderKeyWithModels } from '../../functions';
-import type { BifrostProvider, BifrostProviderConfig, BifrostProviderSyncLogger } from '../types';
 import {
   buildAzureProviderConfig,
   buildBifrostNativeProviderConfig,

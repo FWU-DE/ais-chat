@@ -1,4 +1,4 @@
-import { BifrostProvider } from './types';
+import type { BifrostProvider } from '@ais-chat/bifrost';
 
 /**
  * Builds deterministic, readable Bifrost key names.

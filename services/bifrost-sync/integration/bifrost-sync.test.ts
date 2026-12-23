@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-import type { SyncRequest } from '@ais-chat/api-database/bifrost-provider-sync/contract';
+import type { SyncRequest } from '@ais-chat/bifrost/contract';
 import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainers';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { z } from 'zod';

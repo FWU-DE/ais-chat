@@ -1,5 +1,5 @@
 import { syncAllBifrostProviders } from '@ais-chat/api-database/bifrost-provider-sync';
-import { isBifrostProviderSyncError } from '@ais-chat/api-database/bifrost-provider-sync/error';
+import { isBifrostProviderSyncError } from '@ais-chat/bifrost';
 import { InvalidArgumentError } from '@shared/error';
 import { logError, logInfo, logWarning } from '@shared/logging';
 

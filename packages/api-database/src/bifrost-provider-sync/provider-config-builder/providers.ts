@@ -1,11 +1,12 @@
-import type { LlmProviderKeyWithModels } from '../../functions';
-import { DEFAULT_OPENAI_BASE_URL, isBifrostNativeSettings, isLlmProvider } from '../../llm-model';
 import type {
   BifrostKey,
   BifrostKeyAlias,
   BifrostPromptCacheConfig,
   BifrostProviderConfig,
-} from '../types';
+} from '@ais-chat/bifrost';
+
+import type { LlmProviderKeyWithModels } from '../../functions';
+import { DEFAULT_OPENAI_BASE_URL, isBifrostNativeSettings, isLlmProvider } from '../../llm-model';
 import {
   buildCustomOpenAiProviderId,
   buildOpenAiCompatibleProviderConfig,
