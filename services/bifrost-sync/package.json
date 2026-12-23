@@ -20,7 +20,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@ais-chat/api-database": "workspace:*",
+    "@ais-chat/bifrost": "workspace:*",
     "@ais-chat/eslint-config": "workspace:*",
     "@ais-chat/typescript-config": "workspace:*",
     "@types/node": "26.6.12",

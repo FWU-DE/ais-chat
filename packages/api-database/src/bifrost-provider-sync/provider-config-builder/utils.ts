@@ -1,5 +1,6 @@
+import type { BifrostKey } from '@ais-chat/bifrost';
+
 import type { LlmProviderKeyWithModels } from '../../functions';
-import type { BifrostKey } from '../types';
 
 export function getOrigin(value: string): string | undefined {
   try {

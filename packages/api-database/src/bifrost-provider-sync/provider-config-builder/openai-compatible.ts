@@ -1,6 +1,7 @@
+import type { BifrostProviderConfig } from '@ais-chat/bifrost';
+
 import type { LlmProviderKeyWithModels } from '../../functions';
 import { CUSTOM_OPENAI_PROVIDER_SUFFIX } from '../../llm-model';
-import type { BifrostProviderConfig } from '../types';
 import { buildKey, stripTrailingV1 } from './utils';
 
 type AllowedRequests = NonNullable<
