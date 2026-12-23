@@ -300,7 +300,7 @@ export async function markdownToDocxBlob(exportDocument: ConversationExport): Pr
     .use(remarkDocx, createDocxOptions(documentImages));
   const parsedRoots = exportDocument.markdownBlocks.map(
     ({ markdown, imageReferences }, blockIndex) => {
-      const root = processor.parse(markdown) as Root;
+      const root = processor.parse(markdown);
       prepareDocumentBlock(root, { blockIndex, allowedImages: imageReferences, documentImages });
       return root;
     },
@@ -328,8 +328,8 @@ export async function markdownToDocxBlob(exportDocument: ConversationExport): Pr
   }
   // remark-docx builds the binary in its transformer and stringify reads it back from the same file.
   const file = { data: {} };
-  const renderedRoot = (await processor.run(combinedRoot, file)) as Root;
-  const bytes = await processor.stringify(renderedRoot, file);
+  const renderedRoot = await processor.run(combinedRoot, file);
+  const bytes = processor.stringify(renderedRoot, file);
 
   return new Blob([new Uint8Array(bytes)], {
     type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
