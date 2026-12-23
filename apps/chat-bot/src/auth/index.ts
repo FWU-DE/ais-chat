@@ -85,7 +85,12 @@ const result = NextAuth({
 
         // Update session data if there is an update or the structure has changed
         if (trigger === 'update' || !result.success) {
-          token.user = await getUserAndContextByUserId({ userId: token.userId as string });
+          const updatedUser = await getUserAndContextByUserId({ userId: token.userId as string });
+          if (trigger === 'update' && result.success) {
+            updatedUser.federalState.featureToggles.isPersonalContextEnabled =
+              result.data.federalState.featureToggles.isPersonalContextEnabled;
+          }
+          token.user = updatedUser;
         }
 
         if (profile?.sid) {

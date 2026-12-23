@@ -95,8 +95,16 @@ export function SettingsDialog({
   }
 
   function savePersonalContext(nextPersonalContext: PersonalContext) {
+    const currentSettings = settingsAutosave.getSettings();
+    if (
+      currentSettings.personalContext === undefined &&
+      !nextPersonalContext.isEnabled &&
+      nextPersonalContext.content === ''
+    ) {
+      return;
+    }
     settingsAutosave.save({
-      ...settingsAutosave.getSettings(),
+      ...currentSettings,
       personalContext: nextPersonalContext,
     });
   }
