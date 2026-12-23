@@ -136,7 +136,7 @@
       "placeholder": "z.B.\n- Ich unterrichte an einer Mittelschule in Hessen\n- Klassenleitung einer 7. Klasse\n- Antworten bitte möglichst kurz halten",
       "max-length": "Der persönliche Kontext darf maximal {maxLength} Zeichen lang sein.",
       "generate": "Kontext generieren",
-      "generate-tooltip": "Lassen Sie sich Ihren persönlichen Kontext per KI generieren. Auf Basis ihrer bisherigen Chats und Ihres bisherigen persönlichen Kontextes.",
+      "generate-tooltip": "Persönlichen Kontext per KI generieren lassen. Auf Basis der bisherigen Chats und des bisherigen persönlichen Kontextes.",
       "generate-success": "Persönlicher Kontext wurde generiert",
       "generate-no-chats": "Keine aktiven Chats in den letzten 90 Tagen gefunden"
     },
