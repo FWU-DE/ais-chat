@@ -1,13 +1,7 @@
 import { BifrostProviderSyncError } from './error';
 import type { BifrostProviderConfig, BifrostVirtualKey } from './types';
-import {
-  BIFROST_PROVIDERS,
-  BifrostProviderSyncLogger,
-  BifrostVirtualKeyProviderConfig,
-} from './types';
+import { BifrostProviderSyncLogger, BifrostVirtualKeyProviderConfig } from './types';
 import { listBifrostVirtualKeys, updateBifrostVirtualKeyProviders } from './virtual-key-client';
-
-const NATIVE_BIFROST_PROVIDERS = new Set<string>(BIFROST_PROVIDERS);
 
 /**
  * Ensures every Bifrost virtual key can access the providers/models we currently sync.
@@ -16,13 +10,10 @@ const NATIVE_BIFROST_PROVIDERS = new Set<string>(BIFROST_PROVIDERS);
  * provider is rejected with a 403 when used against that provider. This computes the desired
  * provider access from all active models.
  *
- * Provider configs for providers not in `BIFROST_PROVIDERS` are left untouched here. Model
+ * The admin owns all provider entries; providers absent from the desired config are removed. Model
  * lists are explicit (not `"*"`) so access doesn't depend on Bifrost's Model Catalog /
  * list-models sync, which can fail for custom or mocked providers.
  *
- * Note: `deleteStaleManagedProviders` (in `index.ts`) can remove a provider from Bifrost
- * entirely if it isn't currently configured, regardless of `BIFROST_PROVIDERS` membership -
- * this function only concerns itself with virtual keys' `provider_configs` entries.
  */
 export async function ensureBifrostVirtualKeyProviderAccess({
   bifrostAdminUrl,
@@ -44,11 +35,6 @@ export async function ensureBifrostVirtualKeyProviderAccess({
     ]),
   );
 
-  const managedProviders = new Set<string>([
-    ...NATIVE_BIFROST_PROVIDERS,
-    ...allowedModelsByProvider.keys(),
-  ]);
-
   const virtualKeys = await listBifrostVirtualKeys({
     bifrostAdminUrl,
     bifrostAdminUsername,
@@ -66,13 +52,13 @@ export async function ensureBifrostVirtualKeyProviderAccess({
         bifrostAdminPassword,
         virtualKey,
         allowedModelsByProvider,
-        managedProviders,
         logger,
       });
     } catch (error) {
       failedVirtualKeyIds.push(virtualKey.id);
-      logger?.error?.('Error syncing Bifrost virtual key provider access', error, {
+      logger?.error?.('Error syncing Bifrost virtual key provider access', undefined, {
         virtualKeyId: virtualKey.id,
+        ...(error instanceof BifrostProviderSyncError ? { status: error.status } : {}),
       });
     }
   }
@@ -91,7 +77,6 @@ async function syncVirtualKeyProviderAccess({
   bifrostAdminPassword,
   virtualKey,
   allowedModelsByProvider,
-  managedProviders,
   logger,
 }: {
   bifrostAdminUrl: string;
@@ -99,28 +84,19 @@ async function syncVirtualKeyProviderAccess({
   bifrostAdminPassword?: string;
   virtualKey: BifrostVirtualKey;
   allowedModelsByProvider: Map<string, string[]>;
-  managedProviders: Set<string>;
   logger?: BifrostProviderSyncLogger;
 }): Promise<void> {
   const managedProviderConfigs = buildManagedProviderConfigs(virtualKey, allowedModelsByProvider);
-  const existingManagedProviderConfigs = virtualKey.provider_configs.filter((providerConfig) =>
-    managedProviders.has(providerConfig.provider),
-  );
-
-  if (haveEqualProviderAccess(managedProviderConfigs, existingManagedProviderConfigs)) {
+  if (haveEqualProviderAccess(managedProviderConfigs, virtualKey.provider_configs)) {
     return;
   }
-
-  const untouchedProviderConfigs = virtualKey.provider_configs.filter(
-    (providerConfig) => !managedProviders.has(providerConfig.provider),
-  );
 
   await updateBifrostVirtualKeyProviders({
     bifrostAdminUrl,
     bifrostAdminUsername,
     bifrostAdminPassword,
     virtualKeyId: virtualKey.id,
-    providerConfigs: [...untouchedProviderConfigs, ...managedProviderConfigs],
+    providerConfigs: managedProviderConfigs,
     logger,
   });
 }
