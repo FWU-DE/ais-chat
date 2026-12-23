@@ -1,4 +1,6 @@
-import type { AuthenticationV1Api } from '@kubernetes/client-node';
+import { createServer } from 'node:http';
+
+import { AuthenticationV1Api, KubeConfig } from '@kubernetes/client-node';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createTokenReviewer } from './token-review';
@@ -14,17 +16,22 @@ describe('TokenReview', () => {
       status: { authenticated: true, user: { username }, audiences: ['bifrost-sync'] },
     });
     expect(await createTokenReviewer({ createTokenReview: review }, username)(token)).toBe(true);
-    expect(review).toHaveBeenCalledExactlyOnceWith({
-      body: {
-        apiVersion: 'authentication.k8s.io/v1',
-        kind: 'TokenReview',
-        spec: { token, audiences: ['bifrost-sync'] },
+    expect(review).toHaveBeenCalledExactlyOnceWith(
+      {
+        body: {
+          apiVersion: 'authentication.k8s.io/v1',
+          kind: 'TokenReview',
+          spec: { token, audiences: ['bifrost-sync'] },
+        },
       },
-    });
+      expect.objectContaining({ middleware: expect.any(Array), middlewareMergeStrategy: 'append' }),
+    );
   });
 
   it.each([
     { authenticated: false },
+    { authenticated: false, error: token },
+    { authenticated: true, user: { username }, audiences: ['bifrost-sync'], error: token },
     {
       authenticated: true,
       user: { username: 'system:serviceaccount:telli-stage:other' },
@@ -43,7 +50,7 @@ describe('TokenReview', () => {
     expect(await createTokenReviewer({ createTokenReview: review }, username)(token)).toBe(false);
   });
 
-  it.each([{}, { status: { authenticated: false, error: token } }])(
+  it.each([{}])(
     'rejects unusable review results without forwarding response data',
     async (response) => {
       const review = createTokenReview().mockResolvedValue({ spec: { token }, ...response });
@@ -58,5 +65,39 @@ describe('TokenReview', () => {
     await expect(
       createTokenReviewer({ createTokenReview: review }, username)(token),
     ).rejects.toThrow('API unavailable');
+  });
+
+  it('aborts a stalled SDK request at its deadline', async () => {
+    const received = Promise.withResolvers<void>();
+    const disconnected = Promise.withResolvers<void>();
+    const server = createServer((_request, response) => {
+      received.resolve();
+      response.on('close', () => disconnected.resolve());
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('missing test address');
+      const config = new KubeConfig();
+      config.loadFromOptions({
+        clusters: [
+          { name: 'test', server: `http://127.0.0.1:${address.port}`, skipTLSVerify: true },
+        ],
+        users: [{ name: 'test' }],
+        contexts: [{ name: 'test', cluster: 'test', user: 'test' }],
+        currentContext: 'test',
+      });
+      const result = createTokenReviewer(
+        config.makeApiClient(AuthenticationV1Api),
+        username,
+        200,
+      )(token);
+      await expect(result).rejects.toThrow(/timeout|aborted/i);
+      await received.promise;
+      await disconnected.promise;
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });

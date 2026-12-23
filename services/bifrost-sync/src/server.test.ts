@@ -1,3 +1,5 @@
+import { request as httpRequest } from 'node:http';
+
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { createServer, isValidToken } from './server';
@@ -11,6 +13,41 @@ beforeEach(async () => {
 afterEach(() => h.close());
 
 describe('authentication', () => {
+  test('does not start a sync when the caller disconnects during TokenReview', async () => {
+    const review = Promise.withResolvers<boolean>();
+    const reviewing = Promise.withResolvers<void>();
+    const disconnected = Promise.withResolvers<void>();
+    const app = createServer(h.makeOrchestrator(), {
+      reviewToken: () => {
+        reviewing.resolve();
+        return review.promise;
+      },
+    });
+    app.addHook('onRequest', (_request, reply, done) => {
+      reply.raw.on('close', () => disconnected.resolve());
+      done();
+    });
+    const url = await app.listen({ port: 0, host: '127.0.0.1' });
+    try {
+      const request = httpRequest(new URL('/v1/syncs', url), {
+        method: 'POST',
+        headers: { ...h.auth, 'content-type': 'application/json' },
+      });
+      request.on('error', () => {});
+      request.end(JSON.stringify(syncRequest()));
+      await reviewing.promise;
+      request.destroy();
+      await disconnected.promise;
+      review.resolve(true);
+      // A hijacked reply stops before subsequent hooks; drain the completed review turn.
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(h.sync).not.toHaveBeenCalled();
+      expect(h.cluster.patches).toHaveLength(0);
+    } finally {
+      review.resolve(true);
+      await app.close();
+    }
+  });
   test('uses TokenReview exclusively and sanitizes review failures', async () => {
     const reviewToken = vi.fn<(token: string) => Promise<boolean>>();
     const app = createServer(h.makeOrchestrator(), { reviewToken });

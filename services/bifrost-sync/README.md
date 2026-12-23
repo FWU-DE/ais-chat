@@ -33,7 +33,7 @@ The service and the admin app share the request and status contract via `@ais-ch
 
 ### TokenReview authentication
 
-Set `BIFROST_SYNC_AUTH_MODE=token-review` and `BIFROST_SYNC_ADMIN_SERVICE_ACCOUNT=system:serviceaccount:<namespace>:<name>`. The Kubernetes SDK reviews the caller token with audience `bifrost-sync`; the service checks the authenticated identity and returned audience without a static-token fallback. Invalid callers receive `401`; review failures receive `503` without upstream details. Static mode remains the default until deployments switch.
+Set `BIFROST_SYNC_AUTH_MODE=token-review` and `BIFROST_SYNC_ADMIN_SERVICE_ACCOUNT=system:serviceaccount:<namespace>:<name>`. The Kubernetes SDK reviews the caller token with audience `bifrost-sync`; the service checks the authenticated identity and returned audience without a static-token fallback. Invalid callers receive `401`; unavailable reviews receive `503` without upstream details. Reviews abort after five seconds, and callers disconnected during authentication cannot start a sync. Static mode remains the default until deployments switch.
 
 The sync service uses its own in-cluster credentials for TokenReview. Bind a ClusterRole granting `create` on `tokenreviews` in API group `authentication.k8s.io` to its ServiceAccount; this permission is cluster-scoped and separate from the Bifrost namespace rollout permissions. Allow service egress to the Kubernetes API.
 

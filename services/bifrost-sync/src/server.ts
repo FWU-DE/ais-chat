@@ -58,8 +58,10 @@ export function createServer(orchestrator: Orchestrator, options: ServerOptions)
           : isValidToken(header, options.token));
     } catch {
       // Kubernetes errors may include the reviewed token. Do not forward or log them.
+      if (reply.raw.destroyed) return reply.hijack();
       return reply.code(503).send({ error: 'authentication unavailable' });
     }
+    if (reply.raw.destroyed) return reply.hijack();
     if (!authenticated) {
       return reply.code(401).send({ error: 'unauthorized' });
     }
