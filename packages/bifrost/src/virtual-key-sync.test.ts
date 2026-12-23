@@ -102,20 +102,43 @@ describe('ensureBifrostVirtualKeyProviderAccess', () => {
     expect(call.providerConfigs.some((config) => config.provider === 'vertex')).toBe(false);
   });
 
-  test('leaves provider configs for unmanaged providers untouched', async () => {
+  test('removes unconfigured custom provider access even when desired access already matches', async () => {
     const virtualKey: BifrostVirtualKey = {
       id: 'vk-all',
-      provider_configs: [{ provider: 'anthropic', allowed_models: ['claude-3-opus'] }],
+      provider_configs: [
+        { provider: 'azure', allowed_models: ['gpt-4o-mini', 'gpt-4o'], key_ids: ['*'] },
+        { provider: 'openai', allowed_models: ['o3'], key_ids: ['*'] },
+        { provider: 'removed-custom', allowed_models: ['old-model'] },
+      ],
     };
     vi.mocked(listBifrostVirtualKeys).mockResolvedValue([virtualKey]);
 
     await ensureBifrostVirtualKeyProviderAccess(options());
 
     const call = getUpdateCallArgs();
-    expect(call.providerConfigs).toContainEqual({
-      provider: 'anthropic',
-      allowed_models: ['claude-3-opus'],
-    });
+    expect(call.providerConfigs.map(({ provider }) => provider)).toEqual(['azure', 'openai']);
+  });
+
+  test('removes all provider access for an empty desired configuration', async () => {
+    vi.mocked(listBifrostVirtualKeys).mockResolvedValue([
+      {
+        id: 'vk-all',
+        provider_configs: [{ provider: 'removed-custom', allowed_models: ['old-model'] }],
+      },
+    ]);
+    await ensureBifrostVirtualKeyProviderAccess({ ...options(), providerConfigs: [] });
+    expect(getUpdateCallArgs().providerConfigs).toEqual([]);
+  });
+
+  test('does not log upstream errors containing secrets', async () => {
+    const logger = { error: vi.fn() };
+    vi.mocked(listBifrostVirtualKeys).mockResolvedValue([{ id: 'vk-all', provider_configs: [] }]);
+    vi.mocked(updateBifrostVirtualKeyProviders).mockRejectedValueOnce(
+      new Error('secret-upstream-detail'),
+    );
+    await expect(ensureBifrostVirtualKeyProviderAccess({ ...options(), logger })).rejects.toThrow();
+    expect(logger.error).toHaveBeenCalled();
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain('secret-upstream-detail');
   });
 
   test('skips the update call when provider access is already correct', async () => {
