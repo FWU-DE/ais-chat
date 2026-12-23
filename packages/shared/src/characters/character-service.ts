@@ -335,6 +335,8 @@ export const updateCharacter = async ({
   // Update the character in database
   const cleanedCharacter = removeNullishValues(character);
   if (cleanedCharacter === undefined) return;
+  // An explicit null disables image generation. An omitted limit keeps the current setting.
+  if (character.imageGenerationLimit === null) cleanedCharacter.imageGenerationLimit = null;
 
   const parsedCharacterValues = updateCharacterSchema.parse(cleanedCharacter);
   const changedKeys = getChangedKeys({

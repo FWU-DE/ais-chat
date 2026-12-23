@@ -17,6 +17,7 @@ import { CustomChatAuthorInfo } from '@/components/custom-chat/custom-chat-autho
 import { CustomChatAvatarImage } from '@/components/custom-chat/custom-chat-avatar-image';
 import { CustomChatCreateSuspensionRequestButton } from '@/components/custom-chat/custom-chat-create-suspension-request-button';
 import { CustomChatFieldInfo } from '@/components/custom-chat/custom-chat-field-info';
+import { CustomChatImageGenerationView } from '@/components/custom-chat/custom-chat-image-generation';
 import { CustomChatLastUpdate } from '@/components/custom-chat/custom-chat-last-update';
 import { CustomChatLayoutContainer } from '@/components/custom-chat/custom-chat-layout-container';
 import { CustomChatTitle } from '@/components/custom-chat/custom-chat-title';
@@ -137,6 +138,7 @@ export function AssistantView({
         onDownloadFile={handleDownloadFile}
       />
       {isWebSearchAvailable && <CustomChatWebSearchView {...assistant} />}
+      <CustomChatImageGenerationView imageGenerationLimit={assistant.imageGenerationLimit} />
       {isSpeechAvailable && <CustomChatSpeechView {...assistant} />}
 
       {(assistant.hasLinkAccess || assistant.isCommunityShared) && (

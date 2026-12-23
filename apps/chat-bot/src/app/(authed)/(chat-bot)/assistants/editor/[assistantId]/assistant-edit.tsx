@@ -9,6 +9,7 @@ import {
   federalStatesSchema,
   FileModel,
   gradeRangesSchema,
+  imageGenerationLimitSchema,
   languagesSchema,
   schoolTypesSchema,
   type SpeechVoice,
@@ -36,6 +37,7 @@ import { CustomChatActionFavorite } from '@/components/custom-chat/custom-chat-a
 import { CustomChatActionUse } from '@/components/custom-chat/custom-chat-action-use';
 import { CustomChatActions } from '@/components/custom-chat/custom-chat-actions';
 import { CustomChatHeaderContent } from '@/components/custom-chat/custom-chat-header-content';
+import { CustomChatImageGenerationEditView } from '@/components/custom-chat/custom-chat-image-generation';
 import { CustomChatImageUpload } from '@/components/custom-chat/custom-chat-image-upload';
 import { CustomChatInstructionsExampleDialog } from '@/components/custom-chat/custom-chat-instructions-example-dialog';
 import { CustomChatLayoutContainer } from '@/components/custom-chat/custom-chat-layout-container';
@@ -139,6 +141,7 @@ function createAssistantFormValuesSchema(t: AssistantTranslator) {
     isWebSearchEnabled: z.boolean(),
     webSearchScope: webSearchScopeSchema,
     webSearchIncludedDomains: z.array(z.string()),
+    imageGenerationLimit: imageGenerationLimitSchema,
     isSpeechEnabled: z.boolean(),
     voice: z.string(),
     speechOnly: z.boolean(),
@@ -214,6 +217,7 @@ export function AssistantEdit({
     isWebSearchEnabled: assistant.isWebSearchEnabled,
     webSearchScope: assistant.webSearchScope,
     webSearchIncludedDomains: assistant.webSearchIncludedDomains,
+    imageGenerationLimit: assistant.imageGenerationLimit,
     isSpeechEnabled: assistant.isSpeechEnabled,
     voice: resolveInitialVoice(assistant.voice, speechVoices),
     speechOnly: assistant.speechOnly,
@@ -250,7 +254,7 @@ export function AssistantEdit({
         });
       },
       validate: trigger,
-      saveValues: async (data) => {
+      saveValues: async (data, changedValue) => {
         // isSchoolShared/isCommunityShared are handled separately in handleSharingChange
         const updateResult = await updateAssistantAction({
           assistantId: assistant.id,
@@ -265,6 +269,7 @@ export function AssistantEdit({
           isWebSearchEnabled: data.isWebSearchEnabled,
           webSearchScope: data.webSearchScope,
           webSearchIncludedDomains: data.webSearchIncludedDomains,
+          imageGenerationLimit: changedValue('imageGenerationLimit'),
           isSpeechEnabled: data.isSpeechEnabled,
           voice: data.voice,
           speechOnly: data.speechOnly,
@@ -536,6 +541,8 @@ export function AssistantEdit({
               }}
             />
           )}
+
+          <CustomChatImageGenerationEditView control={control} onSave={flushAutoSave} />
 
           {isSpeechAvailable && (
             <CustomChatSpeechEditView

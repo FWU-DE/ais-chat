@@ -43,8 +43,8 @@ Code: `apps/chat-bot/src/auth/`
 ## Chat Message
 
 The assistant can call tools such as web search, web scraping, file retrieval and the calculator
-before it answers. The agent loop runs in all chat types. Normal chats can also offer image
-generation when the federal state has enabled the feature and configured an image model.
+before it answers. The agent loop runs in all chat types. Image generation requires a federal state with the feature enabled and an image model.
+Custom chats also require a teacher-configured limit and a remaining allowance.
 See [Chat image generation](concepts/chat-image-generation.md).
 
 ```mermaid

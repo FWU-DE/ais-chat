@@ -184,6 +184,7 @@ export function runAgentLoop({
             }
 
             const isLastIteration = iteration === MAX_AGENTIC_ITERATIONS - 1;
+            const availableTools = tools.filter((tool) => !firstCallByTool.has(tool.name));
             const stream = generateAgenticStreamWithBilling(
               modelSelection,
               loopMessages,
@@ -202,8 +203,8 @@ export function runAgentLoop({
                   agentSpan.setAttribute('gen_ai.usage.estimated', true);
                 }
               },
-              tools.length > 0 && !isLastIteration
-                ? { tools, toolChoice: 'auto', abortSignal }
+              availableTools.length > 0 && !isLastIteration
+                ? { tools: availableTools, toolChoice: 'auto', abortSignal }
                 : { abortSignal },
             );
 

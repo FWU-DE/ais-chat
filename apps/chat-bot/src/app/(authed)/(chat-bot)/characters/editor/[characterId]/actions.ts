@@ -22,6 +22,7 @@ import {
   getEntitySharingState,
   sendMessageToEditor,
 } from '@shared/community-templates/community-template-service';
+import { getEditableChatSettings } from '@shared/entities/editable-chat-settings';
 
 import { requireAuth } from '@/auth/requireAuth';
 import { ShareWithLearnersLimitParams } from '@/components/custom-chat/share-with-learners/custom-chat-share-with-learners-limit-params';
@@ -109,14 +110,14 @@ export async function updateCharacterSchoolSharingAction({
 }
 
 export async function updateCharacterAction(character: UpdateCharacterActionModel) {
-  const { user } = await requireAuth();
+  const { user, federalState } = await requireAuth();
 
   return runServerAction(
     'updateCharacterAction',
     updateCharacter,
   )({
+    ...getEditableChatSettings(character, federalState.featureToggles),
     user,
-    ...character,
   });
 }
 
