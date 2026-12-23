@@ -126,6 +126,16 @@
     "speech-only-label": "Antworten im Chat primär als Audio",
     "user-id-label": "Nutzer-ID",
     "copy-user-id": "Nutzer-ID kopieren",
+    "navigation-label": "Bereiche der Einstellungen",
+    "general-label": "Allgemein",
+    "personal-context": {
+      "label": "Persönlicher Kontext",
+      "description": "Sofern aktiviert, werden die nachfolgenden Informationen in Ihren Chats berücksichtigt.",
+      "description-exclusion": "In Chats von Assistenten, Dialogpartnern und Lernszenarien werden die Informationen <b>nicht</b> berücksichtigt.",
+      "content-label": "Persönliche Informationen und Präferenzen",
+      "placeholder": "z.B.\n- Ich unterrichte an einer Mittelschule in Hessen\n- Klassenleitung einer 7. Klasse\n- Antworten bitte möglichst kurz halten",
+      "max-length": "Der persönliche Kontext darf maximal {maxLength} Zeichen lang sein."
+    },
     "toasts": {
       "save-error": "Die Einstellungen konnten nicht gespeichert werden."
     }

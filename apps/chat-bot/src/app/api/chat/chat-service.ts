@@ -48,6 +48,7 @@ import {
   sendRabbitmqEvent,
 } from '@shared/rabbitmq';
 import { userHasReachedTokenPointsLimit } from '@shared/users/usage';
+import { getPersonalContextForChat } from '@shared/users/user-settings-service';
 
 import { UserAndContext } from '@/auth/types';
 import { ChatMessage, SendMessageResult } from '@/types/chat';
@@ -425,6 +426,20 @@ export async function sendChatMessage({
     apiKeyId,
   });
 
+  // The personal context is only used in the general chat and is read per message,
+  // so changes apply from the next message on. Loaded before the stream is created, so a
+  // failure here doesn't leave a started stream behind.
+  const isGeneralChat =
+    activeCharacter === undefined &&
+    activeLearningScenario === undefined &&
+    activeAssistant === undefined;
+  const personalContext = isGeneralChat
+    ? await getPersonalContextForChat({
+        userId: user.id,
+        featureToggles: user.federalState.featureToggles,
+      })
+    : undefined;
+
   const { stream, signal: generationSignal, update, done, error: streamError } = createTextStream();
 
   const tools = buildTools({
@@ -447,6 +462,7 @@ export async function sendChatMessage({
 
   // Build system prompt
   const systemPrompt = constructChatSystemPrompt({
+    personalContext,
     character: activeCharacter,
     learningScenario: activeLearningScenario,
     assistant: activeAssistant,

@@ -74,6 +74,7 @@ function transformToFederalStateEditForm(federalState: FederalStateModel): Feder
       isCalculatorEnabled: federalState.featureToggles.isCalculatorEnabled ?? false,
       isSpeechModelEnabled: federalState.featureToggles.isSpeechModelEnabled ?? false,
       isJsxGraphEnabled: federalState.featureToggles.isJsxGraphEnabled ?? false,
+      isPersonalContextEnabled: federalState.featureToggles.isPersonalContextEnabled ?? false,
       isSharedPageLocaleDetectionEnabled:
         federalState.featureToggles.isSharedPageLocaleDetectionEnabled ?? true,
     },
@@ -311,6 +312,12 @@ export function FederalStateView(props: FederalStateViewProps) {
             name="featureToggles.isJsxGraphEnabled"
             label="Graphen aktivieren"
             description="Erlaubt die Darstellung von JSXGraph-Plots im Chat."
+            control={control}
+          />
+          <FormFieldCheckbox
+            name="featureToggles.isPersonalContextEnabled"
+            label="Persönlichen Kontext aktivieren"
+            description="Erlaubt Lehrkräften, in den Einstellungen einen persönlichen Kontext für den allgemeinen Chat zu hinterlegen."
             control={control}
           />
           <FormFieldCheckbox

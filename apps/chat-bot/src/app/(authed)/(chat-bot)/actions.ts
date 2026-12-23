@@ -80,11 +80,15 @@ export async function trackInfoBannerViewAction(infoBannerId: string) {
 }
 
 export async function updateUserSettingsAction({ settings }: { settings: UserSettings }) {
-  const { user } = await requireAuth();
+  const { user, federalState } = await requireAuth();
 
   return runServerAction('updateUserSettingsAction', async () => {
     const parsedSettings = userSettingsSchema.parse(settings);
-    return updateUserSettings({ userId: user.id, settings: parsedSettings });
+    return updateUserSettings({
+      userId: user.id,
+      featureToggles: federalState.featureToggles,
+      settings: parsedSettings,
+    });
   })();
 }
 

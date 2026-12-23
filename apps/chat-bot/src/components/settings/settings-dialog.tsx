@@ -1,6 +1,11 @@
 'use client';
 
 import { GearSixIcon } from '@phosphor-icons/react';
+import {
+  DEFAULT_PERSONAL_CONTEXT,
+  type PersonalContext,
+  type UserSettings,
+} from '@shared/db/schema';
 import { Button } from '@ui/components/button';
 import {
   Dialog,
@@ -20,7 +25,25 @@ import { CustomChatFormState } from '@/components/custom-chat/custom-chat-form-s
 import { useUserSettings } from '@/components/providers/user-settings-provider';
 
 import { GeneralSettingsSection } from './general-settings-section';
+import { PersonalContextSection } from './personal-context-section';
+import { SettingsNavigation, type SettingsSection } from './settings-navigation';
 import { useSettingsAutosave } from './use-settings-autosave';
+
+// The draft only contains the stored settings. The empty personal context default is display-only
+// and is added to the draft once the teacher changes it, so saving another setting never writes
+// the default over a stored personal context, e.g. when loading the settings failed. Without the
+// feature toggle the personal context is not sent, because the server rejects it.
+function getDraftSettings(
+  settings: UserSettings,
+  isPersonalContextAvailable: boolean,
+): UserSettings {
+  if (isPersonalContextAvailable) {
+    return settings;
+  }
+  const otherSettings = { ...settings };
+  delete otherSettings.personalContext;
+  return otherSettings;
+}
 
 export function SettingsDialog({
   userId,
@@ -36,21 +59,54 @@ export function SettingsDialog({
   const t = useTranslations('settings');
   const tCommon = useTranslations('common');
   const toast = useToast();
-  const { settings, setSettings, speechVoices } = useUserSettings();
+  const {
+    settings,
+    setSettings,
+    speechVoices,
+    isPersonalContextEnabled: isPersonalContextAvailable,
+  } = useUserSettings();
 
   const [wasOpen, setWasOpen] = React.useState(open);
+  const [activeSection, setActiveSection] = React.useState<SettingsSection>('general');
+  const activeNavigationItemRef = React.useRef<HTMLButtonElement>(null);
 
   const settingsAutosave = useSettingsAutosave({
-    initialSettings: settings,
+    initialSettings: getDraftSettings(settings, isPersonalContextAvailable),
     onSaved: setSettings,
   });
+  const personalContext = settingsAutosave.settings.personalContext ?? DEFAULT_PERSONAL_CONTEXT;
 
   if (open !== wasOpen) {
     setWasOpen(open);
-    // A running save still holds the latest draft, which the provider doesn't know yet.
-    if (open && !settingsAutosave.isSaving) {
-      settingsAutosave.resetTo(settings);
+    if (open) {
+      setActiveSection('general');
+      // A running save still holds the latest draft, which the provider doesn't know yet.
+      if (!settingsAutosave.isSaving) {
+        settingsAutosave.resetTo(getDraftSettings(settings, isPersonalContextAvailable));
+      }
     }
+  }
+
+  function setPersonalContext(nextPersonalContext: PersonalContext) {
+    settingsAutosave.setSettings({
+      ...settingsAutosave.getSettings(),
+      personalContext: nextPersonalContext,
+    });
+  }
+
+  function savePersonalContext(nextPersonalContext: PersonalContext) {
+    const currentSettings = settingsAutosave.getSettings();
+    if (
+      currentSettings.personalContext === undefined &&
+      !nextPersonalContext.isEnabled &&
+      nextPersonalContext.content === ''
+    ) {
+      return;
+    }
+    settingsAutosave.save({
+      ...currentSettings,
+      personalContext: nextPersonalContext,
+    });
   }
 
   async function handleOpenChange(nextOpen: boolean) {
@@ -69,7 +125,19 @@ export function SettingsDialog({
     <Dialog open={open} onOpenChange={(nextOpen) => void handleOpenChange(nextOpen)}>
       {open && (
         <DialogContent
-          className="max-w-[min(42rem,calc(100%-2rem))]"
+          className={
+            isPersonalContextAvailable
+              ? // Fixed height, sized for the personal context, so switching sections doesn't resize it.
+                'max-w-[min(64rem,calc(100%-2rem))] h-[min(48rem,85vh)]'
+              : 'max-w-[min(42rem,calc(100%-2rem))]'
+          }
+          // Start on the active navigation entry instead of the first focusable element, which is
+          // the save status in the header.
+          onOpenAutoFocus={(event) => {
+            if (!activeNavigationItemRef.current) return;
+            event.preventDefault();
+            activeNavigationItemRef.current.focus();
+          }}
           // Opened programmatically, so Radix has no trigger to restore focus to.
           onCloseAutoFocus={(event) => {
             if (!restoreFocusRef?.current) return;
@@ -88,11 +156,26 @@ export function SettingsDialog({
               />
             </div>
           </DialogHeader>
-          <GeneralSettingsSection
-            userId={userId}
-            settings={settingsAutosave.settings}
-            speechVoices={speechVoices}
-            onChange={settingsAutosave.save}
+          <SettingsDialogBody
+            isPersonalContextAvailable={isPersonalContextAvailable}
+            activeSection={activeSection}
+            onSectionChange={setActiveSection}
+            activeNavigationItemRef={activeNavigationItemRef}
+            general={
+              <GeneralSettingsSection
+                userId={userId}
+                settings={settingsAutosave.settings}
+                speechVoices={speechVoices}
+                onChange={settingsAutosave.save}
+              />
+            }
+            personalContext={
+              <PersonalContextSection
+                personalContext={personalContext}
+                onChange={setPersonalContext}
+                onSave={savePersonalContext}
+              />
+            }
           />
           <DialogFooter>
             <DialogClose asChild>
@@ -102,6 +185,39 @@ export function SettingsDialog({
         </DialogContent>
       )}
     </Dialog>
+  );
+}
+
+function SettingsDialogBody({
+  isPersonalContextAvailable,
+  activeSection,
+  onSectionChange,
+  activeNavigationItemRef,
+  general,
+  personalContext,
+}: {
+  isPersonalContextAvailable: boolean;
+  activeSection: SettingsSection;
+  onSectionChange: (section: SettingsSection) => void;
+  activeNavigationItemRef: React.Ref<HTMLButtonElement>;
+  general: React.ReactNode;
+  personalContext: React.ReactNode;
+}) {
+  if (!isPersonalContextAvailable) {
+    return general;
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-6 sm:flex-row sm:gap-8">
+      <SettingsNavigation
+        activeSection={activeSection}
+        onSectionChange={onSectionChange}
+        activeItemRef={activeNavigationItemRef}
+      />
+      <div className="min-w-0 flex-1 overflow-y-auto">
+        {activeSection === 'general' ? general : personalContext}
+      </div>
+    </div>
   );
 }
 

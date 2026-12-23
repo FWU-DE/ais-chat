@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   setSettings: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
+  featureToggles: { isPersonalContextEnabled: true } as Record<string, boolean>,
   settings: {} as UserSettings,
   speechVoices: [] as SpeechVoice[],
 }));
@@ -40,11 +41,17 @@ vi.mock('@/components/common/toast', () => ({
   useToast: () => ({ success: mocks.toastSuccess, error: mocks.toastError }),
 }));
 
+// The database toggle must not decide the dialog; only the session value from the provider does.
+vi.mock('@/components/providers/federal-state-provider', () => ({
+  useFederalState: () => ({ featureToggles: { isPersonalContextEnabled: true } }),
+}));
+
 vi.mock('@/components/providers/user-settings-provider', () => ({
   useUserSettings: () => ({
     settings: mocks.settings,
     setSettings: mocks.setSettings,
     speechVoices: mocks.speechVoices,
+    isPersonalContextEnabled: mocks.featureToggles.isPersonalContextEnabled === true,
   }),
 }));
 
@@ -86,8 +93,25 @@ function getByTestId(testId: string) {
   return element as HTMLElement;
 }
 
-function clickSpeechOnlySwitch() {
-  act(() => getByTestId('settings-speech-only-switch').click());
+function openPersonalContextSection() {
+  act(() => getByTestId('settings-navigation-personal-context').click());
+}
+
+function typeContent(value: string) {
+  const textarea = getByTestId('settings-personal-context-input') as HTMLTextAreaElement;
+  const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+  act(() => {
+    setValue.call(textarea, value);
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+function blurContent() {
+  act(() => {
+    getByTestId('settings-personal-context-input').dispatchEvent(
+      new FocusEvent('focusout', { bubbles: true }),
+    );
+  });
 }
 
 async function closeDialog() {
@@ -120,12 +144,12 @@ function mockSaveFails() {
   });
 }
 
-describe('SettingsDialog autosave', () => {
+describe('SettingsDialog general settings', () => {
   let unmount: (() => void) | undefined;
 
   beforeEach(() => {
     vi.resetAllMocks();
-    mocks.settings = { defaultSpeechVoice: 'voice-1' };
+    mocks.settings = { personalContext: { isEnabled: true, content: 'Mathe' } };
     mocks.speechVoices = [{ name: 'voice-1', displayName: 'Stimme 1' } as SpeechVoice];
     mockSaveSucceeds();
   });
@@ -136,33 +160,79 @@ describe('SettingsDialog autosave', () => {
     document.body.innerHTML = '';
   });
 
-  it('saves a changed setting without closing the dialog and updates the provider', async () => {
+  it('saves a changed setting without closing the dialog, together with the personal context', async () => {
+    mocks.featureToggles = { isPersonalContextEnabled: true };
     const dialog = renderDialog();
     unmount = dialog.unmount;
 
-    clickSpeechOnlySwitch();
+    act(() => getByTestId('settings-speech-only-switch').click());
     await flushPromises();
 
     expect(mocks.updateUserSettingsAction).toHaveBeenCalledWith({
-      settings: { defaultSpeechVoice: 'voice-1', defaultIsSpeechOnly: true },
+      settings: {
+        defaultIsSpeechOnly: true,
+        personalContext: { isEnabled: true, content: 'Mathe' },
+      },
     });
-    expect(mocks.setSettings).toHaveBeenCalledWith({
-      defaultSpeechVoice: 'voice-1',
-      defaultIsSpeechOnly: true,
-    });
+    expect(mocks.setSettings).toHaveBeenCalled();
     expect(dialog.onOpenChange).not.toHaveBeenCalled();
   });
 
-  it('shows one save status in the dialog header', () => {
+  it('does not send the personal context when the feature toggle is off', async () => {
+    mocks.featureToggles = {};
+    ({ unmount } = renderDialog());
+
+    act(() => getByTestId('settings-speech-only-switch').click());
+    await flushPromises();
+
+    expect(mocks.updateUserSettingsAction).toHaveBeenCalledWith({
+      settings: { defaultIsSpeechOnly: true },
+    });
+  });
+
+  it.each([true, false])('shows one save status when the feature toggle is %s', (isEnabled) => {
+    mocks.featureToggles = { isPersonalContextEnabled: isEnabled };
     ({ unmount } = renderDialog());
 
     expect(document.querySelectorAll('[data-testid="autosave-saved"]')).toHaveLength(1);
+    if (isEnabled) {
+      openPersonalContextSection();
+      expect(document.querySelectorAll('[data-testid="autosave-saved"]')).toHaveLength(1);
+    }
+  });
+
+  it('does not send the empty default personal context when none was loaded', async () => {
+    mocks.featureToggles = { isPersonalContextEnabled: true };
+    mocks.settings = {};
+    ({ unmount } = renderDialog());
+
+    act(() => getByTestId('settings-speech-only-switch').click());
+    await flushPromises();
+
+    expect(mocks.updateUserSettingsAction).toHaveBeenCalledWith({
+      settings: { defaultIsSpeechOnly: true },
+    });
+  });
+
+  it('sends the personal context once it was changed, also when none was loaded', async () => {
+    mocks.featureToggles = { isPersonalContextEnabled: true };
+    mocks.settings = {};
+    ({ unmount } = renderDialog());
+    openPersonalContextSection();
+
+    act(() => getByTestId('settings-personal-context-switch').click());
+    await flushPromises();
+
+    expect(mocks.updateUserSettingsAction).toHaveBeenCalledWith({
+      settings: { personalContext: { isEnabled: true, content: '' } },
+    });
   });
 
   it('shows no toast when the dialog closes after everything was saved', async () => {
+    mocks.featureToggles = { isPersonalContextEnabled: true };
     ({ unmount } = renderDialog());
 
-    clickSpeechOnlySwitch();
+    act(() => getByTestId('settings-speech-only-switch').click());
     await flushPromises();
     await closeDialog();
 
@@ -170,16 +240,144 @@ describe('SettingsDialog autosave', () => {
     expect(mocks.toastSuccess).not.toHaveBeenCalled();
     expect(mocks.toastError).not.toHaveBeenCalled();
   });
+});
 
-  it('keeps the change and does not update the provider when saving fails', async () => {
-    mockSaveFails();
+describe('SettingsDialog personal context', () => {
+  let unmount: (() => void) | undefined;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.featureToggles = { isPersonalContextEnabled: true };
+    mocks.settings = {};
+    mocks.speechVoices = [];
+    mockSaveSucceeds();
+  });
+
+  afterEach(() => {
+    unmount?.();
+    unmount = undefined;
+    document.body.innerHTML = '';
+  });
+
+  it('focuses the active navigation entry "Allgemein" when the dialog opens', async () => {
     ({ unmount } = renderDialog());
-
-    clickSpeechOnlySwitch();
     await flushPromises();
 
-    expect(getByTestId('settings-speech-only-switch').getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(getByTestId('settings-navigation-general'));
+  });
+
+  it('keeps the dialog height when switching sections', () => {
+    ({ unmount } = renderDialog());
+    const dialog = document.querySelector('[role="dialog"]')!;
+    const heightClass = [...dialog.classList].find((name) => name.startsWith('h-['));
+
+    openPersonalContextSection();
+
+    expect(heightClass).toBe('h-[min(48rem,85vh)]');
+    expect(document.querySelector('[role="dialog"]')!.classList).toContain(heightClass);
+  });
+
+  it('hides the navigation and the section when the feature toggle is off', () => {
+    mocks.featureToggles = {};
+    ({ unmount } = renderDialog());
+
+    expect(document.querySelector('[data-testid="settings-navigation-personal-context"]')).toBe(
+      null,
+    );
+    expect(document.querySelector('[data-testid="settings-personal-context-input"]')).toBe(null);
+  });
+
+  it('shows the toggle off and the placeholder for a teacher without a personal context', () => {
+    ({ unmount } = renderDialog());
+    openPersonalContextSection();
+
+    const toggle = getByTestId('settings-personal-context-switch');
+    const textarea = getByTestId('settings-personal-context-input') as HTMLTextAreaElement;
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(textarea.value).toBe('');
+    expect(textarea.placeholder).toBe('placeholder');
+    expect(textarea.maxLength).toBe(20_000);
+  });
+
+  it('saves the whole personal context when the toggle changes, without closing the dialog', async () => {
+    mocks.settings = { personalContext: { isEnabled: false, content: 'Mathe' } };
+    const dialog = renderDialog();
+    unmount = dialog.unmount;
+    openPersonalContextSection();
+
+    act(() => getByTestId('settings-personal-context-switch').click());
+    await flushPromises();
+
+    expect(mocks.updateUserSettingsAction).toHaveBeenCalledWith({
+      settings: { personalContext: { isEnabled: true, content: 'Mathe' } },
+    });
+    expect(mocks.setSettings).toHaveBeenCalledWith({
+      personalContext: { isEnabled: true, content: 'Mathe' },
+    });
+    expect(dialog.onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('saves the text when the field loses focus', async () => {
+    ({ unmount } = renderDialog());
+    openPersonalContextSection();
+
+    typeContent('Ich unterrichte Englisch.');
+    blurContent();
+    await flushPromises();
+
+    expect(mocks.updateUserSettingsAction).toHaveBeenCalledWith({
+      settings: { personalContext: { isEnabled: false, content: 'Ich unterrichte Englisch.' } },
+    });
+  });
+
+  it('does not save while typing, only when the field loses focus', async () => {
+    vi.useFakeTimers();
+    try {
+      ({ unmount } = renderDialog());
+      openPersonalContextSection();
+
+      typeContent('Ich unterrichte Physik.');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(mocks.updateUserSettingsAction).not.toHaveBeenCalled();
+
+      blurContent();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(mocks.updateUserSettingsAction).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the text and shows the save error when saving fails', async () => {
+    mockSaveFails();
+    ({ unmount } = renderDialog());
+    openPersonalContextSection();
+
+    typeContent('Klasse 8');
+    blurContent();
+    await flushPromises();
+
+    expect((getByTestId('settings-personal-context-input') as HTMLTextAreaElement).value).toBe(
+      'Klasse 8',
+    );
     expect(mocks.setSettings).not.toHaveBeenCalled();
+  });
+
+  it('saves unsaved changes when the dialog closes', async () => {
+    ({ unmount } = renderDialog());
+    openPersonalContextSection();
+
+    typeContent('Klasse 7');
+    await closeDialog();
+
+    expect(mocks.updateUserSettingsAction).toHaveBeenCalledWith({
+      settings: { personalContext: { isEnabled: false, content: 'Klasse 7' } },
+    });
+    expect(mocks.toastError).not.toHaveBeenCalled();
   });
 
   it('does not show the error of an earlier save after reopening the dialog', async () => {
@@ -188,10 +386,12 @@ describe('SettingsDialog autosave', () => {
       mockSaveFails();
       const dialog = renderDialog();
       unmount = dialog.unmount;
+      openPersonalContextSection();
       // The save status shows each state for a minimum time.
       const waitForStatus = () => act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
 
-      clickSpeechOnlySwitch();
+      typeContent('Klasse 9');
+      blurContent();
       // Saving, then the error: each status stays visible for a minimum time.
       await waitForStatus();
       await waitForStatus();
@@ -212,8 +412,9 @@ describe('SettingsDialog autosave', () => {
     mockSaveFails();
     const dialog = renderDialog();
     unmount = dialog.unmount;
+    openPersonalContextSection();
 
-    clickSpeechOnlySwitch();
+    typeContent('Klasse 7');
     await closeDialog();
 
     expect(dialog.onOpenChange).toHaveBeenCalledWith(false);

@@ -61,6 +61,9 @@ sequenceDiagram
     App->>App: Ingest attached weblinks (if not yet ingested)
     App->>DB: Load chat history
     App->>LLM: Safety check of user input
+    opt General chat
+        App->>DB: Load personal context
+    end
     loop Agent loop
         App->>LLM: Request completion with available tools
         LLM-->>App: Stream text or tool calls
@@ -75,6 +78,7 @@ sequenceDiagram
 ```
 
 - **Budget:** the request is rejected if the user's monthly budget is used up.
+- **Personal context:** in the general chat, the teacher's personal context is loaded for every message and added to the system prompt if the feature toggle and the context toggle are on. It is never used in custom chats or shared chats.
 - **Model fallback:** if the selected model is unavailable, a configured fallback model is used.
 - **Agent loop limits:** the number of iterations and tool calls per iteration is limited. In the last iteration, tools are disabled to force a final answer.
 - **Costs:** the costs of each model call and tool call are stored per user and conversation.

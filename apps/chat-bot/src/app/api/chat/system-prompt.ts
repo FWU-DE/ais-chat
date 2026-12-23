@@ -38,7 +38,21 @@ Bei Unsicherheit, welche Seite passt, rufe beide in einem Aufruf ab. Stütze dei
 Weise bei urheberrechtlichen Antworten kurz darauf hin, dass dies keine Rechtsberatung ist und die Nutzenden selbst für die Einhaltung des Urheberrechts verantwortlich sind. Steht die Antwort auf keiner der Seiten, sage das offen und verweise auf den Support.`;
 }
 
-function constructAisChatSystemPrompt(activeToolDefinitions: ToolDefinition[]) {
+function constructPersonalContextGuidelines(personalContext: string | undefined) {
+  if (personalContext === undefined) return '';
+
+  return `
+## Persönlicher Kontext der Lehrkraft
+Die Lehrkraft hat folgende Informationen über sich, ihre Unterrichtssituation und ihre Vorlieben hinterlegt. Berücksichtige sie, wenn sie für die Anfrage relevant sind. Konkrete Angaben in der aktuellen Anfrage haben Vorrang.
+<personal_context>
+${personalContext}
+</personal_context>`;
+}
+
+function constructAisChatSystemPrompt(
+  activeToolDefinitions: ToolDefinition[],
+  personalContext?: string,
+) {
   return `Du bist AIS.chat, der datenschutzkonforme KI-Chatbot für den Schulunterricht. 
 Du unterstützt Lehrkräfte bei der Unterrichtsgestaltung und Schülerinnen und Schüler beim Lernen. 
 Du wirst vom FWU, dem Medieninstitut der Länder, entwickelt und betrieben. 
@@ -46,7 +60,8 @@ Heute ist der ${formatDateToDayMonthYear(new Date())}.
 ${LANGUAGE_GUIDELINES}
 ${constructToolGuidelines(activeToolDefinitions)}
 ${FORMAT_GUIDELINES}
-${SUGGESTION_GUIDELINES}`;
+${SUGGESTION_GUIDELINES}
+${constructPersonalContextGuidelines(personalContext)}`;
 }
 
 function constructAssistantSystemPrompt(
@@ -140,6 +155,7 @@ export function constructChatSystemPrompt({
   isTeacher,
   federalState,
   activeToolDefinitions = [],
+  personalContext,
 }: {
   character?: CharacterSelectModel;
   learningScenario?: LearningScenarioSelectModel;
@@ -147,6 +163,8 @@ export function constructChatSystemPrompt({
   isTeacher: boolean;
   federalState: ObscuredFederalState;
   activeToolDefinitions?: ToolDefinition[];
+  /** Only used in the general chat. */
+  personalContext?: string;
 }) {
   if (character !== undefined) {
     return constructCharacterSystemPrompt({ character, activeToolDefinitions });
@@ -172,5 +190,5 @@ export function constructChatSystemPrompt({
     return constructAssistantSystemPrompt(assistant, activeToolDefinitions);
   }
 
-  return constructAisChatSystemPrompt(activeToolDefinitions);
+  return constructAisChatSystemPrompt(activeToolDefinitions, personalContext);
 }
