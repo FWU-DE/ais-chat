@@ -45,11 +45,13 @@ type StartResult =
 
 async function requestSyncService(path: string, body?: string) {
   const { bifrostSyncUrl } = env;
-  if (!bifrostSyncUrl) return null;
+  if (!bifrostSyncUrl) return undefined;
+
+  // Credential failures happen before sending: this request cannot have started a sync.
+  const bifrostSyncToken = await readBifrostSyncToken().catch(() => undefined);
+  if (!bifrostSyncToken) return undefined;
 
   try {
-    const bifrostSyncToken = await readBifrostSyncToken();
-    if (!bifrostSyncToken) return null;
     return await fetch(new URL(path, bifrostSyncUrl), {
       method: body === undefined ? 'GET' : 'POST',
       headers: {
@@ -132,6 +134,7 @@ export async function startBifrostSync(
 
   const request: SyncRequest = { providers, restartedAfterRunId: confirmation.restartedAfterRunId };
   const response = await requestSyncService('/v1/syncs', JSON.stringify(request));
+  if (response === undefined) return { kind: 'unavailable' };
   switch (response?.status) {
     case 202:
       return { kind: 'started' };
