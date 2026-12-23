@@ -85,6 +85,34 @@ sequenceDiagram
 
 Code: `sendChatMessage` in `apps/chat-bot/src/app/api/chat/chat-service.ts`, `runAgentLoop` in `packages/ai-core/src/chat/agent-loop.ts`
 
+## Personal Context Generation
+
+A teacher generates a suggestion for the personal context in the settings dialog.
+
+```mermaid
+sequenceDiagram
+    actor Teacher
+    participant App as AIS.chat
+    participant DB as App DB
+    participant LLM as Strong auxiliary model
+
+    Teacher->>App: Kontext generieren (current text)
+    App->>DB: Check budget
+    App->>DB: Load own messages of general and assistant chats started in the last 90 days
+    App->>LLM: Generate suggestion (current text, chats, 20,000 character limit)
+    opt Suggestion too long
+        App->>LLM: Shorten once
+    end
+    App-->>Teacher: Suggestion
+    Teacher->>App: Autosave suggestion (only if the dialog is still open)
+    App->>DB: Save personal context
+```
+
+- **Not saved by the server:** the generation only returns the suggestion; closing the dialog during generation drops it.
+- **Costs:** billed to the federal state's API key, not counted in the teacher's budget.
+
+Code: `generatePersonalContext` in `packages/shared/src/personal-context/personal-context-generation-service.ts`. See [personal-context.md](concepts/personal-context.md).
+
 ## Shared Chat
 
 Students use learning scenarios and characters shared by a teacher via invite code. They do not log in. The browser generates an anonymous session ID that is kept in the session storage.

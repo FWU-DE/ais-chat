@@ -153,6 +153,11 @@ export type TextResponse = {
   provider?: string;
   /** The real upstream model name that served the request (e.g. as reported by Bifrost). */
   modelName?: string;
+  /**
+   * `true` if the model stopped before finishing, e.g. at its output token limit, so `text` can be
+   * cut off. Only set by providers that report it (currently Bifrost); `undefined` means unknown.
+   */
+  isIncomplete?: boolean;
 };
 
 /**

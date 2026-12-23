@@ -16,6 +16,7 @@ globalThis.ResizeObserver ??= class {
 
 const mocks = vi.hoisted(() => ({
   updateUserSettingsAction: vi.fn(),
+  generatePersonalContextAction: vi.fn(),
   setSettings: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock('next-intl', () => {
 
 vi.mock('@/app/(authed)/(chat-bot)/actions', () => ({
   updateUserSettingsAction: mocks.updateUserSettingsAction,
+  generatePersonalContextAction: mocks.generatePersonalContextAction,
 }));
 
 vi.mock('@/components/custom-chat/speech/speech-voice-preview-button', () => ({
@@ -56,6 +58,18 @@ vi.mock('@/components/providers/user-settings-provider', () => ({
 }));
 
 import { SettingsDialog } from './settings-dialog';
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((promiseResolve) => {
+    resolve = promiseResolve;
+  });
+  return { promise, resolve };
+}
+
+function clickGenerate() {
+  act(() => getByTestId('settings-personal-context-generate').click());
+}
 
 function renderDialog() {
   const container = document.createElement('div');
@@ -419,5 +433,126 @@ describe('SettingsDialog personal context', () => {
 
     expect(dialog.onOpenChange).toHaveBeenCalledWith(false);
     expect(mocks.toastError).toHaveBeenCalledWith('toasts.save-error');
+  });
+});
+
+describe('SettingsDialog context generation', () => {
+  let unmount: (() => void) | undefined;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.featureToggles = { isPersonalContextEnabled: true };
+    mocks.settings = { personalContext: { isEnabled: false, content: '- Mathe' } };
+    mocks.speechVoices = [];
+    mockSaveSucceeds();
+  });
+
+  afterEach(() => {
+    unmount?.();
+    unmount = undefined;
+    document.body.innerHTML = '';
+  });
+
+  it('shows the loading state and disables the field while generating', async () => {
+    const generation = deferred<unknown>();
+    mocks.generatePersonalContextAction.mockReturnValue(generation.promise);
+    ({ unmount } = renderDialog());
+    openPersonalContextSection();
+
+    clickGenerate();
+
+    const button = getByTestId('settings-personal-context-generate') as HTMLButtonElement;
+    const textarea = getByTestId('settings-personal-context-input') as HTMLTextAreaElement;
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(textarea.disabled).toBe(true);
+    expect(mocks.generatePersonalContextAction).toHaveBeenCalledWith({ content: '- Mathe' });
+
+    await act(async () => {
+      generation.resolve({ success: true, value: '- Mathe\n- Klasse 8' });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(button.disabled).toBe(false);
+    expect(textarea.disabled).toBe(false);
+  });
+
+  it('replaces the text, saves it without changing the toggle and shows the success toast', async () => {
+    mocks.generatePersonalContextAction.mockResolvedValue({
+      success: true,
+      value: '- Ich unterrichte Mathe',
+    });
+    ({ unmount } = renderDialog());
+    openPersonalContextSection();
+
+    clickGenerate();
+    await flushPromises();
+
+    expect((getByTestId('settings-personal-context-input') as HTMLTextAreaElement).value).toBe(
+      '- Ich unterrichte Mathe',
+    );
+    expect(mocks.updateUserSettingsAction).toHaveBeenCalledWith({
+      settings: { personalContext: { isEnabled: false, content: '- Ich unterrichte Mathe' } },
+    });
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('personal-context.generate-success');
+  });
+
+  it.each([
+    ['PersonalContextNoSourceError', 'personal-context.generate-no-chats'],
+    ['TokenPointsExceededError', 'rate-limit-error'],
+    ['PersonalContextTooLongError', 'generic-error'],
+    ['UnexpectedError', 'generic-error'],
+  ])('keeps the text and shows the toast for %s', async (name, expectedToast) => {
+    mocks.generatePersonalContextAction.mockResolvedValue({
+      success: false,
+      error: { name, message: 'failed', statusCode: 500 },
+    });
+    ({ unmount } = renderDialog());
+    openPersonalContextSection();
+
+    clickGenerate();
+    await flushPromises();
+
+    expect((getByTestId('settings-personal-context-input') as HTMLTextAreaElement).value).toBe(
+      '- Mathe',
+    );
+    expect(mocks.updateUserSettingsAction).not.toHaveBeenCalled();
+    expect(mocks.toastError).toHaveBeenCalledWith(expectedToast);
+    expect((getByTestId('settings-personal-context-generate') as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+
+  it('does not save a result that arrives after the dialog was unmounted', async () => {
+    const generation = deferred<unknown>();
+    mocks.generatePersonalContextAction.mockReturnValue(generation.promise);
+    const dialog = renderDialog();
+    openPersonalContextSection();
+
+    clickGenerate();
+    dialog.unmount();
+    await act(async () => {
+      generation.resolve({ success: true, value: '- Zu spät' });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(mocks.updateUserSettingsAction).not.toHaveBeenCalled();
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it('does not save a result that arrives after the dialog was closed', async () => {
+    const generation = deferred<unknown>();
+    mocks.generatePersonalContextAction.mockReturnValue(generation.promise);
+    ({ unmount } = renderDialog());
+    openPersonalContextSection();
+
+    clickGenerate();
+    await closeDialog();
+    await act(async () => {
+      generation.resolve({ success: true, value: '- Zu spät' });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(mocks.updateUserSettingsAction).not.toHaveBeenCalled();
+    expect(mocks.toastSuccess).not.toHaveBeenCalledWith('personal-context.generate-success');
   });
 });

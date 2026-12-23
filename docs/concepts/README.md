@@ -28,6 +28,7 @@ pattern applies to more than one feature.
 | [popularity.md](popularity.md) | Changing how assistants, characters and learning scenarios are ranked by popularity |
 | [content-suspension.md](content-suspension.md) | Changing how users report shared content or how admins suspend it |
 | [code-block-download.md](code-block-download.md) | Changing how code blocks are downloaded as files (file name resolution, extension lookup, name sanitizing) |
+| [personal-context.md](personal-context.md) | Changing the personal context in the settings, its use in the general chat or its generation from recent chats |
 
 ## UI
 
