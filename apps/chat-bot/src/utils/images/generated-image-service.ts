@@ -8,7 +8,11 @@ import type { ImageAspectRatioPreset } from '@shared/utils/chat';
 
 import { getImageContentType } from '@/utils/files/image-data';
 
-import { fetchInputImages, validateInputFiles } from './image-generation-input-files';
+import {
+  fetchInputImages,
+  type ImageInputOwner,
+  validateInputFiles,
+} from './image-generation-input-files';
 
 export type ImageGenerationModel = Pick<
   LlmModel,
@@ -19,17 +23,16 @@ export async function prepareImageGenerationOptions({
   model,
   aspectRatio,
   inputFileIds,
-  userId,
+  ...owner
 }: {
   model: ImageGenerationModel;
   aspectRatio: ImageAspectRatioPreset;
   inputFileIds: string[];
-  userId: string;
-}) {
+} & ImageInputOwner) {
   validateInputFiles({ model, inputFileIds });
   return {
     size: model.imageGenerationConfig?.aspectRatio?.[aspectRatio] ?? 'auto',
-    inputImages: await fetchInputImages({ inputFileIds, userId }),
+    inputImages: await fetchInputImages({ inputFileIds, ...owner }),
   };
 }
 
@@ -49,7 +52,7 @@ export async function generateAndStoreImage({
   options: ImageGenerationRequestOptions;
   safetyModelName?: string;
   reportUsage: (usage: ModelUsage) => void | Promise<void>;
-  userId: string;
+  userId: string | null;
   metadata?: FileMetadata;
 }) {
   const image = await generateImageWithBilling(modelId, prompt, apiKeyId, options, safetyModelName);

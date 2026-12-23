@@ -6,6 +6,7 @@ import { Button } from '@ui/components/button';
 import { useTranslations } from 'next-intl';
 import React from 'react';
 
+import { useChatImageLabels } from '@/components/chat/chat-image-labels';
 import type { ConversationDownloadFile } from '@/components/chat/conversation-download-context';
 import { useToast } from '@/components/common/toast';
 import Spinner from '@/components/icons/spinner';
@@ -24,7 +25,7 @@ type DownloadConversationButtonProps = {
   exercise?: ConversationExportExercise;
   showText?: boolean;
   fileMapping: ReadonlyMap<string, ConversationDownloadFile[]>;
-  imageUrl: (file: ConversationDownloadFile) => string;
+  imageUrl: (fileId: string) => string;
 };
 
 type DownloadSharedConversationParams = {
@@ -33,7 +34,8 @@ type DownloadSharedConversationParams = {
   characterName?: string;
   exercise?: ConversationExportExercise;
   fileMapping: ReadonlyMap<string, ConversationDownloadFile[]>;
-  imageUrl: (file: ConversationDownloadFile) => string;
+  imageUrl: (fileId: string) => string;
+  hiddenBadgeFileIds: ReadonlySet<string>;
 };
 
 export async function fetchSharedConversationDownload({
@@ -43,6 +45,7 @@ export async function fetchSharedConversationDownload({
   exercise,
   fileMapping,
   imageUrl,
+  hiddenBadgeFileIds,
 }: DownloadSharedConversationParams) {
   const currentDate = formatDateToDayMonthYear(new Date());
   const fileName =
@@ -56,6 +59,7 @@ export async function fetchSharedConversationDownload({
       messages: conversationMessages,
       fileMapping,
       imageUrl,
+      hiddenBadgeFileIds,
       createdAt: new Date().toISOString(),
       modelName: 'AIS.chat',
       conversationTitle: sharedConversationName ?? characterName,
@@ -79,6 +83,7 @@ export default function DownloadSharedConversationButton({
   const [isLoading, setIsLoading] = React.useState(false);
   const isMountedRef = React.useRef(true);
   const toast = useToast();
+  const { hiddenBadgeFileIds } = useChatImageLabels();
   const tCommon = useTranslations('common');
 
   React.useEffect(() => {
@@ -107,6 +112,7 @@ export default function DownloadSharedConversationButton({
         exercise,
         fileMapping,
         imageUrl,
+        hiddenBadgeFileIds,
       });
 
       downloadFileFromBlob(blob, fileName);

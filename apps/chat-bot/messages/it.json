@@ -3,6 +3,7 @@
     "open-image-fullscreen": "Apri immagine a schermo intero",
     "image-fullscreen": "Immagine a schermo intero",
     "image-load-error": "Impossibile caricare l’immagine",
+    "generated-image-alt": "Immagine generata",
     "close": "Chiudi",
     "delete": "Cancella",
     "cancel": "Annulla",
@@ -40,7 +41,8 @@
     "copy-image-error": "Impossibile copiare l’immagine",
     "download-image-error": "Impossibile scaricare l’immagine",
     "copy-image-tooltip": "Copia immagine",
-    "download-image-tooltip": "Scarica immagine"
+    "download-image-tooltip": "Scarica immagine",
+    "ai-badge-toggle-label": "Etichetta IA"
   },
   "characters": {
     "shared": {
@@ -105,7 +107,8 @@
       "mundo_search": "Ricerca in Mundo",
       "math_calculate": "Calcolo eseguito",
       "create_plot": "Grafico creato",
-      "generate_document": "File creato"
+      "generate_document": "File creato",
+      "generate_image": "Immagine generata"
     }
   }
 }

@@ -3,6 +3,7 @@
     "open-image-fullscreen": "فتح الصورة بملء الشاشة",
     "image-fullscreen": "الصورة بملء الشاشة",
     "image-load-error": "تعذّر تحميل الصورة",
+    "generated-image-alt": "صورة مولّدة",
     "close": "إغلاق",
     "delete": "حذف",
     "cancel": "إلغاء",
@@ -40,7 +41,8 @@
     "copy-image-error": "تعذّر نسخ الصورة",
     "download-image-error": "تعذّر تنزيل الصورة",
     "copy-image-tooltip": "نسخ الصورة",
-    "download-image-tooltip": "تنزيل الصورة"
+    "download-image-tooltip": "تنزيل الصورة",
+    "ai-badge-toggle-label": "علامة الذكاء الاصطناعي"
   },
   "characters": {
     "shared": {
@@ -105,7 +107,8 @@
       "mundo_search": "البحث في Mundo",
       "math_calculate": "تم إجراء الحساب",
       "create_plot": "تم إنشاء الرسم البياني",
-      "generate_document": "تم إنشاء الملف"
+      "generate_document": "تم إنشاء الملف",
+      "generate_image": "تم توليد الصورة"
     }
   }
 }

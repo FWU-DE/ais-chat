@@ -14,6 +14,15 @@ remain or whether generation is disabled or exhausted. Only conversations with i
 The tool reserves one slot atomically before calling the provider. A failed call releases the slot.
 A billed image counts even if storage fails or the user later regenerates the reply.
 
+In an invite chat, starting a new conversation resets the allowance. Reloading or regenerating a
+reply keeps the counter. The sharing teacher pays through the existing shared chat budget.
+Each turn uses the current settings of the character or learning scenario, even when a different
+teacher created the material.
+Files belong to the anonymous conversation. The tool links the file before streaming the result so
+the preview works immediately. Saving the assistant reply adds the message link for history and edits.
+Regenerating a reply removes that link immediately. The regular cleanup job deletes unlinked
+files from the database and storage once the files are at least a day old.
+
 ## From tool call to answer
 
 1. The model gets one attempt per reply and can select up to four images from this conversation by file ID.
@@ -22,6 +31,8 @@ A billed image counts even if storage fails or the user later regenerates the re
    usage even if saving the reply or linking the file fails.
 3. The tool returns `{ fileId }`. Chat links that file to the assistant message and shows the tool result
    in AI activity. The model places the image using `![description](attachment://<fileId>)`.
+   If the follow-up is empty or interrupted, chat appends the image to the streamed and saved
+   reply unless the model already included it.
 4. A reply can show several uploads and generated images from the conversation, even without a new
    tool call. Chat resolves only image IDs linked to current messages, including live tool results.
    Generated images show an AI marker by default. Uploads and stored originals stay unmarked.
