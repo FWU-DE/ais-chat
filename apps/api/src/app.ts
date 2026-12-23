@@ -7,6 +7,7 @@ import fastifyGracefulShutdown from 'fastify-graceful-shutdown';
 import { initSwagger } from '@/swagger';
 
 import { constructHandlers } from './handlers';
+import { registerOpenAIErrorFormat } from './openai-format';
 
 async function buildApp(opts?: FastifyHttpOptions<http.Server>) {
   const app = fastify({ trustProxy: true, ...opts });
@@ -29,6 +30,8 @@ async function buildApp(opts?: FastifyHttpOptions<http.Server>) {
   app.setValidatorCompiler(() => {
     return () => true;
   });
+
+  registerOpenAIErrorFormat(app);
 
   // swagger needs to be initialized before route handlers are registered
   await initSwagger(app);
