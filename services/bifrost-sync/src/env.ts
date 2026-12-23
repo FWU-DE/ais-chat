@@ -12,7 +12,12 @@ export const env = createEnv({
   server: {
     mode: z.enum(['kubernetes', 'local']).default(inCluster ? 'kubernetes' : 'local'),
     bifrostAdminUrl: z.url().optional(),
-    bifrostSyncToken: z.string().min(16),
+    bifrostSyncAuthMode: z.enum(['static', 'token-review']).default('static'),
+    bifrostSyncToken: z.string().min(16).optional(),
+    adminServiceAccount: z
+      .string()
+      .regex(/^system:serviceaccount:[a-z0-9-]+:[a-z0-9.-]+$/)
+      .optional(),
     bifrostAdminUsername: z.string(),
     bifrostAdminPassword: z.string(),
     namespace: z.string().optional(),
@@ -25,10 +30,37 @@ export const env = createEnv({
     host: z.string().default('0.0.0.0'),
     port: z.coerce.number().int().default(8080),
   },
+  createFinalSchema: (shape) =>
+    z.object(shape).superRefine((value, ctx) => {
+      if (value.bifrostSyncAuthMode === 'static' && !value.bifrostSyncToken) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['bifrostSyncToken'],
+          message: 'Static authentication requires BIFROST_SYNC_TOKEN',
+        });
+      }
+      if (value.bifrostSyncAuthMode === 'token-review') {
+        if (value.mode !== 'kubernetes') {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['mode'],
+            message: 'TokenReview requires Kubernetes mode',
+          });
+        }
+        if (!value.adminServiceAccount)
+          ctx.addIssue({
+            code: 'custom',
+            path: ['adminServiceAccount'],
+            message: 'TokenReview requires the exact admin service account',
+          });
+      }
+    }),
   runtimeEnv: {
     mode: process.env.SYNC_MODE,
     bifrostAdminUrl: process.env.BIFROST_ADMIN_URL,
     bifrostSyncToken: process.env.BIFROST_SYNC_TOKEN,
+    bifrostSyncAuthMode: process.env.BIFROST_SYNC_AUTH_MODE,
+    adminServiceAccount: process.env.BIFROST_SYNC_ADMIN_SERVICE_ACCOUNT,
     bifrostAdminUsername: process.env.BIFROST_ADMIN_USERNAME,
     bifrostAdminPassword: process.env.BIFROST_ADMIN_PASSWORD,
     namespace: process.env.NAMESPACE,

@@ -11,6 +11,8 @@ import { cache } from 'react';
 
 import { env } from '@/consts/env';
 
+import { readBifrostSyncToken } from './bifrost-sync-token';
+
 type LastRun = NonNullable<SyncStatus['lastRun']>;
 
 export type BifrostSyncStatus = {
@@ -42,10 +44,12 @@ type StartResult =
     };
 
 async function requestSyncService(path: string, body?: string) {
-  const { bifrostSyncUrl, bifrostSyncToken } = env;
-  if (!bifrostSyncUrl || !bifrostSyncToken) return null;
+  const { bifrostSyncUrl } = env;
+  if (!bifrostSyncUrl) return null;
 
   try {
+    const bifrostSyncToken = await readBifrostSyncToken();
+    if (!bifrostSyncToken) return null;
     return await fetch(new URL(path, bifrostSyncUrl), {
       method: body === undefined ? 'GET' : 'POST',
       headers: {

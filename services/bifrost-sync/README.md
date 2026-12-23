@@ -18,7 +18,7 @@ On SIGTERM or SIGINT, the service closes the HTTP server and waits for the activ
 
 ## API
 
-Calls except `/healthz` require `Authorization: Bearer <BIFROST_SYNC_TOKEN>`. Bodies contain clear-text provider keys and are not logged.
+Calls except `/healthz` require a bearer token authenticated by the selected mode. Bodies contain clear-text provider keys and are not logged.
 
 - `POST /v1/syncs`: `{ providers, restartedAfterRunId? }`. Returns `202 { runId }`, `200 { unchanged: true }`, `409` for unmet preconditions or `422` for invalid data. If the previous rollout failed, `409` includes `rolloutFailureRunId`; send it as `restartedAfterRunId` only after manually restarting Bifrost and waiting for the rollout. An empty list removes all providers from Bifrost; the admin app requires confirmation before sending one.
 - `GET /v1/status`: `phase`, `run`, `lastRun`, `lastSyncedHash`. The **Bifrost-Synchronisierung** page uses this status to show progress and compare the desired configuration with the last successful sync. The admin server keeps the hash out of the browser.
@@ -30,6 +30,18 @@ The service hashes the complete desired config, including credentials, so key ro
 The service and the admin app share the request and status contract via `@ais-chat/api-database/bifrost-provider-sync/contract`.
 
 ## Kubernetes
+
+### TokenReview authentication
+
+Set `BIFROST_SYNC_AUTH_MODE=token-review` and `BIFROST_SYNC_ADMIN_SERVICE_ACCOUNT=system:serviceaccount:<namespace>:<name>`. The Kubernetes SDK reviews the caller token with audience `bifrost-sync`; the service checks the authenticated identity and returned audience without a static-token fallback. Invalid callers receive `401`; review failures receive `503` without upstream details. Static mode remains the default until deployments switch.
+
+The sync service uses its own in-cluster credentials for TokenReview. Bind a ClusterRole granting `create` on `tokenreviews` in API group `authentication.k8s.io` to its ServiceAccount; this permission is cluster-scoped and separate from the Bifrost namespace rollout permissions. Allow service egress to the Kubernetes API.
+
+Project a token with `audience: bifrost-sync` into the admin pod and set `BIFROST_SYNC_TOKEN_FILE` to its path. Prepare RBAC and token projection before switching; remove static sync tokens and Secret references after verifying successful syncs and rejection of missing tokens, wrong ServiceAccounts and wrong audiences. Keep the sync service's Bifrost admin credentials.
+
+Docker Compose keeps `static` mode with `BIFROST_SYNC_TOKEN`; TokenReview requires Kubernetes mode. The legacy admin write path remains available until prod has migrated to the service.
+
+### Rollout permissions
 
 Run one service replica with `strategy: Recreate`: the in-memory lock does not coordinate multiple processes. The Kubernetes client loads in-cluster credentials and applies the cluster CA only to Kubernetes requests; `NODE_EXTRA_CA_CERTS` is not required.
 
@@ -50,17 +62,19 @@ Bifrost readiness must reflect its ability to load the config. The service trust
 
 ## Configuration
 
-| Variable                                                  | Default                     | Meaning                                                                                                     |
-| --------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `BIFROST_SYNC_TOKEN`                                      | required, min. 16 chars     | Bearer token                                                                                                |
-| `BIFROST_ADMIN_USERNAME`, `BIFROST_ADMIN_PASSWORD`        | required                    | Bifrost admin credentials                                                                                   |
-| `DEPLOYMENT_NAME`                                         | required in Kubernetes mode | Bifrost Deployment; pod selection comes from its `spec.selector`                                            |
-| `POD_PORT`                                                | `8080`                      | Bifrost port on pod IPs                                                                                     |
-| `NAMESPACE`                                               | service-account namespace   | Bifrost Deployment namespace                                                                                |
-| `ROLLOUT_TIMEOUT_MS`, `POLL_MS`, `RESTART_RETRY_DELAY_MS` | `600000`, `2000`, `2000`    | Rollout deadline and retry intervals                                                                        |
-| `PORT`, `HOST`, `LOG_LEVEL`                               | `8080`, `0.0.0.0`, `info`   | HTTP and logging settings                                                                                   |
-| `SYNC_MODE`                                               | auto-detected               | `kubernetes` or `local`; Kubernetes is detected via `KUBERNETES_SERVICE_HOST` and `KUBERNETES_SERVICE_PORT` |
-| `BIFROST_ADMIN_URL`                                       | required in local mode      | Direct URL of the single Bifrost instance                                                                   |
+| Variable                                                  | Default                                | Meaning                                                                                                     |
+| --------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `BIFROST_SYNC_TOKEN`                                      | required in static mode, min. 16 chars | Static bearer token                                                                                         |
+| `BIFROST_SYNC_AUTH_MODE`                                  | `static`                               | `static` or `token-review`; no fallback between modes                                                       |
+| `BIFROST_SYNC_ADMIN_SERVICE_ACCOUNT`                      | required in token-review mode          | Exact permitted identity `system:serviceaccount:<namespace>:<name>`                                         |
+| `BIFROST_ADMIN_USERNAME`, `BIFROST_ADMIN_PASSWORD`        | required                               | Bifrost admin credentials                                                                                   |
+| `DEPLOYMENT_NAME`                                         | required in Kubernetes mode            | Bifrost Deployment; pod selection comes from its `spec.selector`                                            |
+| `POD_PORT`                                                | `8080`                                 | Bifrost port on pod IPs                                                                                     |
+| `NAMESPACE`                                               | service-account namespace              | Bifrost Deployment namespace                                                                                |
+| `ROLLOUT_TIMEOUT_MS`, `POLL_MS`, `RESTART_RETRY_DELAY_MS` | `600000`, `2000`, `2000`               | Rollout deadline and retry intervals                                                                        |
+| `PORT`, `HOST`, `LOG_LEVEL`                               | `8080`, `0.0.0.0`, `info`              | HTTP and logging settings                                                                                   |
+| `SYNC_MODE`                                               | auto-detected                          | `kubernetes` or `local`; Kubernetes is detected via `KUBERNETES_SERVICE_HOST` and `KUBERNETES_SERVICE_PORT` |
+| `BIFROST_ADMIN_URL`                                       | required in local mode                 | Direct URL of the single Bifrost instance                                                                   |
 
 Restart patches retry up to three times on network errors, `429` and `5xx`, reusing the same annotation value. Replica count comes from the Deployment.
 

@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { isValidToken } from './server';
+import { createServer, isValidToken } from './server';
 import { createHarness, type Harness, SECRET, syncRequest, TOKEN } from './test/harness';
 
 let h: Harness;
@@ -11,6 +11,28 @@ beforeEach(async () => {
 afterEach(() => h.close());
 
 describe('authentication', () => {
+  test('uses TokenReview exclusively and sanitizes review failures', async () => {
+    const reviewToken = vi.fn<(token: string) => Promise<boolean>>();
+    const app = createServer(h.makeOrchestrator(), { reviewToken });
+    try {
+      const request = () => app.inject({ method: 'GET', url: '/v1/status', headers: h.auth });
+      reviewToken.mockResolvedValueOnce(true);
+      expect((await request()).statusCode).toBe(200);
+      expect(reviewToken).toHaveBeenCalledWith(TOKEN);
+      reviewToken.mockResolvedValueOnce(false);
+      expect((await request()).statusCode).toBe(401);
+      reviewToken.mockRejectedValueOnce(new Error(TOKEN));
+      const unavailable = await request();
+      expect(unavailable.statusCode).toBe(503);
+      expect(unavailable.body).not.toContain(TOKEN);
+      reviewToken.mockClear();
+      expect((await app.inject({ method: 'GET', url: '/v1/status' })).statusCode).toBe(401);
+      expect((await app.inject({ method: 'GET', url: '/healthz' })).statusCode).toBe(200);
+      expect(reviewToken).not.toHaveBeenCalled();
+    } finally {
+      await app.close();
+    }
+  });
   test('rejects a request without token with 401', async () => {
     const response = await h.app.inject({ method: 'GET', url: '/v1/status' });
     expect(response.statusCode).toBe(401);

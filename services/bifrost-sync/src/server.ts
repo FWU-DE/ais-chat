@@ -9,7 +9,8 @@ import fastify, { type FastifyInstance } from 'fastify';
 import type { Orchestrator } from './orchestrator';
 import { ConflictError } from './types';
 
-export type ServerOptions = { token: string };
+export type ServerOptions =
+  { token: string } | { reviewToken: (token: string) => Promise<boolean> };
 
 // Providers with keys and models stay far below this. The cap bounds memory per request.
 const BODY_LIMIT_BYTES = 10 * 1024 * 1024;
@@ -46,7 +47,20 @@ export function createServer(orchestrator: Orchestrator, options: ServerOptions)
 
   app.addHook('preHandler', async (request, reply) => {
     if (request.url === '/healthz') return;
-    if (!isValidToken(request.headers.authorization, options.token)) {
+    const header = request.headers.authorization;
+    const token = header?.startsWith('Bearer ') ? header.slice('Bearer '.length) : '';
+    let authenticated: boolean;
+    try {
+      authenticated =
+        token.length > 0 &&
+        ('reviewToken' in options
+          ? await options.reviewToken(token)
+          : isValidToken(header, options.token));
+    } catch {
+      // Kubernetes errors may include the reviewed token. Do not forward or log them.
+      return reply.code(503).send({ error: 'authentication unavailable' });
+    }
+    if (!authenticated) {
       return reply.code(401).send({ error: 'unauthorized' });
     }
   });
