@@ -127,7 +127,6 @@
     "user-id-label": "Nutzer-ID",
     "copy-user-id": "Nutzer-ID kopieren",
     "toasts": {
-      "save-success": "Die Einstellungen wurden gespeichert.",
       "save-error": "Die Einstellungen konnten nicht gespeichert werden."
     }
   },
