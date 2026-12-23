@@ -9,7 +9,7 @@ import {
   dbValidateApiKey,
 } from '@ais-chat/api-database';
 
-import { authorizationHeader } from './api.js';
+import { authorizationHeader } from './api';
 
 type SpeechUsageRecord = Pick<
   CompletionUsageModel,
