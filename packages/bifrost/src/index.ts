@@ -1,4 +1,3 @@
-// DB-free entry point: everything exported here runs without `API_DATABASE_URL`.
 export { listBifrostProviderKeys, listBifrostProviders, syncBifrostProvider } from './client';
 export * from './error';
 export { deleteStaleManagedProviders } from './stale-providers';

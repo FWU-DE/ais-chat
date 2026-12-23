@@ -1,9 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
-import {
-  parseSyncRequest,
-  syncPhaseSchema,
-} from '@ais-chat/api-database/bifrost-provider-sync/contract';
+import { parseSyncRequest, syncPhaseSchema } from '@ais-chat/bifrost/contract';
 import fastify, { type FastifyInstance } from 'fastify';
 
 import type { Orchestrator } from './orchestrator';

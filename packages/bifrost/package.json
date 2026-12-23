@@ -1,0 +1,29 @@
+{
+  "name": "@ais-chat/bifrost",
+  "description": "Bifrost management clients and sync API contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./contract": "./src/contract.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@ais-chat/eslint-config": "workspace:*",
+    "@ais-chat/typescript-config": "workspace:*",
+    "@types/node": "26.6.12",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "10.8.1",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

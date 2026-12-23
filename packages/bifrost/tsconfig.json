@@ -1,0 +1,5 @@
+{
+  "extends": "@ais-chat/typescript-config/api-base.json",
+  "include": ["."],
+  "exclude": ["dist", "build", "node_modules"]
+}

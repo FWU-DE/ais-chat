@@ -8,9 +8,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./bifrost-provider-sync": "./src/bifrost-provider-sync/index.ts",
-    "./bifrost-provider-sync/contract": "./src/bifrost-provider-sync/contract.ts",
-    "./bifrost-provider-sync/core": "./src/bifrost-provider-sync/core.ts",
-    "./bifrost-provider-sync/error": "./src/bifrost-provider-sync/error.ts",
     "./llm-model": "./src/llm-model/index.ts",
     "./memory-cache": "./src/memory-cache.ts",
     "./types": "./src/types.ts",
@@ -30,6 +27,7 @@
     "types": "tsc --noEmit"
   },
   "dependencies": {
+    "@ais-chat/bifrost": "workspace:*",
     "@ais-chat/shared-core": "workspace:*",
     "@sentry/core": "11.27.0",
     "@t3-oss/env-core": "0.13.11",

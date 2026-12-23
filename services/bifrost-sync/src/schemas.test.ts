@@ -1,4 +1,4 @@
-import { parseSyncRequest } from '@ais-chat/api-database/bifrost-provider-sync/contract';
+import { parseSyncRequest } from '@ais-chat/bifrost/contract';
 import { describe, expect, test } from 'vitest';
 
 const key = (extra: object = {}) => ({

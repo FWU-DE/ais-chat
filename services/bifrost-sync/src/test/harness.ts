@@ -1,7 +1,4 @@
-import type {
-  SyncRequest,
-  SyncStatus,
-} from '@ais-chat/api-database/bifrost-provider-sync/contract';
+import type { SyncRequest, SyncStatus } from '@ais-chat/bifrost/contract';
 import { vi } from 'vitest';
 
 import type { syncAll } from '../bifrost-sync-core';
