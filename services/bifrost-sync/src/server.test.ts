@@ -1,6 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { request as httpRequest } from 'node:http';
 
-import { isValidToken } from './server';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+
+import { createServer, isValidToken } from './server';
 import { createHarness, type Harness, SECRET, syncRequest, TOKEN } from './test/harness';
 
 let h: Harness;
@@ -11,6 +13,89 @@ beforeEach(async () => {
 afterEach(() => h.close());
 
 describe('authentication', () => {
+  test.each([
+    [Object.assign(new Error(TOKEN), { name: 'TimeoutError' }), { category: 'timeout' }],
+    [
+      Object.assign(new Error(TOKEN), { code: 403, body: TOKEN }),
+      { category: 'review-unavailable', httpStatus: 403 },
+    ],
+    [new Error(TOKEN), { category: 'review-unavailable' }],
+  ])('logs only safe authentication diagnostics', async (error, diagnostics) => {
+    const log = { error: vi.fn() };
+    const app = createServer(
+      h.makeOrchestrator(),
+      { reviewToken: vi.fn().mockRejectedValue(error) },
+      log,
+    );
+    try {
+      const response = await app.inject({ method: 'GET', url: '/v1/status', headers: h.auth });
+      expect(response.statusCode).toBe(503);
+      expect(log.error).toHaveBeenCalledExactlyOnceWith(
+        diagnostics,
+        'Bifrost sync authentication failed',
+      );
+      expect(JSON.stringify(log.error.mock.calls)).not.toContain(TOKEN);
+    } finally {
+      await app.close();
+    }
+  });
+  test('does not start a sync when the caller disconnects during TokenReview', async () => {
+    const review = Promise.withResolvers<boolean>();
+    const reviewing = Promise.withResolvers<void>();
+    const disconnected = Promise.withResolvers<void>();
+    const app = createServer(h.makeOrchestrator(), {
+      reviewToken: () => {
+        reviewing.resolve();
+        return review.promise;
+      },
+    });
+    app.addHook('onRequest', (_request, reply, done) => {
+      reply.raw.on('close', () => disconnected.resolve());
+      done();
+    });
+    const url = await app.listen({ port: 0, host: '127.0.0.1' });
+    try {
+      const request = httpRequest(new URL('/v1/syncs', url), {
+        method: 'POST',
+        headers: { ...h.auth, 'content-type': 'application/json' },
+      });
+      request.on('error', () => {});
+      request.end(JSON.stringify(syncRequest()));
+      await reviewing.promise;
+      request.destroy();
+      await disconnected.promise;
+      review.resolve(true);
+      // A hijacked reply stops before subsequent hooks; drain the completed review turn.
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(h.sync).not.toHaveBeenCalled();
+      expect(h.cluster.patches).toHaveLength(0);
+    } finally {
+      review.resolve(true);
+      await app.close();
+    }
+  });
+  test('uses TokenReview exclusively and sanitizes review failures', async () => {
+    const reviewToken = vi.fn<(token: string) => Promise<boolean>>();
+    const app = createServer(h.makeOrchestrator(), { reviewToken });
+    try {
+      const request = () => app.inject({ method: 'GET', url: '/v1/status', headers: h.auth });
+      reviewToken.mockResolvedValueOnce(true);
+      expect((await request()).statusCode).toBe(200);
+      expect(reviewToken).toHaveBeenCalledWith(TOKEN);
+      reviewToken.mockResolvedValueOnce(false);
+      expect((await request()).statusCode).toBe(401);
+      reviewToken.mockRejectedValueOnce(new Error(TOKEN));
+      const unavailable = await request();
+      expect(unavailable.statusCode).toBe(503);
+      expect(unavailable.body).not.toContain(TOKEN);
+      reviewToken.mockClear();
+      expect((await app.inject({ method: 'GET', url: '/v1/status' })).statusCode).toBe(401);
+      expect((await app.inject({ method: 'GET', url: '/healthz' })).statusCode).toBe(200);
+      expect(reviewToken).not.toHaveBeenCalled();
+    } finally {
+      await app.close();
+    }
+  });
   test('rejects a request without token with 401', async () => {
     const response = await h.app.inject({ method: 'GET', url: '/v1/status' });
     expect(response.statusCode).toBe(401);

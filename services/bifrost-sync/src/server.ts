@@ -6,10 +6,11 @@ import {
 } from '@ais-chat/api-database/bifrost-provider-sync/contract';
 import fastify, { type FastifyInstance } from 'fastify';
 
-import type { Orchestrator } from './orchestrator';
+import type { Logger, Orchestrator } from './orchestrator';
 import { ConflictError } from './types';
 
-export type ServerOptions = { token: string };
+export type ServerOptions =
+  { token: string } | { reviewToken: (token: string) => Promise<boolean> };
 
 // Providers with keys and models stay far below this. The cap bounds memory per request.
 const BODY_LIMIT_BYTES = 10 * 1024 * 1024;
@@ -26,7 +27,11 @@ export function isValidToken(header: string | undefined, token: string): boolean
  * Requests carry provider keys in clear text. No code path here logs bodies, headers or
  * parser error messages (Fastify's JSON error echoes a snippet of the body).
  */
-export function createServer(orchestrator: Orchestrator, options: ServerOptions): FastifyInstance {
+export function createServer(
+  orchestrator: Orchestrator,
+  options: ServerOptions,
+  log?: Pick<Logger, 'error'>,
+): FastifyInstance {
   const app = fastify({ logger: false, bodyLimit: BODY_LIMIT_BYTES });
 
   app.setErrorHandler((error: { statusCode?: number; code?: string }, _request, reply) => {
@@ -46,7 +51,30 @@ export function createServer(orchestrator: Orchestrator, options: ServerOptions)
 
   app.addHook('preHandler', async (request, reply) => {
     if (request.url === '/healthz') return;
-    if (!isValidToken(request.headers.authorization, options.token)) {
+    const header = request.headers.authorization;
+    const token = header?.startsWith('Bearer ') ? header.slice('Bearer '.length) : '';
+    let authenticated: boolean;
+    try {
+      authenticated =
+        token.length > 0 &&
+        ('reviewToken' in options
+          ? await options.reviewToken(token)
+          : isValidToken(header, options.token));
+    } catch (error) {
+      // Select diagnostics explicitly: Kubernetes errors may contain tokens or response bodies.
+      const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+      const httpStatus = typeof code === 'number' && code >= 400 && code <= 599 ? code : undefined;
+      const category =
+        error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'review-unavailable';
+      log?.error(
+        { category, ...(httpStatus === undefined ? {} : { httpStatus }) },
+        'Bifrost sync authentication failed',
+      );
+      if (reply.raw.destroyed) return reply.hijack();
+      return reply.code(503).send({ error: 'authentication unavailable' });
+    }
+    if (reply.raw.destroyed) return reply.hijack();
+    if (!authenticated) {
       return reply.code(401).send({ error: 'unauthorized' });
     }
   });
