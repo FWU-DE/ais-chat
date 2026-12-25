@@ -38,7 +38,7 @@
     "react-hook-form": "7.93.0",
     "tailwindcss": "4.3.5",
     "tailwindcss-animate": "1.0.7",
-    "typescript": "6.0.3"
+    "typescript": "7.1.2"
   },
   "exports": {
     "./components/*": "./src/components/*.tsx",
