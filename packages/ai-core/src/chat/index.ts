@@ -6,7 +6,7 @@ import { normalizeAiGenerationError } from '../errors';
 import { getTextModelById } from '../models';
 import { getUsedModelId, normalizeModelSelection } from './model-selection';
 import { generateText } from './providers';
-import type { GenerationOptions, Message, ModelSelection, TokenUsage } from './types';
+import type { GenerationOptions, Message, ModelSelection } from './types';
 export { MAX_AGENTIC_ITERATIONS, MAX_TOOL_CALLS_PER_ITERATION, runAgentLoop } from './agent-loop';
 export {
   generateAgenticStreamByNameWithBilling,
