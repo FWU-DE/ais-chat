@@ -72,7 +72,8 @@ export function buildGenerateImageTool({
         minLength: 1,
       },
       aspectRatio: {
-        description: 'Use the requested format, or null for the square default.',
+        description:
+          'Use landscape or portrait only if the user explicitly asks for that format. Otherwise pass null: images are square (quadratic) by default.',
         anyOf: [{ type: 'string', enum: imageAspectRatioPresetSchema.options }, { type: 'null' }],
       },
       referenceFileIds: {
