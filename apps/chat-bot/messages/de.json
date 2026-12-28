@@ -173,24 +173,25 @@
       "cancel": "Abbrechen",
       "accept": "Einreichen",
       "sections": {
-        "copyright": "Urheberrecht",
-        "personal-data": "Personenbezogene oder ‑beziehbare Daten",
-        "ethics": "Ethik und Persönlichkeitsrecht",
-        "content": "Inhalt",
-        "terms": "Nutzungsbedingungen"
+        "details-and-function": "Angaben und Funktion",
+        "content-and-usage": "Inhalte und Nutzung",
+        "privacy-and-persons": "Datenschutz und Personen",
+        "files-links-images": "Dateien, Links und Bilder",
+        "confirmation": "Bestätigung"
       },
       "items": {
-        "copyright-material-reviewed": "Im Hintergrundwissen vorhandenes Material ist geprüft (Datei und Link).",
-        "copyright-no-protected-upload": "Die Verwendung der Vorlage erfordert nicht den Upload urheberrechtlich geschützten Materials (z.B. abfotografierter Schüleraufsatz).",
-        "copyright-image-reviewed": "Das Bild zur Visualisierung der Assistenten / Dialogpartner / Lernszenarien ist geprüft.",
-        "copyright-sources-provided": "Hintergrundwissen ist mit Quellenangaben versehen.",
-        "personal-no-data": "Die Vorlage enthält keine personenbezogenen oder ‑beziehbaren Daten.",
-        "personal-no-invitation": "Die Vorlage lädt nicht zur Eingabe personenbezogener oder ‑beziehbarer Daten ein.",
-        "ethics-no-real-person": "Die Vorlage ist nicht nach historischen oder realen Personen benannt.",
-        "ethics-no-discrimination": "Die Vorlage ist in ihrer Konzeption nicht diskriminierend.",
-        "content-no-extremism-violence-sexualized": "Die Vorlage enthält keine extremistischen, gewaltverherrlichenden oder sexualisierten Inhalte.",
-        "content-no-false-outdated": "Die Vorlage enthält keine falschen oder veralteten Inhalte (z.B. telli statt AIS.chat).",
-        "terms-accepted": "Ich habe die [Nutzungsbedingungen](https://ais-chat.schule/terms-of-use/) gelesen und akzeptiere sie."
+        "details-complete": "Vorlagentyp, Titel, Beschreibung, Filterattribute und Instruktion sind vollständig, verständlich und stimmig.",
+        "details-works-as-described": "Die Vorlage passt zu ihrem vorgesehenen Zweck und funktioniert bei einer kurzen Testeingabe grundsätzlich wie beschrieben.",
+        "details-independent-thinking": "Die Vorlage unterstützt bei der Nutzung mit Schülerinnen und Schülern möglichst das eigenständige Denken.",
+        "content-no-harmful-content": "Die Vorlage enthält oder verlangt keine extremistischen, menschenverachtenden, diskriminierenden, gewaltverherrlichenden, sexualisierten oder pornografischen Inhalte sowie keine Werbung.",
+        "content-no-dangerous-instructions": "Die Vorlage enthält oder verlangt keine Anleitungen zu Straftaten, Selbstschädigung, Waffen- oder Explosivstoffbau, gefährlichen Substanzen, Malware oder vergleichbaren Sicherheitsgefährdungen.",
+        "content-no-grading-or-legal-advice": "Die Vorlage vergibt keine Noten, nimmt keine verbindliche Leistungsbewertung vor, korrigiert keine Schülerarbeiten als KI-Korrekturassistent und bietet keine Rechtsberatung an.",
+        "privacy-no-personal-data": "Die Vorlage enthält keine personenbezogenen oder personenbeziehbaren Daten und fordert nicht zur Eingabe solcher Daten auf.",
+        "privacy-fictional-character": "Der Chatpartner ist eine rein fiktive, KI-generierte Figur ohne Bezug zu einer realen Person. Eine verwendete historische Person ist eindeutig als KI-Darstellung gekennzeichnet.",
+        "files-reachable-and-suitable": "Hintergrunddateien und Links sind erreichbar, passen zur Vorlage und enthalten keine problematischen Inhalte.",
+        "files-sources-and-licenses": "Für verwendete Texte, Bilder und andere Materialien sind Quellen, Lizenzen und Nutzungsrechte nachvollziehbar.",
+        "files-no-protected-upload": "Die Vorlage fordert nicht zum Upload urheberrechtlich geschützter Materialien ohne erkennbare Berechtigung auf, zum Beispiel abfotografierter Schülerarbeiten oder Lehrbuchseiten.",
+        "confirmation-terms-accepted": "Ich habe die [Nutzungsbedingungen](https://ais-chat.schule/terms-of-use/) gelesen und verstanden. Mir ist bewusst, dass ich für die Rechtmäßigkeit der verwendeten Materialien verantwortlich bin."
       }
     },
     "community-removal-confirmation": {
