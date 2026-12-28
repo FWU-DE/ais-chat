@@ -1,4 +1,4 @@
-FROM node:26.15.0-alpine AS service-builder
+FROM node:26.15.1-alpine AS service-builder
 
 ENV PNPM_HOME=/usr/local/pnpm
 ENV PATH=$PNPM_HOME/bin:$PATH
@@ -20,7 +20,7 @@ RUN npx get-pnpm@0.1.1 \
   && pnpm deploy --legacy --filter @ais-chat/calculator-service --prod /prod \
   && cp -r services/calculator/dist /prod/dist
 
-FROM node:26.15.0-alpine AS runtime
+FROM node:26.15.1-alpine AS runtime
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
