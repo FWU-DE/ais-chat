@@ -28,4 +28,30 @@ test.describe('GET /v1/models', { tag: '@smoke' }, () => {
     // Sensitive fields should be stripped
     expect(model).not.toHaveProperty('setting');
   });
+
+  test('returns OpenAI formats with the X-API-Format header', async ({ request }) => {
+    const headers = { ...authorizationHeader, 'X-API-Format': 'openai' };
+
+    const response = await request.get('/v1/models', { headers });
+    const unauthorized = await request.get('/v1/models', { headers: { 'X-API-Format': 'openai' } });
+
+    expect(response.status()).toBe(200);
+    const list = (await response.json()) as {
+      object: string;
+      data: { id: string; object: string }[];
+    };
+    expect(list.object).toBe('list');
+    expect(list.data).toContainEqual(
+      expect.objectContaining({ id: 'mock-echo-1', object: 'model' }),
+    );
+    expect(unauthorized.status()).toBe(401);
+    expect(await unauthorized.json()).toEqual({
+      error: {
+        message: 'No Bearer token found.',
+        type: 'authentication_error',
+        code: 'invalid_api_key',
+        param: null,
+      },
+    });
+  });
 });

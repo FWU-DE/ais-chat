@@ -11,6 +11,7 @@ import * as Sentry from '@sentry/node';
 import buildApp from './app';
 import { env } from './env';
 import { logger } from './logger';
+import { API_FORMAT_HEADER } from './openai-format';
 
 async function runDatabaseMigration() {
   logger.info('Running database migrations...');
@@ -54,7 +55,7 @@ async function main() {
     // TODO: uncomment if you want to enable cors
     // origin: "*",
     methods: ['GET', 'PATCH', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'sentry-trace', 'baggage'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'sentry-trace', 'baggage', API_FORMAT_HEADER],
   });
 
   await fastify.ready();
