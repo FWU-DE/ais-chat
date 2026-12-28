@@ -119,8 +119,11 @@ export async function chatCompletionStream(
       // After a cancellation the stream is drained without output, so ai-core can still bill the
       // usage reported after the abort.
       const send = (chunk: OpenAI.Chat.Completions.ChatCompletionChunk) => {
-        if (!cancelled)
-          controller.enqueue(encoder.encode('data: ' + JSON.stringify(chunk) + '\n\n'));
+        if (!cancelled) {
+          // With include_usage, OpenAI sends `usage: null` on all chunks except the final one
+          const payload = args.includeUsage ? { usage: null, ...chunk } : chunk;
+          controller.enqueue(encoder.encode('data: ' + JSON.stringify(payload) + '\n\n'));
+        }
       };
       const enqueueChunk = (
         delta: OpenAI.Chat.Completions.ChatCompletionChunk.Choice.Delta,
