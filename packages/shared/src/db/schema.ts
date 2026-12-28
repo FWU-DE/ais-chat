@@ -610,6 +610,8 @@ export const characterTable = pgTable(
     isSpeechEnabled: boolean('is_speech_enabled').notNull().default(true),
     voice: text('voice').notNull().default(''),
     speechOnly: boolean('speech_only').notNull().default(false),
+    isImageGenerationEnabled: boolean('is_image_generation_enabled').notNull().default(false),
+    imageGenerationLimit: integer('image_generation_limit'),
     createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { mode: 'date', withTimezone: true })
       .defaultNow()
@@ -864,6 +866,8 @@ export const learningScenarioTable = pgTable(
     isSpeechEnabled: boolean('is_speech_enabled').notNull().default(true),
     voice: text('voice').notNull().default(''),
     speechOnly: boolean('speech_only').notNull().default(false),
+    isImageGenerationEnabled: boolean('is_image_generation_enabled').notNull().default(false),
+    imageGenerationLimit: integer('image_generation_limit'),
   },
   (table) => [index().on(table.userId)],
 );
@@ -1378,6 +1382,8 @@ export const assistantTable = pgTable(
     isSpeechEnabled: boolean('is_speech_enabled').notNull().default(true),
     voice: text('voice').notNull().default(''),
     speechOnly: boolean('speech_only').notNull().default(false),
+    isImageGenerationEnabled: boolean('is_image_generation_enabled').notNull().default(false),
+    imageGenerationLimit: integer('image_generation_limit'),
     pictureId: text('picture_id'),
     description: text('description'),
     instructions: text('instructions'),

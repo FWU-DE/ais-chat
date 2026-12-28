@@ -125,6 +125,8 @@ export const mockLearningScenario = (): LearningScenarioSelectModel => {
     isSpeechEnabled: true,
     voice: '',
     speechOnly: false,
+    isImageGenerationEnabled: false,
+    imageGenerationLimit: null,
     ownerSchoolIds: [generateUUID()],
   };
 };
@@ -200,6 +202,8 @@ export const mockCharacter = (): CharacterSelectModel => {
     isSpeechEnabled: true,
     voice: '',
     speechOnly: false,
+    isImageGenerationEnabled: false,
+    imageGenerationLimit: null,
     ownerSchoolIds: [generateUUID()],
   };
 };

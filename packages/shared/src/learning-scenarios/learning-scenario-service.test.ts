@@ -1700,6 +1700,8 @@ describe('learning-scenario-service', () => {
         isSpeechEnabled: true,
         voice: '',
         speechOnly: false,
+        isImageGenerationEnabled: false,
+        imageGenerationLimit: null,
         ownerSchoolIds: [],
         tokenPointsLimit: 50,
         maxUsageTimeLimit: 60,
