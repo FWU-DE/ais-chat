@@ -100,8 +100,12 @@ export function constructAzureResponsesAgenticStreamFn(model: AiModel): AgenticS
   return async function* getAzureTextStream({
     messages,
     maxTokens,
+    temperature,
+    topP,
     tools,
     toolChoice,
+    parallelToolCalls,
+    responseFormat,
     abortSignal,
   }) {
     yield* streamOpenAICompatibleAgenticResponse({
@@ -109,8 +113,12 @@ export function constructAzureResponsesAgenticStreamFn(model: AiModel): AgenticS
       messages,
       modelName: deployment,
       maxTokens,
+      // Reasoning models reject sampling parameters, so they are only sent to other models.
+      ...(model.reasoning ? {} : { temperature, topP }),
       tools,
       toolChoice,
+      parallelToolCalls,
+      responseFormat,
       abortSignal,
       providerName: 'Azure OpenAI',
       createOptions: {

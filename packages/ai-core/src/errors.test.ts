@@ -7,6 +7,7 @@ import {
   InvalidModelError,
   isKnownAiGenerationError,
   normalizeAiGenerationError,
+  ProviderBadRequestError,
   ProviderConfigurationError,
   ProviderRateLimitExceededError,
   RateLimitExceededError,
@@ -194,6 +195,11 @@ describe('normalizeAiGenerationError', () => {
       ResponsibleAIError,
     ],
     [{ code: 'model_not_found', message: 'Unknown deployment' }, InvalidModelError],
+    [
+      { status: 400, message: "Invalid schema for response_format 'answer'" },
+      ProviderBadRequestError,
+    ],
+    [{ error: { status: 422, message: 'Unprocessable entity' } }, ProviderBadRequestError],
   ])('classifies provider errors', (providerError, ErrorType) => {
     expect(normalizeAiGenerationError(providerError, 'Generation failed')).toBeInstanceOf(
       ErrorType,

@@ -16,6 +16,20 @@ export function getMaybeBearerToken(authorizationHeader: string | undefined): st
 
 export const validateApiKeyWithResult = errorifyAsyncFn(validateApiKey);
 
+/**
+ * Returns a signal that aborts when the client disconnects before the response is complete, so
+ * the upstream generation can be stopped. Also covers a connection that is already gone.
+ */
+export function createClientDisconnectSignal(reply: FastifyReply): AbortSignal {
+  const abortController = new AbortController();
+  const abortIfIncomplete = () => {
+    if (!reply.raw.writableFinished) abortController.abort();
+  };
+  reply.raw.on('close', abortIfIncomplete);
+  if (reply.raw.destroyed) abortIfIncomplete();
+  return abortController.signal;
+}
+
 export async function validateApiKey(
   request: FastifyRequest,
   reply: FastifyReply,
