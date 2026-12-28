@@ -504,6 +504,7 @@ export const languagesSchema = z.enum([
   'greek',
   'latin',
   'russian',
+  'ukrainian',
 ]);
 export type Language = z.infer<typeof languagesSchema>;
 

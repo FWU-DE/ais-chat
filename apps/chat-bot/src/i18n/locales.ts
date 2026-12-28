@@ -1,6 +1,6 @@
 export const DEFAULT_LOCALE = 'de';
 
-export const SUPPORTED_LOCALES = new Set(['de', 'en', 'fr', 'it', 'ar', 'ru']);
+export const SUPPORTED_LOCALES = new Set(['de', 'en', 'fr', 'it', 'ar', 'ru', 'uk']);
 
 /**
  * Single source of truth for filter languages that have a corresponding locale.
@@ -15,6 +15,7 @@ const LOCALE_BY_FILTER_LANGUAGE = {
   french: 'fr',
   italian: 'it',
   russian: 'ru',
+  ukrainian: 'uk',
 } as const;
 
 export type SupportedFilterLanguage = keyof typeof LOCALE_BY_FILTER_LANGUAGE;
@@ -26,6 +27,7 @@ const FILTER_LANGUAGE_BY_GERMAN_NAME = new Map<string, SupportedFilterLanguage>(
   ['italienisch', 'italian'],
   ['arabisch', 'arabic'],
   ['russisch', 'russian'],
+  ['ukrainisch', 'ukrainian'],
 ]);
 
 export const FILTER_LANGUAGE_TO_LOCALE: Record<SupportedFilterLanguage, string> =
