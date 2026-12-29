@@ -72,7 +72,12 @@ describe('personal context actions', () => {
         value: '- Vorschlag',
       });
       expect(generatePersonalContext).toHaveBeenCalledWith({
-        user: { id: 'user-1', userRole: 'teacher', federalState },
+        user: {
+          id: 'user-1',
+          userRole: 'teacher',
+          federalState,
+          federalStateName: 'Bayern (Freistaat)',
+        },
         currentContent: '- Bisher',
       });
     });
