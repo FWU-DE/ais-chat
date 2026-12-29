@@ -1,10 +1,12 @@
+import {
+  FederalStateId,
+  getFederalStateNameById,
+} from '@shared/federal-states/federal-state-names';
 import React from 'react';
 
 import { UserAndContext } from '@/auth/types';
 import MarkdownDisplay from '@/components/chat/markdown-display';
 import { missingTrainingDisclaimers } from '@/components/modals/const';
-
-import { FederalStateId, getFederalStateNameById } from './const';
 
 type AccessResult =
   | {

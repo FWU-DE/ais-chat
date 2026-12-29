@@ -1,5 +1,6 @@
+import type { FederalStateId } from '@shared/federal-states/federal-state-names';
+
 import disclaimerDeBw from '@/assets/disclaimer/disclaimer-de-bw.png';
-import { FederalStateId } from '@/utils/vidis/const';
 
 /**
  * The following markdown options are allowed in disclaimer texts:

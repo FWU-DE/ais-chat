@@ -1,5 +1,6 @@
 import { SidebarProvider } from '@ais-chat/ui/components/sidebar';
 import { dbGetLlmModelsByFederalStateId } from '@shared/db/functions/llm-model';
+import type { FederalStateId } from '@shared/federal-states/federal-state-names';
 import { getFederalStateById } from '@shared/federal-states/federal-state-service';
 import { getActiveBannersForUser } from '@shared/info-banners/info-banner-service';
 import {
@@ -23,7 +24,6 @@ import { FederalStateProvider } from '@/components/providers/federal-state-provi
 import { LlmModelsProvider } from '@/components/providers/llm-model-provider';
 import { UserSettingsProvider } from '@/components/providers/user-settings-provider';
 import { checkProductAccess } from '@/utils/vidis/access';
-import { FederalStateId } from '@/utils/vidis/const';
 
 import { setUserAcceptConditions } from './actions';
 
