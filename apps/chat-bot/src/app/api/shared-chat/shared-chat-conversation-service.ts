@@ -18,7 +18,14 @@ import { getActivitySteps } from '@/utils/chat/messages';
 
 import { verifySharedChatFileAccess } from './shared-chat-file-service';
 
-type SharedChatFile = { id: string; name: string; type: string; size: number };
+type SharedChatFile = {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  /** Lets the page tell generated images from uploads after a reload. */
+  isGeneratedImage: boolean;
+};
 
 export type SharedChatConversationHistory = {
   messages: ChatMessage[];
@@ -56,7 +63,13 @@ export async function loadSharedChatConversationMessages({
   const filesById = new Map(
     files.map((file) => [
       file.id,
-      { id: file.id, name: file.name, type: file.type, size: file.size },
+      {
+        id: file.id,
+        name: file.name,
+        type: file.type,
+        size: file.size,
+        isGeneratedImage: file.metadata?.generatedImage === true,
+      },
     ]),
   );
 
@@ -146,16 +159,20 @@ export async function prepareSharedChatConversation({
     : [];
 
   return {
+    sharedSessionId,
     messages: [...openingMessages, ...previousMessages, userMessage],
     fileIds: [...new Set([...currentFileIds, ...storedFileIds])],
     persistResponse: async ({
       assistantMessageId,
       agentLoopMessages,
       reasoningSummary,
+      generatedImageId,
     }: {
       assistantMessageId: string;
       agentLoopMessages: AiCoreMessage[];
       reasoningSummary?: string;
+      /** A generated image already tied to the session; it is attached to this answer. */
+      generatedImageId?: string;
     }) => {
       const finalMessageIndex = agentLoopMessages.length - 1;
       const messagesToPersist = agentLoopMessages.map((message, index) => ({
@@ -176,6 +193,14 @@ export async function prepareSharedChatConversation({
           orderNumber: userMessageOrderNumber + 1 + index,
         })),
       );
+
+      if (generatedImageId !== undefined) {
+        await linkFilesToSharedChatMessage({
+          conversationMessageId: assistantMessageId,
+          conversationId: sharedSessionId,
+          fileIds: [generatedImageId],
+        });
+      }
     },
   };
 }

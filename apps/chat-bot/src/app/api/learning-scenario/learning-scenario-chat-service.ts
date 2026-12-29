@@ -5,7 +5,10 @@ import {
   TokenPointsExceededError,
   type TokenUsage,
 } from '@ais-chat/ai-core';
-import { dbGetRelatedLearningScenarioFiles } from '@shared/db/functions/files';
+import {
+  dbGetRelatedLearningScenarioFiles,
+  linkFileToSharedChatConversation,
+} from '@shared/db/functions/files';
 import {
   dbGetLearningScenarioByIdAndInviteCode,
   dbUpdateTokenUsageBySharedLearningScenarioId,
@@ -25,6 +28,7 @@ import {
 
 import { getUserAndContextByUserId } from '@/auth/utils';
 import { ChatMessage, SendMessageResult } from '@/types/chat';
+import { TOOL_NAMES } from '@/types/tool-names';
 import { createTextStream } from '@/utils/streaming';
 import { checkProductAccess } from '@/utils/vidis/access';
 
@@ -40,6 +44,7 @@ import { isWebSearchEnabledForEntity } from '../chat/websearch';
 import { ingestWebContent } from '../rag/ingestWebContent';
 import { prepareSharedChatConversation } from '../shared-chat/shared-chat-conversation-service';
 import { combineSharedRelatedFiles } from '../shared-chat/shared-chat-file-service';
+import { getSharedChatImageGeneration } from '../shared-chat/shared-chat-image-generation';
 import { resolveAgentNameForTracing } from '../utils/agent-name';
 import { extractUrls } from '../utils/extract-urls';
 import { getChatModelSelection } from '../utils/model-circuit-breaker';
@@ -155,6 +160,13 @@ export async function sendLearningScenarioMessage({
     annotateMessageAttachmentNames(sharedChatConversation.messages, relatedFileEntities),
   );
 
+  const imageGeneration = await getSharedChatImageGeneration({
+    federalState: teacherUserAndContext.federalState,
+    entity: learningScenario,
+    messages: sharedChatConversation.messages,
+  });
+  let generatedImageLink: Promise<string | undefined> | undefined;
+
   const messagesWithImages = await prepareAgentMessages({
     messages: prunedMessages,
     relatedFileEntities,
@@ -177,6 +189,8 @@ export async function sendLearningScenarioMessage({
     allowWebTools,
     modelSelection,
     apiKeyId,
+    imageModel: imageGeneration.imageModel,
+    sharedSession: { sharedSessionId: sharedChatConversation.sharedSessionId },
   });
 
   const aiActivity = createAiActivityStream(update, { hideSensitiveDetails: true });
@@ -185,6 +199,7 @@ export async function sendLearningScenarioMessage({
   const systemPrompt = constructLearningScenarioSystemPrompt({
     learningScenario: learningScenario,
     activeToolDefinitions: Object.values(tools.toolRegistry).map((entry) => entry.definition),
+    imageGeneration: imageGeneration.promptState,
   });
 
   const persistUsage = async ({
@@ -202,16 +217,18 @@ export async function sendLearningScenarioMessage({
 
     // Agentic requests can invoke several models across iterations. Persist each usage
     // entry separately so pricing and reporting stay associated with the serving model.
-    for (const modelUsage of modelUsages) {
-      await dbUpdateTokenUsageBySharedLearningScenarioId({
-        modelId: modelUsage.modelId,
-        completionTokens: modelUsage.usage.completionTokens,
-        promptTokens: modelUsage.usage.promptTokens,
-        learningScenarioId: learningScenario.id,
-        userId: teacherUserAndContext.id,
-        costsInCent: modelUsage.priceInCents,
-      });
-    }
+    await Promise.all(
+      modelUsages.map((modelUsage) =>
+        dbUpdateTokenUsageBySharedLearningScenarioId({
+          modelId: modelUsage.modelId,
+          completionTokens: modelUsage.usage.completionTokens,
+          promptTokens: modelUsage.usage.promptTokens,
+          learningScenarioId: learningScenario.id,
+          userId: teacherUserAndContext.id,
+          costsInCent: modelUsage.priceInCents,
+        }),
+      ),
+    );
 
     // Report the real provider/model that generated the first response, i.e. the one that
     // served the first agentic iteration.
@@ -247,16 +264,40 @@ export async function sendLearningScenarioMessage({
     },
     onReasoningSummary: aiActivity.onReasoningSummary,
     onToolCalls: aiActivity.onToolCalls,
-    onToolResult: aiActivity.onToolResult,
+    onToolResult: (event) => {
+      if (
+        event.name === TOOL_NAMES.generateImage &&
+        'fileId' in event.result &&
+        typeof event.result.fileId === 'string'
+      ) {
+        const fileId = event.result.fileId;
+        // Tied now so the image can be loaded and cleaned up even if saving the answer fails.
+        generatedImageLink = linkFileToSharedChatConversation({
+          fileId,
+          conversationId: sharedChatConversation.sharedSessionId,
+        }).then(
+          () => fileId,
+          (linkError: unknown) => {
+            logError('Error tying the generated image to the shared chat session:', linkError);
+            return undefined;
+          },
+        );
+      }
+      aiActivity.onToolResult(event);
+    },
     onComplete: async ({ usage, priceInCents, modelUsages, agentLoopMessages }) => {
       try {
         aiActivity.finish();
-        await sharedChatConversation.persistResponse({
-          assistantMessageId,
-          agentLoopMessages,
-          reasoningSummary: aiActivity.getReasoningSummary(),
-        });
-        await persistUsage({ usage, priceInCents, modelUsages });
+        const generatedImageId = await generatedImageLink;
+        // The API key was already charged, even if saving the answer fails.
+        await sharedChatConversation
+          .persistResponse({
+            assistantMessageId,
+            agentLoopMessages,
+            reasoningSummary: aiActivity.getReasoningSummary(),
+            generatedImageId,
+          })
+          .finally(() => persistUsage({ usage, priceInCents, modelUsages }));
         done();
       } catch (error) {
         logError('Error persisting shared learning scenario chat completion:', error);

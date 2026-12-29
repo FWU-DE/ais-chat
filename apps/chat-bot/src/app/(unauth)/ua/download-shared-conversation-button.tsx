@@ -6,6 +6,7 @@ import { Button } from '@ui/components/button';
 import { useTranslations } from 'next-intl';
 import React from 'react';
 
+import { useChatImageLabels } from '@/components/chat/chat-image-labels';
 import type { ConversationDownloadFile } from '@/components/chat/conversation-download-context';
 import { useToast } from '@/components/common/toast';
 import Spinner from '@/components/icons/spinner';
@@ -28,6 +29,7 @@ type DownloadConversationButtonProps = {
 };
 
 type DownloadSharedConversationParams = {
+  hiddenBadgeFileIds?: ReadonlySet<string>;
   conversationMessages: Message[];
   sharedConversationName?: string;
   characterName?: string;
@@ -43,6 +45,7 @@ export async function fetchSharedConversationDownload({
   exercise,
   fileMapping,
   imageUrl,
+  hiddenBadgeFileIds,
 }: DownloadSharedConversationParams) {
   const currentDate = formatDateToDayMonthYear(new Date());
   const fileName =
@@ -56,6 +59,7 @@ export async function fetchSharedConversationDownload({
       messages: conversationMessages,
       fileMapping,
       imageUrl,
+      hiddenBadgeFileIds,
       createdAt: new Date().toISOString(),
       modelName: 'AIS.chat',
       conversationTitle: sharedConversationName ?? characterName,
@@ -80,6 +84,7 @@ export default function DownloadSharedConversationButton({
   const isMountedRef = React.useRef(true);
   const toast = useToast();
   const tCommon = useTranslations('common');
+  const { hiddenBadgeFileIds } = useChatImageLabels();
 
   React.useEffect(() => {
     // In dev with React StrictMode, effects may run setup/cleanup twice.
@@ -107,6 +112,7 @@ export default function DownloadSharedConversationButton({
         exercise,
         fileMapping,
         imageUrl,
+        hiddenBadgeFileIds,
       });
 
       downloadFileFromBlob(blob, fileName);

@@ -50,6 +50,8 @@ type BuildGenerateImageToolParams = {
   apiKeyId: string;
   userId: string;
   relatedFileEntities: Pick<FileModel, 'id' | 'name'>[];
+  /** Set in a shared chat: its images belong to the session, not to a user. */
+  sharedSession?: { sharedSessionId: string };
 };
 
 export function buildGenerateImageTool({
@@ -57,6 +59,7 @@ export function buildGenerateImageTool({
   apiKeyId,
   userId,
   relatedFileEntities,
+  sharedSession,
 }: BuildGenerateImageToolParams): ToolRegistration<GenerateImageToolResult> {
   const conversationImageIds = new Set(
     relatedFileEntities.filter((file) => isImageFile(file.name)).map((file) => file.id),
@@ -111,7 +114,7 @@ export function buildGenerateImageTool({
         model,
         aspectRatio: aspectRatio ?? 'quadratic',
         inputFileIds: referenceIds,
-        userId,
+        ...(sharedSession ? { sharedSessionId: sharedSession.sharedSessionId } : { userId }),
       });
       const { fileId } = await generateAndStoreImage({
         modelId: model.id,
@@ -119,7 +122,7 @@ export function buildGenerateImageTool({
         apiKeyId,
         options: { ...imageOptions, signal: options?.abortSignal },
         reportUsage: (usage) => options?.reportUsage?.(usage),
-        userId,
+        userId: sharedSession ? null : userId,
         metadata: { generatedImage: true },
       });
       return { fileId };

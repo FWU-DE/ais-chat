@@ -33,14 +33,16 @@
     "hide-message-text": "Nascondi il testo",
     "playback-speed": "Velocità di riproduzione",
     "audio-playback-position": "Posizione di riproduzione audio",
-    "audio-waveform-loading": "Caricamento della forma d'onda..."
+    "audio-waveform-loading": "Caricamento della forma d'onda...",
+    "generated-image-alt": "Immagine generata"
   },
   "image-generation": {
     "copy-image-success": "Immagine copiata negli appunti",
     "copy-image-error": "Impossibile copiare l’immagine",
     "download-image-error": "Impossibile scaricare l’immagine",
     "copy-image-tooltip": "Copia immagine",
-    "download-image-tooltip": "Scarica immagine"
+    "download-image-tooltip": "Scarica immagine",
+    "ai-badge-toggle-label": "Etichetta IA"
   },
   "characters": {
     "shared": {
@@ -105,7 +107,8 @@
       "mundo_search": "Ricerca in Mundo",
       "math_calculate": "Calcolo eseguito",
       "create_plot": "Grafico creato",
-      "generate_document": "File creato"
+      "generate_document": "File creato",
+      "generate_image": "Immagine generata"
     }
   }
 }

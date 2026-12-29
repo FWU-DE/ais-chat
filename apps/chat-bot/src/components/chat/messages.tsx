@@ -5,6 +5,7 @@ import type { AiActivityStep } from '@/types/ai-activity';
 import { type ChatStatus, type UIMessage } from '@/types/chat';
 import type { SharedChatDocumentContext } from '@/utils/document-generation';
 import { getConversationImages } from '@/utils/images/conversation-images';
+import { getSharedChatImageUrl } from '@/utils/shared-chat-files';
 
 import { ChatBox, type MessageFileModel } from './chat-box';
 import { ConversationImagesContext } from './chat-image';
@@ -54,7 +55,14 @@ export function Messages({
   speechOnly,
   sharedChat,
 }: MessagesProps): React.JSX.Element {
-  const images = getConversationImages({ messages, fileMapping, previews: messageFileMapping });
+  const images = getConversationImages({
+    messages,
+    fileMapping,
+    previews: messageFileMapping,
+    imageUrl: sharedChat
+      ? (file) => getSharedChatImageUrl({ fileId: file.id, ...sharedChat })
+      : undefined,
+  });
   const canRegenerateMessage = messages.some((message) => message.role === 'user');
   const lastMessage = messages[messages.length - 1];
   // Keep the loading animation visible until the assistant actually starts emitting text,
