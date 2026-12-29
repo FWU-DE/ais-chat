@@ -54,7 +54,7 @@ Prefer the shared components from `packages/ui` over custom ones. They already c
 
 ## Status Messages and Timing
 
-- Use `useToast` for short feedback. Toasts are announced by screen readers and can be closed manually, and errors stay visible until they are closed.
+- Use `useToast` for short feedback. Toasts are announced by screen readers and can be closed manually, and errors stay visible until they are closed both on desktop and mobile.
 - Other content that updates without a page change, e.g. loading states, needs `role="status"` or `aria-live="polite"`.
 - Do not let important information disappear after a fixed time.
 - Label time values with their meaning, e.g. "Verbleibende Zeit: 29 Tage, 23 Stunden" instead of only "29d 23h".

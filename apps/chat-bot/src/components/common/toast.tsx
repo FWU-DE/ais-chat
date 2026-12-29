@@ -58,7 +58,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           key={toastKey}
           open={open}
           onOpenChange={setOpen}
-          // Error messages stay visible until they are closed by the user
+          // Error messages stay visible until they are closed by the user, normal messages for TOAST_DURATION_MS
+          // Can be closed with the X button or Esc. Screenreader is interrupted when an error is thrown, otherwise
+          // not. The original reading can be continued afterwards
           duration={type === 'error' ? Infinity : TOAST_DURATION_MS}
           type={type === 'error' ? 'foreground' : 'background'}
           className={cn(
