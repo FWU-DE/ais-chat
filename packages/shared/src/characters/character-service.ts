@@ -56,6 +56,7 @@ import {
   deleteMessageAttachments,
   getAvatarPictureUrl,
 } from '@shared/files/fileService';
+import { assertImageGenerationLimit } from '@shared/image-generation/image-generation-limit';
 import { OverviewFilter } from '@shared/overview-filter';
 import { deleteFileFromS3, getReadOnlySignedUrl, uploadFileToS3 } from '@shared/s3';
 import { ONE_HOUR } from '@shared/s3/const';
@@ -335,8 +336,11 @@ export const updateCharacter = async ({
   // Update the character in database
   const cleanedCharacter = removeNullishValues(character);
   if (cleanedCharacter === undefined) return;
+  // null clears the image limit, so it must not be dropped like other nullish values
+  if (character.imageGenerationLimit === null) cleanedCharacter.imageGenerationLimit = null;
 
   const parsedCharacterValues = updateCharacterSchema.parse(cleanedCharacter);
+  assertImageGenerationLimit({ ...existingCharacter, ...parsedCharacterValues });
   const changedKeys = getChangedKeys({
     entity: existingCharacter,
     values: parsedCharacterValues,

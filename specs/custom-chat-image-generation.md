@@ -4,23 +4,23 @@ Follow-up to [Image generation in the chat (TD-1711)](chat-image-generation.md),
 
 ## Objective
 
-Teachers can allow image generation in an assistant, a character or a learning scenario and cap how many images one session may create. Students in a shared chat and teachers using the assistant can then create images in the conversation. The costs go to the teacher's budget.
+Teachers can allow image generation in an assistant, a character or a learning scenario and cap how many images may be created in one session of a character or learning scenario. Students in a shared chat and teachers using the custom chat can then create images in the conversation. The costs go to the teacher's budget.
 
 ## Terms
 
 This spec uses the terms from the [glossary](../docs/09-glossary.md), the terms from the [TD-1711 spec](chat-image-generation.md#terms) (image generation tool, generated image, reference image, answer, message download, conversation download, generated document) and these:
 
 - **Image generation option:** the setting of an assistant, character or learning scenario that allows image generation in it. The UI label is **Bildgenerierung**.
-- **Image limit:** the optional maximum number of image generation attempts per session, set together with the option.
-- **Session:** one student's conversation in a shared chat (identified by its `sharedSessionId`, kept in the student's browser), or one conversation of a logged-in teacher with an assistant, character or learning scenario.
-- **Image generation attempt:** every call of the image generation tool in a session, whether it succeeds or fails.
+- **Image limit:** the maximum number of image generation attempts per session of a character or learning scenario, set together with the option. It is required while the option is switched on and is 5 when the teacher switches the option on. Assistants have no image limit.
+- **Session:** one student's conversation in a shared chat (identified by its `sharedSessionId`, kept in the student's browser), or one conversation of a logged-in teacher with a character or learning scenario.
+- **Image generation attempt:** every call of the image generation tool in an answer of a session, whether it succeeds or fails.
 - **Owner teacher:** the teacher who shared the shared chat, whose federal state and budget apply to it.
 - **Normal chat** and **custom chat** as in the glossary and the TD-1711 spec: a normal chat has no assistant, character or learning scenario. A custom chat is a chat with one of them.
 
 ## Scope
 
 - In scope:
-  - The image generation option and the image limit in the editors of assistants, characters and learning scenarios.
+  - The image generation option in the editors of assistants, characters and learning scenarios, and the image limit in the editors of characters and learning scenarios.
   - The image generation tool in chats with these custom chats, in shared chats with students and in the chats of logged-in teachers.
   - Enforcing the image limit and informing the LLM about it.
   - Billing to the teacher's budget and to the shared chat's token volume.
@@ -29,7 +29,10 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md), the terms 
 - Out of scope:
   - The normal chat and the image generation page. They keep the behavior from TD-1711.
   - A safety check of the image prompt or the reference images. Shared chats behave as the normal chat does in TD-1711.
-  - Showing students how many generated images are left. - A limit per student across sessions, or a limit across all sessions of one shared chat.
+  - Showing students how many generated images are left.
+  - A limit per student across sessions, or a limit across all sessions of one shared chat.
+  - An image limit for assistants.
+  - A **Message download** in shared chats. It doesn't exist there today.
   - Choosing a model or style, and more than one image generation per answer.
   - Changes to the budgets and to the token volume of shared chats.
 
@@ -39,8 +42,8 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md), the terms 
 
 - AC-1: Given the feature toggle `isImageGenerationEnabled` is `true`, the editor of an assistant, a character and a learning scenario shows the option **Bildgenerierung**, switched off by default.
 - AC-2: Given the feature toggle is `false` or missing, the editors of an assistant, a character and a learning scenario show neither the option nor the image limit.
-- AC-3: Given the option is switched on, the editor shows the field for the image limit. The field is empty by default, which means no limit.
-- AC-4: Given the image limit is not empty, it must be a whole number of at least 1. Otherwise saving fails, the editor shows a validation message at the field, and nothing is saved.
+- AC-3: Given the option is switched on, the editor of a character and a learning scenario shows the required field for the image limit. When the teacher switches the option on and no limit is stored, the field contains 5. A limit stored earlier stays. The label states that the limit applies per session, also in the own chat of the teacher. The editor of an assistant never shows the field.
+- AC-4: Given the option is switched on, the image limit must be a whole number of at least 1. Otherwise saving fails, the editor shows a validation message at the field, and nothing is saved. The same holds when a caller sends an update that would leave the option on without a limit, also when it changes only the option or only the limit; the caller gets an invalid argument error. Switching the option off keeps the stored limit.
 - AC-5: After the release, every existing assistant, character and learning scenario has the option switched off.
 - AC-6: Duplicating an assistant, a character or a learning scenario, or taking one over from a school, community or official template, copies the option and the image limit.
 
@@ -54,27 +57,27 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md), the terms 
 
 ### Image limit
 
-- AC-12: Given the image limit is `n` and the session has fewer than `n` image generation attempts, the image generation tool is offered to the LLM.
-- AC-13: Given the image limit is `n` and the session has `n` image generation attempts, the image generation tool is not offered to the LLM. The LLM is told that the limit for this session is used up. Asking for an image creates no generated image.
-- AC-14: Given the image limit is empty, the number of image generation attempts is not capped. Each answer still allows one generated image at most (TD-1711 AC-13).
-- AC-15: Image generation attempts are counted per session. A new session starts with zero attempts, and sessions don't affect each other.
-- AC-16: Image generation attempts in an answer that is later regenerated still count.
+- AC-12: Given a character or learning scenario, the image limit is `n` and the session has fewer than `n` image generation attempts, the image generation tool is offered to the LLM.
+- AC-13: Given a character or learning scenario, the image limit is `n` and the session has `n` image generation attempts, the image generation tool is not offered to the LLM. The LLM is told that the limit for this session is used up. Asking for an image creates no generated image.
+- AC-14: Given an assistant, the number of image generation attempts is not capped. Each answer still allows one generated image at most (TD-1711 AC-13).
+- AC-15: Image generation attempts are counted per session. A new session starts with zero attempts, and sessions don't affect each other. In the chat of a logged-in teacher with a character or learning scenario, the conversation is the session and the image limit applies as in a shared chat (AC-12, AC-13, AC-18). In the chat with an assistant, the image limit has no effect.
+- AC-16: Given an answer is regenerated, the attempts in the replaced answer no longer count, and the regenerated answer can use one attempt. This holds in a shared chat and in the chat of a logged-in teacher.
 - AC-17: Given the teacher changes the image limit, the attempts already counted stay. A limit below the number of attempts means the image generation tool is not offered.
-- AC-18: Given the image limit is `n` and the session has `k` attempts with `k` below `n`, the LLM is told that `n - k` image generations are left in this session.
+- AC-18: Given a character or learning scenario, the image limit is `n` and the session has `k` attempts with `k` below `n`, the LLM is told that `n - k` image generations are left in this session.
 - AC-19: Given the feature toggle is `true` and the option is switched off, the LLM is told that images cannot be created in this chat. This differs from AC-13, where the LLM is told that the limit is used up. Given the feature toggle is `false` or missing, the LLM gets no information about image generation.
 
 ### Generation and display
 
 - AC-20: Where the image generation tool is offered, generating images, showing them in the answer, the aspect ratio, the one-generation-per-answer rule and failure handling behave as in TD-1711 AC-5 to AC-14.
-- AC-21: In a shared chat, the reference images are the images of the student's session, up to 4 per call. Images attached by the teacher to the custom chat are not reference images. A call with a file ID from another session or from another source fails. Nothing is created and nothing is charged.
-- AC-22: In the chat of a logged-in teacher, a generated image has the fullscreen view with the AI-label switch, with the behavior of the [fullscreen spec](image-fullscreen.md) (AC-1, AC-5, AC-7, AC-8, AC-11 to AC-15).
-- AC-23: In a shared chat, a generated image has no fullscreen button and doesn't open in fullscreen. Nobody can switch the AI marker off, so the image always has the marker.
+- AC-21: In a shared chat, the reference images are the images of the student's session, up to 4 per call. Images attached by the teacher to the custom chat are not reference images. A call with a file ID from another session or from another source fails. Nothing is created and nothing is charged. In the chat of a logged-in teacher, the reference images are the images of the conversation (TD-1711 AC-16), and images attached to the custom chat are not reference images either.
+- AC-22: In the chat of a logged-in teacher and in a shared chat, a generated image has the fullscreen view with the AI-label switch, with the behavior of the [fullscreen spec](image-fullscreen.md) (AC-1, AC-5, AC-7 to AC-18). In a shared chat, the fullscreen view loads the image through the access scoped to the session (AC-25).
+- AC-23: In a shared chat, the AI-label choice of a generated image applies to this image in the open page only, as in the normal chat. After a reload every generated image has the AI label again.
 - AC-24: In a chat where the image generation tool is offered, including a shared chat, the AI activity shows a "Bild generiert" step as in TD-1711 AC-18 and AC-19, also after a page reload.
 - AC-25: A generated image of a shared chat can only be loaded in the session it was created in. Other sessions and the public get no access.
 
 ### Message actions and exports
 
-- AC-26: For an answer with a generated image in these chats, **Copy**, **Message download**, **Regenerate** and **Read aloud** behave as in TD-1711 AC-23 to AC-26. In the chat of a logged-in teacher, they use the current AI-label choice of each image, as in the fullscreen spec (AC-14). In a shared chat, they always include the AI marker.
+- AC-26: For an answer with a generated image in these chats, **Copy**, **Message download**, **Regenerate** and **Read aloud** behave as in TD-1711 AC-23 to AC-26. They use the current AI-label choice of each image, as in the fullscreen spec (AC-14). There is no **Message download** in a shared chat.
 - AC-27: In these chats, **Conversation download** and generated documents embed generated images as in TD-1711 AC-27 and AC-28.
 
 ### Costs
@@ -89,11 +92,11 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md), the terms 
 - **Non-functional requirements:**
   - The option and the limit field are reachable by keyboard and have accessible labels and validation messages. All new UI text is in `de.json`.
   - Strings that students see in a shared chat in another language (the "Bild generiert" step, the fallback alt text and the AI marker) exist in each language that shared chats support.
-  - Generated images of shared chats are reachable only through short-lived signed URLs or routes scoped to the session. They are never public (AC-24).
+  - Generated images of shared chats are reachable only through short-lived signed URLs or routes scoped to the session. They are never public (AC-25).
   - Generated images of shared chats are deleted with the shared chat's other data and files.
 - **Data model:**
-  - **App DB.** Assistants, characters and learning scenarios store the option and the optional limit.
-  - **App DB.** The number of image generation attempts per session is stored so that it survives a reload and a regenerated answer (AC-16).
+  - **App DB.** Assistants, characters and learning scenarios store the option. Characters and learning scenarios also store the limit. It is `NULL` while the option is off and was never set. The database doesn't enforce that it is set while the option is on; the editor and the update actions do.
+  - No new data stores the number of image generation attempts. It follows from the image generation tool calls stored with the answers of the session (AC-15, AC-16).
   - Generated images of shared chats are stored as session files and are not tied to a logged-in user.
   - Usage goes to the existing usage tables of the App DB and the existing image usage tracking table of the API DB. A migration is needed. Schema design is left to the plan.
 - **Interfaces and errors:**
@@ -101,31 +104,94 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md), the terms 
   - No public API changes.
   - Validation errors in the editor: AC-4. Chat errors: as TD-1711 AC-13, AC-14, AC-17 and AC-19, shown by the LLM in the answer.
 - **Access control:**
-  - Only the owner of an assistant, character or learning scenario can change the option and the limit, as for the other settings.
-  - Students can neither change the settings nor influence the limit. They only see images of their own session (AC-21, AC-24).
+  - Only the owner of an assistant, character or learning scenario can change the option and, for characters and learning scenarios, the limit, as for the other settings.
+  - Students can neither change the settings nor influence the limit. They only see images of their own session (AC-21, AC-25).
   - The gate is decided from the owner teacher's settings and federal state each time the tool list is built.
 - **Side effects:**
   - An external call to the image provider.
   - Usage is billed and reported through the existing usage events. Shared chats report it as anonymous usage.
 - **Other criteria:**
   - TD-1711 AC-3 (no tool in a custom chat) stays true for custom chats with the option switched off. AC-7 replaces it for custom chats with the option switched on.
-  - Teachers using the custom chat in their own chat get the same behavior as students, with the limit per conversation.
+  - Teachers using a custom chat in their own chat get the same behavior as students.
 - **Existing code to extend:** the image generation tool builder and its once-per-answer rule, the tool list built for chats, the chat services for assistants, characters and learning scenarios, the shared-chat file and conversation services, and the editors of these custom chats.
-- **Tests:** availability for each combination of toggle, option and image model (AC-7 to AC-10); the limit with and without regeneration (AC-12 to AC-17); information passed to the LLM (AC-13, AC-18, AC-19); validation of the limit (AC-4); access to images from a foreign session (AC-21, AC-24); billing for success and failure (AC-27 to AC-29); unchanged behavior of the normal chat.
-- **Documentation impact:** update [Chat image generation](../docs/concepts/chat-image-generation.md) (custom chats, shared chats, limit, session files) and the shared chat parts of the [runtime view](../docs/06-runtime-view.md). Mention in the TD-1711 spec or concept doc that custom chats are now covered by this spec. The scope of the [fullscreen spec](image-fullscreen.md) says generated images only appear in normal chats. Update it to include generated images in the chats of logged-in teachers with custom chats. Shared chats stay without the fullscreen view and the switch for generated images. No user guide changes.
+- **Tests:** availability for each combination of toggle, option and image model (AC-7 to AC-10); the limit with and without regeneration, counted from the full stored answers and not from the shortened history (AC-12 to AC-17); information passed to the LLM (AC-13, AC-18, AC-19); validation of the limit (AC-4); access to images from a foreign session and rejection of images attached to the custom chat (AC-21, AC-25); billing for success and failure, also when saving the answer fails (AC-28 to AC-30); unchanged behavior of the normal chat.
+- **Documentation impact:** update [Chat image generation](../docs/concepts/chat-image-generation.md) (custom chats, shared chats, limit, session files) and the shared chat parts of the [runtime view](../docs/06-runtime-view.md). Mention in the TD-1711 spec or concept doc that custom chats are now covered by this spec. The scope of the [fullscreen spec](image-fullscreen.md) says generated images only appear in normal chats. Update it to include generated images in custom chats and shared chats. No user guide changes.
 
 ## Decisions
 
 - Each image generation attempt counts, successful or failed. The limit is technically enforced by not offering the tool once it is used up, not by a prompt instruction.
-- The limit is optional. Without a limit, the shared chat's token volume and the teacher's budget cap the costs.
+- The limit is required for characters and learning scenarios while the option is on, with a default of 5. This caps the costs per session in addition to the token volume of the shared chat and the teacher's budget. Existing custom chats have the option off, so none needs a limit after the release.
 - The limit applies per session. A student who starts a new session (for example by clearing the browser storage or using another browser) starts with zero attempts. The token volume of the shared chat still caps the total costs.
-- Attempts in regenerated answers count, so regenerating can't be used to get around the limit.
-- Assistants use the same option and limit as characters and learning scenarios. The costs go to the budget of the teacher who uses the assistant, and the limit applies per conversation.
+- Attempts are counted from the stored tool calls of the session, without a separate counter. Regenerating deletes the replaced answer, so a regenerated answer gets a new attempt, and a user can get around the limit by regenerating. The token volume of the shared chat and the teacher's budget still cap the costs (AC-16).
+- The image limit also applies when the teacher chats with a character or learning scenario in their own chat. The conversation is the session, and regenerating an answer gives a new attempt as in a shared chat (AC-15, AC-16).
+- Assistants have the option but no image limit (AC-3, AC-15). The costs go to the budget of the teacher who uses the assistant.
+- Shared chats have no **Message download**, so AC-26 doesn't cover it there.
 - Prompts and reference images get no additional safety check in shared chats, identical to the normal chat in TD-1711.
 - The option is a property of the custom chat and applies wherever it runs: for students in a shared chat and for the teacher in a logged-in chat.
 - The image limit and the option can only be set while the feature toggle is `true`. If the toggle is later turned off, stored values stay but have no effect (AC-9).
 - Students cannot use the teacher's attached images as reference images (AC-21).
-- In the chat of a logged-in teacher, the fullscreen view and the AI-label switch work as in normal chats (AC-22a). In shared chats, generated images have neither, and the marker always stays (AC-22b).
+- In custom chats and shared chats, the fullscreen view and the AI-label switch work as in normal chats, also for students (AC-22, AC-23). The choice is not stored, so a reload restores the label on every image.
 - When the feature toggle is `true` and the option is off, the LLM is told that images cannot be created, so it can tell "not enabled" from "used up" (AC-19). This changes the system prompt of every custom chat in federal states with the toggle on.
-- The image limit has no maximum, only a minimum of 1 (AC-4).
+- The image limit has no maximum. It is any whole number from 1 on (AC-4). The database doesn't enforce a range; the editor and the update actions validate it.
 - Students learn about the remaining count only from the LLM's answer (AC-18). The UI doesn't show it (see scope).
+- The prompt of the image stays visible in the AI activity of shared chats, as in normal chats (AC-24).
+- The built-in help assistant has no editor, so its option stays off. Its prompt no longer claims that images are impossible in custom chats.
+
+## Plan
+
+Counting: each stored `generate_image` tool call in an assistant message of the session is one attempt (the tool runs once per answer). Count over the full stored messages, not the shortened history. Two parallel requests of one session may exceed the limit by one attempt; the UI sends sequentially, so this is accepted.
+
+PR split: PR 1 = T0–T2 (editors, schema and migration; no runtime effect, the option is off by default), PR 2 = T4–T5, PR 3 = T6–T8, PR 4 = all new tests (T3 and the new tests of the other tasks). PR 2 and PR 3 need the migration of PR 1. The new tests are kept out of PR 1 to PR 3 so that those stay small; they still pass with the tests of PR 4.
+
+- [x] T0 — Align this spec with the decisions (no stored counter, limit in shared chats only, AC references).
+  - Depends on: None.
+  - Touches: `specs/custom-chat-image-generation.md`.
+  - Covers: AC-12 to AC-18, AC-26.
+  - Verify: Read the spec; no reference to a missing AC.
+- [x] T1 — Add the option and the image limit to assistants, characters and learning scenarios.
+  - Depends on: None.
+  - Touches: `packages/shared/src/db/schema.ts`, `packages/shared/migrations` (0117), `apps/chat-bot/e2e/utils/mock.ts`, service test literals in `packages/shared/src/{characters,learning-scenarios}`.
+  - Covers: AC-5.
+  - Verify: `pnpm db:check`, `pnpm check-types`, schema and journal tests in `packages/shared`.
+- [ ] T2 — Show the option and the limit in the three editors.
+  - Depends on: T1.
+  - Touches: `apps/chat-bot/src/components/custom-chat/image-generation/`, the three editors and their `page.tsx`, `apps/chat-bot/messages/de.json`, `updateCharacter` in `packages/shared/src/characters/character-service.ts`.
+  - Covers: AC-1 to AC-4.
+  - Verify: Vitest for the editors and the update services; manual check with the toggle on and off, including an empty, a zero, a negative and a fractional limit (the last three are rejected).
+- [ ] T3 — Test that duplicating and taking over from templates copies the option and the limit.
+  - Depends on: T1.
+  - Touches: `packages/shared/src/templates/template-service.test.ts`, `packages/shared/src/learning-scenarios/learning-scenario-admin-service.test.ts`.
+  - Covers: AC-6.
+  - Verify: `cd packages/shared && pnpm exec vitest run src/templates src/learning-scenarios src/characters src/assistants`.
+- [ ] T4 — Tool core and prompts: count attempts, restrict reference images, add the LLM information.
+  - Depends on: T1.
+  - Touches: `apps/chat-bot/src/app/api/chat/tools/generate-image-availability.ts` (new), `apps/chat-bot/src/app/api/chat/build-tools.ts`, `apps/chat-bot/src/app/api/utils/system-prompt.ts`, the four system prompt builders, the help assistant text in `apps/chat-bot/src/app/api/chat/system-prompt.ts`.
+  - Covers: AC-12 to AC-19, AC-21 (reference rule), AC-30. The functions are not called by a chat service yet; T5 and T6 wire them, so the behavior is only observable after those tasks.
+  - Verify: Vitest for `generate-image-availability`, `build-tools` and the system prompts.
+- [ ] T5 — Offer the tool in the chat of a logged-in teacher with a custom chat.
+  - Depends on: T4.
+  - Touches: `apps/chat-bot/src/app/api/chat/chat-service.ts` and its test.
+  - Covers: AC-7 to AC-11, AC-15, AC-20, AC-28, AC-30.
+  - Verify: `cd apps/chat-bot && pnpm exec vitest run src/app/api/chat`.
+- [ ] T6 — Shared chat backend: offer the tool, store images in the session, check reference images by session, bill reliably.
+  - Depends on: T4.
+  - Touches: `character-chat-service.ts`, `learning-scenario-chat-service.ts`, `shared-chat-conversation-service.ts`, `shared-chat-image-generation.ts` (new), `apps/chat-bot/src/app/api/chat/{build-tools,tools/generate-image-tool}.ts`, `apps/chat-bot/src/utils/images/{generated-image-service,image-generation-input-files}.ts`.
+  - Covers: AC-7 to AC-13, AC-16, AC-17, AC-20, AC-21, AC-25 (storage side), AC-28 to AC-31. Display in the shared chat is T7.
+  - Verify: Vitest for the services; a test that a file of another session is rejected; manual shared chat run with a limit of 1.
+- [ ] T7 — Shared chat display: session URLs, fullscreen view with the AI-label switch, translations, message actions and exports.
+  - Depends on: T6.
+  - Touches: `apps/chat-bot/src/utils/images/conversation-images.ts`, `components/chat/{messages,shared-header-bar}.tsx`, `components/shared-chat/generic-shared-chat.tsx`, `app/(unauth)/ua/download-shared-conversation-button.tsx`, `app/api/shared-chat/shared-chat-conversation-service.ts`, `apps/chat-bot/messages/{en,fr,it,ar,ru,uk}.json`.
+  - Covers: AC-22 to AC-27.
+  - Verify: Vitest for the components and utilities; manual shared chat check of copy, read aloud, conversation download and a generated document.
+- [ ] T8 — Update the documentation.
+  - Depends on: T7.
+  - Touches: `docs/concepts/chat-image-generation.md`, `docs/06-runtime-view.md`, `specs/image-fullscreen.md`, `specs/chat-image-generation.md`.
+  - Covers: Documentation impact.
+  - Verify: Read the changed documents against the code.
+
+## Verification
+
+- AC-5 — `pnpm db:check` → passed. Migration 0117 adds the option with `DEFAULT false NOT NULL` and a nullable limit, so existing rows have the option off.
+- AC-1 to AC-4 (T2) — `tsc --noEmit` in `packages/shared` and `apps/chat-bot` → no errors outside `packages/ai-core` (missing modules `@anthropic-ai/sdk`, `@google/genai`, `@anthropic-ai/vertex-sdk`, so the root `pnpm check-types` and `pnpm lint` cannot pass in this environment). `eslint` on the touched files → no errors. The existing tests of `packages/shared` (`characters`, `learning-scenarios`, `assistants`, `templates`, `db`) → 438 passed.
+- The new tests of this change are in the tests PR (PR 4), including the editor view, the default of 5, the server-side check of the limit and the copy of the settings. They are not part of this branch.
+- AC-1 to AC-4 (T2, manual part) — not run: toggle on and off in the three editors, the missing limit field in the assistant editor, switching the option on (the field gets 5), clearing the field and a zero, negative and fractional limit. Needs a running app with the feature toggle enabled for a federal state.

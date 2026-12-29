@@ -82,6 +82,7 @@ export default async function Page(props: PageProps<'/characters/editor/[charact
         budgetUsedBySharedChat={budgetUsedBySharedChat}
         isWebSearchAvailable={isWebSearchAvailable()}
         isSpeechAvailable={isSpeechAvailable}
+        isImageGenerationAvailable={federalState.featureToggles.isImageGenerationEnabled === true}
         speechVoices={speechVoices}
         officialSharing={officialSharing}
       />

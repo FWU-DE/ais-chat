@@ -8,6 +8,8 @@ import {
   federalStatesSchema,
   FileModel,
   gradeRangesSchema,
+  imageGenerationLimitSchema,
+  isImageGenerationLimitMissing,
   languagesSchema,
   LearningScenarioOptionalShareDataModel,
   schoolTypesSchema,
@@ -52,6 +54,7 @@ import {
   extractFilterValues,
   toFilterGroup,
 } from '@/components/custom-chat/filter/custom-chat-filter-utils';
+import { CustomChatImageGenerationEditView } from '@/components/custom-chat/image-generation/custom-chat-image-generation-edit-view';
 import { CustomChatLicenseInformationEditView } from '@/components/custom-chat/license-information/custom-chat-license-information-edit-view';
 import { CustomChatShareWithLearners } from '@/components/custom-chat/share-with-learners/custom-chat-share-with-learners';
 import { CommunityTemplateRequest } from '@/components/custom-chat/sharing/community-template-request';
@@ -132,31 +135,43 @@ function createLearningScenarioFieldValidationConfig(t: LearningScenarioTranslat
 }
 
 function createLearningScenarioFormValuesSchema(t: LearningScenarioTranslator) {
-  return z.object({
-    name: z.string().trim().min(1, t('name-required')),
-    author: z.string(),
-    description: z.string(),
-    additionalInstructions: z.string(),
-    studentExercise: z.string(),
-    didacticCommentary: z.string().max(DIDACTIC_COMMENTARY_LENGTH_LIMIT),
-    licenseInformation: z.string().max(LICENSE_INFORMATION_LENGTH_LIMIT),
-    modelId: z.string(),
-    schoolTypes: z.array(schoolTypesSchema),
-    gradeRanges: z.array(gradeRangesSchema),
-    subjects: z.array(subjectsSchema),
-    categories: z.array(categoriesSchema),
-    federalStates: z.array(federalStatesSchema),
-    languages: z.array(languagesSchema),
-    isSchoolShared: z.boolean(),
-    isCommunityShared: z.boolean(),
-    hasLinkAccess: z.boolean(),
-    isWebSearchEnabled: z.boolean(),
-    webSearchScope: webSearchScopeSchema,
-    webSearchIncludedDomains: z.array(z.string()),
-    isSpeechEnabled: z.boolean(),
-    voice: z.string(),
-    speechOnly: z.boolean(),
-  });
+  return z
+    .object({
+      name: z.string().trim().min(1, t('name-required')),
+      author: z.string(),
+      description: z.string(),
+      additionalInstructions: z.string(),
+      studentExercise: z.string(),
+      didacticCommentary: z.string().max(DIDACTIC_COMMENTARY_LENGTH_LIMIT),
+      licenseInformation: z.string().max(LICENSE_INFORMATION_LENGTH_LIMIT),
+      modelId: z.string(),
+      schoolTypes: z.array(schoolTypesSchema),
+      gradeRanges: z.array(gradeRangesSchema),
+      subjects: z.array(subjectsSchema),
+      categories: z.array(categoriesSchema),
+      federalStates: z.array(federalStatesSchema),
+      languages: z.array(languagesSchema),
+      isSchoolShared: z.boolean(),
+      isCommunityShared: z.boolean(),
+      hasLinkAccess: z.boolean(),
+      isWebSearchEnabled: z.boolean(),
+      webSearchScope: webSearchScopeSchema,
+      webSearchIncludedDomains: z.array(z.string()),
+      isSpeechEnabled: z.boolean(),
+      voice: z.string(),
+      speechOnly: z.boolean(),
+      isImageGenerationEnabled: z.boolean(),
+      imageGenerationLimit: imageGenerationLimitSchema,
+    })
+    .superRefine((values, ctx) => {
+      if (isImageGenerationLimitMissing(values)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: t('image-limit-required'),
+          path: ['imageGenerationLimit'],
+        });
+      }
+    });
 }
 
 export type LearningScenarioFormValues = z.infer<
@@ -174,6 +189,7 @@ export function LearningScenarioEdit({
   budgetUsedBySharedChat,
   isWebSearchAvailable,
   isSpeechAvailable,
+  isImageGenerationAvailable,
   speechVoices,
   initialIsFavorite,
   officialSharing,
@@ -188,6 +204,7 @@ export function LearningScenarioEdit({
   budgetUsedBySharedChat: number;
   isWebSearchAvailable: boolean;
   isSpeechAvailable: boolean;
+  isImageGenerationAvailable: boolean;
   speechVoices: SpeechVoice[];
   initialIsFavorite: boolean;
   officialSharing: OfficialSharingEditorData | null;
@@ -238,6 +255,8 @@ export function LearningScenarioEdit({
     isSpeechEnabled: learningScenario.isSpeechEnabled,
     voice: resolveInitialVoice(learningScenario.voice, speechVoices),
     speechOnly: learningScenario.speechOnly,
+    isImageGenerationEnabled: learningScenario.isImageGenerationEnabled,
+    imageGenerationLimit: learningScenario.imageGenerationLimit,
   };
 
   const {
@@ -655,6 +674,22 @@ export function LearningScenarioEdit({
                 }}
                 onSpeechOnlyChange={() => {
                   void flushAutoSave();
+                }}
+              />
+            )}
+
+            {isImageGenerationAvailable && (
+              <CustomChatImageGenerationEditView
+                control={control}
+                onCheckedChange={() => {
+                  void flushAutoSave();
+                }}
+                limit={{
+                  control,
+                  getLimit: () => getValues('imageGenerationLimit'),
+                  setLimit: (limit) =>
+                    setValue('imageGenerationLimit', limit, { shouldDirty: true }),
+                  onBlur: handleAutoSave,
                 }}
               />
             )}

@@ -58,6 +58,7 @@ import {
   deleteMessageAttachments,
   getAvatarPictureUrl,
 } from '@shared/files/fileService';
+import { assertImageGenerationLimit } from '@shared/image-generation/image-generation-limit';
 import { duplicateLearningScenario } from '@shared/learning-scenarios/learning-scenario-admin-service';
 import { OverviewFilter } from '@shared/overview-filter';
 import { deleteFileFromS3, getReadOnlySignedUrl, uploadFileToS3 } from '@shared/s3';
@@ -243,6 +244,7 @@ export async function updateLearningScenario({
   verifyWriteAccess({ item: learningScenario, user });
 
   const parsedData = updateLearningScenarioSchema.parse(data);
+  assertImageGenerationLimit({ ...learningScenario, ...parsedData });
   const changedKeys = getChangedKeys({
     entity: learningScenario,
     values: parsedData,

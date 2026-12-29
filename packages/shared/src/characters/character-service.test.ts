@@ -1592,6 +1592,8 @@ describe('character-service', () => {
         isSpeechEnabled: true,
         voice: '',
         speechOnly: false,
+        isImageGenerationEnabled: false,
+        imageGenerationLimit: null,
         createdAt: NOW,
         updatedAt: NOW,
         attachedLinks: [],

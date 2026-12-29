@@ -63,6 +63,7 @@ export default async function Page(props: PageProps<'/assistants/editor/[assista
         initialCommunityTemplateRequest={communityTemplateRequest}
         isWebSearchAvailable={isWebSearchAvailable()}
         isSpeechAvailable={isSpeechAvailable}
+        isImageGenerationAvailable={federalState.featureToggles.isImageGenerationEnabled === true}
         speechVoices={speechVoices}
         officialSharing={officialSharing}
       />

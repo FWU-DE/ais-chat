@@ -9,6 +9,8 @@ import {
   federalStatesSchema,
   FileModel,
   gradeRangesSchema,
+  imageGenerationLimitSchema,
+  isImageGenerationLimitMissing,
   languagesSchema,
   schoolTypesSchema,
   type SpeechVoice,
@@ -52,6 +54,7 @@ import {
   extractFilterValues,
   toFilterGroup,
 } from '@/components/custom-chat/filter/custom-chat-filter-utils';
+import { CustomChatImageGenerationEditView } from '@/components/custom-chat/image-generation/custom-chat-image-generation-edit-view';
 import { CustomChatLicenseInformationEditView } from '@/components/custom-chat/license-information/custom-chat-license-information-edit-view';
 import { CustomChatShareWithLearners } from '@/components/custom-chat/share-with-learners/custom-chat-share-with-learners';
 import { CommunityTemplateRequest } from '@/components/custom-chat/sharing/community-template-request';
@@ -129,31 +132,43 @@ function createCharacterFieldValidationConfig(t: CharacterTranslator) {
 }
 
 function createCharacterFormValuesSchema(t: CharacterTranslator) {
-  return z.object({
-    name: z.string().trim().min(1, t('name-required')),
-    author: z.string(),
-    description: z.string(),
-    instructions: z.string(),
-    initialMessage: z.string(),
-    didacticCommentary: z.string().max(DIDACTIC_COMMENTARY_LENGTH_LIMIT),
-    licenseInformation: z.string().max(LICENSE_INFORMATION_LENGTH_LIMIT),
-    modelId: z.string(),
-    schoolTypes: z.array(schoolTypesSchema),
-    gradeRanges: z.array(gradeRangesSchema),
-    subjects: z.array(subjectsSchema),
-    categories: z.array(categoriesSchema),
-    federalStates: z.array(federalStatesSchema),
-    languages: z.array(languagesSchema),
-    isSchoolShared: z.boolean(),
-    isCommunityShared: z.boolean(),
-    hasLinkAccess: z.boolean(),
-    isWebSearchEnabled: z.boolean(),
-    webSearchScope: webSearchScopeSchema,
-    webSearchIncludedDomains: z.array(z.string()),
-    isSpeechEnabled: z.boolean(),
-    voice: z.string(),
-    speechOnly: z.boolean(),
-  });
+  return z
+    .object({
+      name: z.string().trim().min(1, t('name-required')),
+      author: z.string(),
+      description: z.string(),
+      instructions: z.string(),
+      initialMessage: z.string(),
+      didacticCommentary: z.string().max(DIDACTIC_COMMENTARY_LENGTH_LIMIT),
+      licenseInformation: z.string().max(LICENSE_INFORMATION_LENGTH_LIMIT),
+      modelId: z.string(),
+      schoolTypes: z.array(schoolTypesSchema),
+      gradeRanges: z.array(gradeRangesSchema),
+      subjects: z.array(subjectsSchema),
+      categories: z.array(categoriesSchema),
+      federalStates: z.array(federalStatesSchema),
+      languages: z.array(languagesSchema),
+      isSchoolShared: z.boolean(),
+      isCommunityShared: z.boolean(),
+      hasLinkAccess: z.boolean(),
+      isWebSearchEnabled: z.boolean(),
+      webSearchScope: webSearchScopeSchema,
+      webSearchIncludedDomains: z.array(z.string()),
+      isSpeechEnabled: z.boolean(),
+      voice: z.string(),
+      speechOnly: z.boolean(),
+      isImageGenerationEnabled: z.boolean(),
+      imageGenerationLimit: imageGenerationLimitSchema,
+    })
+    .superRefine((values, ctx) => {
+      if (isImageGenerationLimitMissing(values)) {
+        ctx.addIssue({
+          code: 'custom',
+          message: t('image-limit-required'),
+          path: ['imageGenerationLimit'],
+        });
+      }
+    });
 }
 
 export type CharacterFormValues = z.infer<ReturnType<typeof createCharacterFormValuesSchema>>;
@@ -169,6 +184,7 @@ export function CharacterEdit({
   budgetUsedBySharedChat,
   isWebSearchAvailable,
   isSpeechAvailable,
+  isImageGenerationAvailable,
   speechVoices,
   initialIsFavorite,
   officialSharing,
@@ -183,6 +199,7 @@ export function CharacterEdit({
   budgetUsedBySharedChat: number;
   isWebSearchAvailable: boolean;
   isSpeechAvailable: boolean;
+  isImageGenerationAvailable: boolean;
   speechVoices: SpeechVoice[];
   initialIsFavorite: boolean;
   officialSharing: OfficialSharingEditorData | null;
@@ -228,6 +245,8 @@ export function CharacterEdit({
     isSpeechEnabled: character.isSpeechEnabled,
     voice: resolveInitialVoice(character.voice, speechVoices),
     speechOnly: character.speechOnly,
+    isImageGenerationEnabled: character.isImageGenerationEnabled,
+    imageGenerationLimit: character.imageGenerationLimit,
   };
 
   const {
@@ -278,6 +297,8 @@ export function CharacterEdit({
           isSpeechEnabled: data.isSpeechEnabled,
           voice: data.voice,
           speechOnly: data.speechOnly,
+          isImageGenerationEnabled: data.isImageGenerationEnabled,
+          imageGenerationLimit: data.imageGenerationLimit,
         });
 
         return updateResult.success;
@@ -630,6 +651,21 @@ export function CharacterEdit({
               }}
               onSpeechOnlyChange={() => {
                 void flushAutoSave();
+              }}
+            />
+          )}
+
+          {isImageGenerationAvailable && (
+            <CustomChatImageGenerationEditView
+              control={control}
+              onCheckedChange={() => {
+                void flushAutoSave();
+              }}
+              limit={{
+                control,
+                getLimit: () => getValues('imageGenerationLimit'),
+                setLimit: (limit) => setValue('imageGenerationLimit', limit, { shouldDirty: true }),
+                onBlur: handleAutoSave,
               }}
             />
           )}

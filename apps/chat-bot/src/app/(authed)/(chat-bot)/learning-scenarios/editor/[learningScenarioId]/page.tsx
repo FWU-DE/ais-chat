@@ -86,6 +86,7 @@ export default async function Page(
         budgetUsedBySharedChat={budgetUsedBySharedChat}
         isWebSearchAvailable={isWebSearchAvailable()}
         isSpeechAvailable={isSpeechAvailable}
+        isImageGenerationAvailable={federalState.featureToggles.isImageGenerationEnabled === true}
         speechVoices={speechVoices}
         officialSharing={officialSharing}
       />

@@ -336,6 +336,7 @@
     "description": "Mit individuell konfigurierten Dialogpartnern wird das Lernen lebendig und inspirierend. Fiktive Gesprächspartner helfen dabei, Themen zu vertiefen, die Lernenden emotional anzusprechen und sie neugierig zu machen. Die zeitlich begrenzten Chats werden einfach einzeln oder gruppenweise mit den Lernenden geteilt.",
     "back-button": "Dialogpartner",
     "back-button-aria-label": "Zurück zu den Dialogpartnern",
+    "image-limit-required": "Bitte eine Anzahl an Bildern pro Sitzung angeben.",
     "name-required": "Der Name darf nicht leer sein.",
     "description-label": "Kurzbeschreibung",
     "description-placeholder": "Neuer Schüler in einer DaZ-Klasse",
@@ -455,6 +456,7 @@
     "back-button-aria-label": "Zurück zu den Lernszenarien",
     "name-label": "Name des Lernszenarios",
     "name-placeholder": "Name des Lernszenarios",
+    "image-limit-required": "Bitte eine Anzahl an Bildern pro Sitzung angeben.",
     "name-required": "Der Name darf nicht leer sein.",
     "name-max-length": "Der Name darf maximal {maxLength} Zeichen lang sein.",
     "description-label": "Kurzbeschreibung",
@@ -797,6 +799,13 @@
       "voice-preview-text": "Hallo, schön, dass du da bist. Wie kann ich dir heute helfen?",
       "speech-only-label": "Nur Sprache, kein Text",
       "speech-only-tooltip": "Falls aktiviert, werden die Antworten initial nur als Audio bereitgestellt. Über ein Text-Icon kann bei Bedarf der Text angezeigt werden."
+    },
+    "image-generation": {
+      "heading": "Bildgenerierung",
+      "heading-tooltip": "Falls aktiviert, kann AIS.chat im Chat Bilder erstellen.",
+      "limit-label": "Maximale Anzahl an Bildern pro Sitzung",
+      "limit-description": "Gilt pro Sitzung, auch wenn du selbst mit dem Chat schreibst. Standardmäßig sind 5 Bilder erlaubt.",
+      "limit-invalid": "Bitte eine ganze Zahl ab 1 eingeben."
     }
   },
   "assistants": {

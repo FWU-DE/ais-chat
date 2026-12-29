@@ -51,6 +51,7 @@ import {
   extractFilterValues,
   toFilterGroup,
 } from '@/components/custom-chat/filter/custom-chat-filter-utils';
+import { CustomChatImageGenerationEditView } from '@/components/custom-chat/image-generation/custom-chat-image-generation-edit-view';
 import { CustomChatLicenseInformationEditView } from '@/components/custom-chat/license-information/custom-chat-license-information-edit-view';
 import { CommunityTemplateRequest } from '@/components/custom-chat/sharing/community-template-request';
 import {
@@ -142,6 +143,7 @@ function createAssistantFormValuesSchema(t: AssistantTranslator) {
     isSpeechEnabled: z.boolean(),
     voice: z.string(),
     speechOnly: z.boolean(),
+    isImageGenerationEnabled: z.boolean(),
     promptSuggestions: z
       .array(
         z.object({
@@ -165,6 +167,7 @@ export function AssistantEdit({
   initialCommunityTemplateRequest,
   isWebSearchAvailable,
   isSpeechAvailable,
+  isImageGenerationAvailable,
   speechVoices,
   initialIsFavorite,
   officialSharing,
@@ -176,6 +179,7 @@ export function AssistantEdit({
   initialCommunityTemplateRequest: CommunityTemplateRequestWithEvents | null;
   isWebSearchAvailable: boolean;
   isSpeechAvailable: boolean;
+  isImageGenerationAvailable: boolean;
   speechVoices: SpeechVoice[];
   initialIsFavorite: boolean;
   officialSharing: OfficialSharingEditorData | null;
@@ -217,6 +221,7 @@ export function AssistantEdit({
     isSpeechEnabled: assistant.isSpeechEnabled,
     voice: resolveInitialVoice(assistant.voice, speechVoices),
     speechOnly: assistant.speechOnly,
+    isImageGenerationEnabled: assistant.isImageGenerationEnabled,
     promptSuggestions:
       assistant.promptSuggestions && assistant.promptSuggestions.length > 0
         ? assistant.promptSuggestions.map((s) => ({ value: s }))
@@ -268,6 +273,7 @@ export function AssistantEdit({
           isSpeechEnabled: data.isSpeechEnabled,
           voice: data.voice,
           speechOnly: data.speechOnly,
+          isImageGenerationEnabled: data.isImageGenerationEnabled,
           promptSuggestions: data.promptSuggestions
             .map((suggestion) => suggestion.value.trim())
             .filter((suggestion) => suggestion.length > 0),
@@ -548,6 +554,15 @@ export function AssistantEdit({
                 void flushAutoSave();
               }}
               onSpeechOnlyChange={() => {
+                void flushAutoSave();
+              }}
+            />
+          )}
+
+          {isImageGenerationAvailable && (
+            <CustomChatImageGenerationEditView
+              control={control}
+              onCheckedChange={() => {
                 void flushAutoSave();
               }}
             />

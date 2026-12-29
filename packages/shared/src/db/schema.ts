@@ -424,6 +424,19 @@ export type WebSearchModel = {
 
 export const webSearchIncludedDomainsSchema = z.array(z.string());
 
+export const DEFAULT_IMAGE_GENERATION_LIMIT = 5;
+
+// A limit is a whole number from 1 on. Whether it is required depends on the option.
+export const imageGenerationLimitSchema = z.number().int().min(1).nullable();
+
+/** Characters and learning scenarios need a limit as soon as they allow image generation. */
+export function isImageGenerationLimitMissing(value: {
+  isImageGenerationEnabled: boolean;
+  imageGenerationLimit: number | null;
+}) {
+  return value.isImageGenerationEnabled && value.imageGenerationLimit === null;
+}
+
 export const suspensionRequestReasonSchema = z.enum([
   'copyright_violation',
   'false_or_outdated_information',
@@ -610,6 +623,8 @@ export const characterTable = pgTable(
     isSpeechEnabled: boolean('is_speech_enabled').notNull().default(true),
     voice: text('voice').notNull().default(''),
     speechOnly: boolean('speech_only').notNull().default(false),
+    isImageGenerationEnabled: boolean('is_image_generation_enabled').notNull().default(false),
+    imageGenerationLimit: integer('image_generation_limit'),
     createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { mode: 'date', withTimezone: true })
       .defaultNow()
@@ -662,6 +677,7 @@ export const characterUpdateSchema = createUpdateSchema(characterTable)
     filterGroup: filterGroupSchema.optional(),
     webSearchScope: webSearchScopeSchema.optional(),
     webSearchIncludedDomains: webSearchIncludedDomainsSchema.optional(),
+    imageGenerationLimit: imageGenerationLimitSchema.optional(),
   });
 
 export type CharacterSelectModel = z.infer<typeof characterSelectSchema>;
@@ -864,6 +880,8 @@ export const learningScenarioTable = pgTable(
     isSpeechEnabled: boolean('is_speech_enabled').notNull().default(true),
     voice: text('voice').notNull().default(''),
     speechOnly: boolean('speech_only').notNull().default(false),
+    isImageGenerationEnabled: boolean('is_image_generation_enabled').notNull().default(false),
+    imageGenerationLimit: integer('image_generation_limit'),
   },
   (table) => [index().on(table.userId)],
 );
@@ -902,6 +920,7 @@ export const learningScenarioUpdateSchema = createUpdateSchema(learningScenarioT
     filterGroup: filterGroupSchema.optional(),
     webSearchScope: webSearchScopeSchema.optional(),
     webSearchIncludedDomains: webSearchIncludedDomainsSchema.optional(),
+    imageGenerationLimit: imageGenerationLimitSchema.optional(),
   });
 
 export type LearningScenarioSelectModel = z.infer<typeof learningScenarioSelectSchema>;
@@ -1378,6 +1397,8 @@ export const assistantTable = pgTable(
     isSpeechEnabled: boolean('is_speech_enabled').notNull().default(true),
     voice: text('voice').notNull().default(''),
     speechOnly: boolean('speech_only').notNull().default(false),
+    isImageGenerationEnabled: boolean('is_image_generation_enabled').notNull().default(false),
+    imageGenerationLimit: integer('image_generation_limit'),
     pictureId: text('picture_id'),
     description: text('description'),
     instructions: text('instructions'),
@@ -1432,6 +1453,7 @@ export const assistantUpdateSchema = createUpdateSchema(assistantTable)
     filterGroup: filterGroupSchema.optional(),
     webSearchScope: webSearchScopeSchema.optional(),
     webSearchIncludedDomains: webSearchIncludedDomainsSchema.optional(),
+    imageGenerationLimit: imageGenerationLimitSchema.optional(),
   });
 
 export type AssistantSelectModel = z.infer<typeof assistantSelectSchema>;
