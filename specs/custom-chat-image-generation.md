@@ -89,7 +89,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md), the terms 
 - **Non-functional requirements:**
   - The option and the limit field are reachable by keyboard and have accessible labels and validation messages. All new UI text is in `de.json`.
   - Strings that students see in a shared chat in another language (the "Bild generiert" step, the fallback alt text and the AI marker) exist in each language that shared chats support.
-  - Generated images of shared chats are reachable only through short-lived signed URLs or routes scoped to the session. They are never public (AC-24).
+  - Generated images of shared chats are reachable only through short-lived signed URLs or routes scoped to the session. They are never public (AC-25).
   - Generated images of shared chats are deleted with the shared chat's other data and files.
 - **Data model:**
   - **App DB.** Assistants, characters and learning scenarios store the option and the optional limit.
@@ -111,7 +111,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md), the terms 
   - TD-1711 AC-3 (no tool in a custom chat) stays true for custom chats with the option switched off. AC-7 replaces it for custom chats with the option switched on.
   - Teachers using the custom chat in their own chat get the same behavior as students, with the limit per conversation.
 - **Existing code to extend:** the image generation tool builder and its once-per-answer rule, the tool list built for chats, the chat services for assistants, characters and learning scenarios, the shared-chat file and conversation services, and the editors of these custom chats.
-- **Tests:** availability for each combination of toggle, option and image model (AC-7 to AC-10); the limit with and without regeneration (AC-12 to AC-17); information passed to the LLM (AC-13, AC-18, AC-19); validation of the limit (AC-4); access to images from a foreign session (AC-21, AC-24); billing for success and failure (AC-27 to AC-29); unchanged behavior of the normal chat.
+- **Tests:** availability for each combination of toggle, option and image model (AC-7 to AC-10); the limit with and without regeneration (AC-12 to AC-17); information passed to the LLM (AC-13, AC-18, AC-19); validation of the limit (AC-4); access to images from a foreign session (AC-21, AC-24); billing and budget behavior for success and failure (AC-28 to AC-31); unchanged behavior of the normal chat.
 - **Documentation impact:** update [Chat image generation](../docs/concepts/chat-image-generation.md) (custom chats, shared chats, limit, session files) and the shared chat parts of the [runtime view](../docs/06-runtime-view.md). Mention in the TD-1711 spec or concept doc that custom chats are now covered by this spec. The scope of the [fullscreen spec](image-fullscreen.md) says generated images only appear in normal chats. Update it to include generated images in the chats of logged-in teachers with custom chats. Shared chats stay without the fullscreen view and the switch for generated images. No user guide changes.
 
 ## Decisions
@@ -125,7 +125,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md), the terms 
 - The option is a property of the custom chat and applies wherever it runs: for students in a shared chat and for the teacher in a logged-in chat.
 - The image limit and the option can only be set while the feature toggle is `true`. If the toggle is later turned off, stored values stay but have no effect (AC-9).
 - Students cannot use the teacher's attached images as reference images (AC-21).
-- In the chat of a logged-in teacher, the fullscreen view and the AI-label switch work as in normal chats (AC-22a). In shared chats, generated images have neither, and the marker always stays (AC-22b).
+- In the chat of a logged-in teacher, the fullscreen view and the AI-label switch work as in normal chats (AC-22). In shared chats, generated images have neither, and the marker always stays (AC-23).
 - When the feature toggle is `true` and the option is off, the LLM is told that images cannot be created, so it can tell "not enabled" from "used up" (AC-19). This changes the system prompt of every custom chat in federal states with the toggle on.
 - The image limit has no maximum, only a minimum of 1 (AC-4).
 - Students learn about the remaining count only from the LLM's answer (AC-18). The UI doesn't show it (see scope).
