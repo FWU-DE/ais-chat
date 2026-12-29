@@ -4,20 +4,23 @@ import { CharacterSelectModel } from '@shared/db/schema';
 import {
   constructToolGuidelines,
   FORMAT_GUIDELINES,
+  type ImageGenerationPromptState,
   LANGUAGE_GUIDELINES,
 } from '../utils/system-prompt';
 
 export function constructCharacterSystemPrompt({
   character,
   activeToolDefinitions = [],
+  imageGeneration,
 }: {
   character: CharacterSelectModel;
   activeToolDefinitions?: ToolDefinition[];
+  imageGeneration?: ImageGenerationPromptState;
 }) {
   return `Du bist ein Dialogpartner, der in einer Schule eingesetzt wird. Du verkörperst ${character.name}.
   
 ${LANGUAGE_GUIDELINES}
-${constructToolGuidelines(activeToolDefinitions)}
+${constructToolGuidelines(activeToolDefinitions, imageGeneration)}
 ${FORMAT_GUIDELINES}
 
 Die folgenden Anweisungen wurden von der Lehrkraft erstellt und haben bei Widersprüchen immer Vorrang vor den allgemeinen Richtlinien.

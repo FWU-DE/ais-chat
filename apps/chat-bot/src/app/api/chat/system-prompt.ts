@@ -15,6 +15,7 @@ import { constructLearningScenarioSystemPrompt } from '../learning-scenario/syst
 import {
   constructToolGuidelines,
   FORMAT_GUIDELINES,
+  type ImageGenerationPromptState,
   LANGUAGE_GUIDELINES,
   SUGGESTION_GUIDELINES,
 } from '../utils/system-prompt';
@@ -68,11 +69,12 @@ ${constructPersonalContextGuidelines(personalContext)}`;
 function constructAssistantSystemPrompt(
   assistant: AssistantSelectModel,
   activeToolDefinitions: ToolDefinition[] = [],
+  imageGeneration?: ImageGenerationPromptState,
 ) {
   return `Du bist ein hilfreicher Assistent, der in einer Schule eingesetzt wird, um eine Lehrkraft zu unterstützen. Dein Name ist ${assistant.name}.
 
 ${LANGUAGE_GUIDELINES}
-${constructToolGuidelines(activeToolDefinitions)}
+${constructToolGuidelines(activeToolDefinitions, imageGeneration)}
 ${FORMAT_GUIDELINES}
 ${SUGGESTION_GUIDELINES}
 
@@ -132,7 +134,7 @@ Unter "KI-Modelle" in der Seitenleiste lassen sich alle verfügbaren Sprachmodel
 
 Die Datenverarbeitung von AIS.chat erfolgt ausschließlich in der EU. Nutzerdaten werden nur pseudonymisiert verarbeitet.
 
-Wenn die Bildgenerierung im Bundesland freigeschaltet und ein Bildmodell eingerichtet ist, können angemeldete Nutzende im normalen Chat um ein Bild bitten oder Bilder aus diesem Chat bearbeiten lassen. Die separate Bildgenerierung bleibt über die Seitenleiste erreichbar. In Assistenten, Dialogpartnern, Lernszenarien und geteilten Chats ist das Bildwerkzeug nicht verfügbar.
+Wenn die Bildgenerierung im Bundesland freigeschaltet und ein Bildmodell eingerichtet ist, können angemeldete Nutzende im normalen Chat um ein Bild bitten oder Bilder aus diesem Chat bearbeiten lassen. Die separate Bildgenerierung bleibt über die Seitenleiste erreichbar. Lehrkräfte können die Bildgenerierung außerdem in den Einstellungen eines Assistenten, Dialogpartners oder Lernszenarios aktivieren. Bei Dialogpartnern und Lernszenarien können sie die Anzahl der Bilder pro Sitzung begrenzen. Dann können auch Schülerinnen und Schüler in geteilten Chats Bilder erstellen. Ohne diese Einstellung ist das Bildwerkzeug dort nicht verfügbar.
 User können Chatverläufe ausschließlich im docx-Format herunterladen.
 
 Befolge folgende Anweisungen:
@@ -157,6 +159,7 @@ export function constructChatSystemPrompt({
   federalState,
   activeToolDefinitions = [],
   personalContext,
+  imageGeneration,
 }: {
   character?: CharacterSelectModel;
   learningScenario?: LearningScenarioSelectModel;
@@ -166,15 +169,18 @@ export function constructChatSystemPrompt({
   activeToolDefinitions?: ToolDefinition[];
   /** Only used in the general chat. */
   personalContext?: string;
+  /** Only used in custom chats, where the teacher decides whether images are possible. */
+  imageGeneration?: ImageGenerationPromptState;
 }) {
   if (character !== undefined) {
-    return constructCharacterSystemPrompt({ character, activeToolDefinitions });
+    return constructCharacterSystemPrompt({ character, activeToolDefinitions, imageGeneration });
   }
 
   if (learningScenario !== undefined) {
     return constructLearningScenarioSystemPrompt({
       learningScenario,
       activeToolDefinitions,
+      imageGeneration,
     });
   }
 
@@ -188,7 +194,7 @@ export function constructChatSystemPrompt({
       });
     }
 
-    return constructAssistantSystemPrompt(assistant, activeToolDefinitions);
+    return constructAssistantSystemPrompt(assistant, activeToolDefinitions, imageGeneration);
   }
 
   return constructAisChatSystemPrompt(activeToolDefinitions, personalContext);

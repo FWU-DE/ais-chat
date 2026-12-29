@@ -67,6 +67,10 @@ import { buildTools } from './build-tools';
 import { prepareAgentMessages } from './prepare-agent-messages';
 import { constructChatSystemPrompt } from './system-prompt';
 import {
+  countImageGenerationAttempts,
+  resolveCustomChatImageGeneration,
+} from './tools/generate-image-availability';
+import {
   annotateMessageAttachmentNames,
   convertToAiCoreMessages,
   getChatTitle,
@@ -411,10 +415,33 @@ export async function sendChatMessage({
 
   const isNormalChat =
     activeConversation.type === 'chat' && !characterId && !learningScenarioId && !assistantId;
-  const imageModel =
-    isNormalChat && user.federalState.featureToggles.isImageGenerationEnabled
-      ? (await getImageModelsWithDefault(user.federalState.id)).defaultImageModel
+  // The help assistant has no editor, so it never offers images.
+  const customChat =
+    activeAssistant?.id === HELP_MODE_ASSISTANT_ID
+      ? undefined
+      : (activeCharacter ?? activeLearningScenario ?? activeAssistant);
+  const isImageGenerationEnabled =
+    user.federalState.featureToggles.isImageGenerationEnabled === true;
+  const needsImageModel =
+    activeConversation.type === 'chat' &&
+    isImageGenerationEnabled &&
+    (isNormalChat || customChat?.isImageGenerationEnabled === true);
+  const defaultImageModel = needsImageModel
+    ? (await getImageModelsWithDefault(user.federalState.id)).defaultImageModel
+    : undefined;
+  // Assistants have no image limit; characters and learning scenarios apply it in every chat.
+  const imageGenerationLimit = (activeCharacter ?? activeLearningScenario)?.imageGenerationLimit;
+  const customChatImageGeneration =
+    customChat !== undefined
+      ? resolveCustomChatImageGeneration({
+          isFeatureEnabled: isImageGenerationEnabled,
+          isOptionEnabled: customChat.isImageGenerationEnabled,
+          imageModel: defaultImageModel,
+          limit: imageGenerationLimit,
+          attempts: countImageGenerationAttempts(activeConversationMessages),
+        })
       : undefined;
+  const imageModel = isNormalChat ? defaultImageModel : customChatImageGeneration?.imageModel;
 
   const messagesWithImages = await prepareAgentMessages({
     messages: prunedMessages,
@@ -469,6 +496,7 @@ export async function sendChatMessage({
     isTeacher: user.userRole === 'teacher',
     federalState: user.federalState,
     activeToolDefinitions: Object.values(tools.toolRegistry).map((entry) => entry.definition),
+    imageGeneration: customChatImageGeneration?.promptState,
   });
 
   const assistantMessageId = crypto.randomUUID();

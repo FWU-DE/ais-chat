@@ -164,12 +164,12 @@ PR split: PR 1 = T0–T2 (editors, schema and migration; no runtime effect, the 
   - Touches: `packages/shared/src/templates/template-service.test.ts`, `packages/shared/src/learning-scenarios/learning-scenario-admin-service.test.ts`.
   - Covers: AC-6.
   - Verify: `cd packages/shared && pnpm exec vitest run src/templates src/learning-scenarios src/characters src/assistants`.
-- [ ] T4 — Tool core and prompts: count attempts, restrict reference images, add the LLM information.
+- [x] T4 — Tool core and prompts: count attempts, restrict reference images, add the LLM information.
   - Depends on: T1.
   - Touches: `apps/chat-bot/src/app/api/chat/tools/generate-image-availability.ts` (new), `apps/chat-bot/src/app/api/chat/build-tools.ts`, `apps/chat-bot/src/app/api/utils/system-prompt.ts`, the four system prompt builders, the help assistant text in `apps/chat-bot/src/app/api/chat/system-prompt.ts`.
   - Covers: AC-12 to AC-19, AC-21 (reference rule), AC-30. The functions are not called by a chat service yet; T5 and T6 wire them, so the behavior is only observable after those tasks.
   - Verify: Vitest for `generate-image-availability`, `build-tools` and the system prompts.
-- [ ] T5 — Offer the tool in the chat of a logged-in teacher with a custom chat.
+- [x] T5 — Offer the tool in the chat of a logged-in teacher with a custom chat.
   - Depends on: T4.
   - Touches: `apps/chat-bot/src/app/api/chat/chat-service.ts` and its test.
   - Covers: AC-7 to AC-11, AC-15, AC-20, AC-28, AC-30.
@@ -196,3 +196,7 @@ PR split: PR 1 = T0–T2 (editors, schema and migration; no runtime effect, the 
 - AC-1 to AC-4 (T2) — `tsc --noEmit` in `packages/shared` and `apps/chat-bot` → no errors outside `packages/ai-core` (missing modules `@anthropic-ai/sdk`, `@google/genai`, `@anthropic-ai/vertex-sdk`, so the root `pnpm check-types` and `pnpm lint` cannot pass in this environment). `eslint` on the touched files → no errors. The existing tests of `packages/shared` (`characters`, `learning-scenarios`, `assistants`, `templates`, `db`) → 438 passed.
 - The new tests of this change are in the tests PR (PR 4), including the editor view, the limit that cannot be empty, the validation of the update and the copy of the settings. They are not part of this branch.
 - AC-1 to AC-4 (T2, manual part) — not run: toggle on and off in the three editors, the missing limit field in the assistant editor, a new character or learning scenario with the limit 5, clearing the field and a zero, negative and fractional limit, also while the option is switched off. Needs a running app with the feature toggle enabled for a federal state.
+- AC-12 to AC-19, AC-21 (T4) — `countImageGenerationAttempts` counts one attempt per answer with an image tool call, also for failed calls, and ignores rejected repeated calls. `resolveCustomChatImageGeneration` returns no tool and no prompt text while the toggle is off, "not possible" while the option is off or without an image model, the remaining count while attempts are below the limit and "limit used up" once they reach it. The prompt text for "limit used up" keeps the rule for showing existing images. `buildTools` passes only images of the conversation as reference images, not files attached to the custom chat. The help assistant text no longer says that images are impossible in custom chats. The functions are used by the chat service of PR 2 (logged-in chat) and by the shared chat services of PR 3.
+- AC-7 to AC-11, AC-15, AC-16 (T5) — in the chat of a logged-in teacher the image model is loaded only when the toggle and the option are on or in a normal chat. The limit of a character or learning scenario applies and is counted from the messages that are still stored, so a replaced answer no longer counts; assistants have no limit. The entity is read again for every message, so a change applies from the next one.
+- T4 and T5 tests — the tests of these tasks are in the tests PR (PR 4). The existing tests of `apps/chat-bot` pass on this branch.
+- AC-7 to AC-19 (T4, T5, end to end) — not run: needs a running app with the toggle on, an image model and a custom chat with the option on.
