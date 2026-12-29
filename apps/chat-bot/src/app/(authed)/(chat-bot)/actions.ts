@@ -19,6 +19,7 @@ import { userHasCompletedTraining } from '@/auth/utils';
 import { VERSION } from '@/components/modals/const';
 import { GENERATE_PERSONAL_CONTEXT_ACTION_NAME } from '@/server-action-names';
 import { checkProductAccess } from '@/utils/vidis/access';
+import { getFederalStateNameById } from '@/utils/vidis/const';
 
 export async function deleteConversationAction({ conversationId }: { conversationId: string }) {
   const { user } = await requireAuth();
@@ -115,7 +116,12 @@ export async function generatePersonalContextAction({ content }: { content: stri
     }
     const parsedContent = personalContextSchema.shape.content.parse(content);
     return generatePersonalContext({
-      user: { id: user.id, userRole: user.userRole, federalState },
+      user: {
+        id: user.id,
+        userRole: user.userRole,
+        federalState,
+        federalStateName: getFederalStateNameById(federalState.id),
+      },
       currentContent: parsedContent,
     });
   })();
