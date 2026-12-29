@@ -5,6 +5,9 @@ enables image generation and has an image model. Chat uses the same default mode
 The normal chat input checks still apply. The tool skips the image tab's additional safety check
 on the generated prompt and reference images, as specified in the [scope](../../specs/chat-image-generation.md#scope).
 
+Custom chats and shared chats are covered by the [follow-up spec](../../specs/custom-chat-image-generation.md),
+see [Custom chats and shared chats](#custom-chats-and-shared-chats).
+
 ## From tool call to answer
 
 1. The model gets one attempt per reply and can select up to four images from this conversation by file ID.
@@ -16,6 +19,33 @@ on the generated prompt and reference images, as specified in the [scope](../../
 4. A reply can show several uploads and generated images from the conversation, even without a new
    tool call. Chat resolves only image IDs linked to current messages, including live tool results.
    Generated images show an AI marker by default. Uploads and stored originals stay unmarked.
+
+## Custom chats and shared chats
+
+Assistants, characters and learning scenarios have the option `isImageGenerationEnabled`, off by default.
+Characters and learning scenarios also store `imageGenerationLimit`, a `NOT NULL` column. A new
+character or learning scenario gets 5 from `DEFAULT_IMAGE_GENERATION_LIMIT`, set in the code and not in the
+database. Duplicating or taking over a template copies both values.
+
+The tool is offered when the feature toggle is on, the option is on and the federal state has an image model
+(`resolveCustomChatImageGeneration`). The prompt tells the LLM what applies: images are not possible,
+the limit is used up, or how many images are left. The help assistant never gets the tool.
+
+- **Limit:** applies per session to characters and learning scenarios. A session is one student's shared chat
+  (`sharedSessionId`) or one conversation of a teacher. Assistants have no limit.
+- **Counting:** there is no counter. Each stored assistant answer with a `generate_image` call is one attempt,
+  failed calls included (`countImageGenerationAttempts`). The count uses the full stored messages, not the
+  shortened history. A regenerated answer replaces the old one and gets a new attempt.
+- **Reference images:** only images of the own conversation or session. Files that the teacher attached to the
+  custom chat are filtered out in `buildTools`.
+- **Costs:** a shared chat bills the owner teacher's API key and counts in the token volume of the shared
+  chat, like other usage of that chat.
+- **Storage in shared chats:** generated images are files without a user (`userId` is `null`), linked to the
+  session and to the answer. Reference images and image URLs go through `verifySharedChatFileAccess`, so
+  another session or the public cannot load them. The cleanup of expired shared chats
+  (`cleanupExpiredSharedChatFiles`) deletes them with the other files of the session.
+- **Display:** students get the fullscreen view and the AI marker switch like in the normal chat. The choice is
+  kept in memory only, so the marker is back after a reload. Shared chats have no message download.
 
 ## AI marker
 
