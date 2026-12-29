@@ -35,6 +35,7 @@ pattern applies to more than one feature.
 | Doc | Use when |
 |-----|----------|
 | [ui-layout.md](ui-layout.md) | Building or changing UI (UI goals, themes, Tailwind breakpoints, mobile-first design, element reordering across breakpoints) |
+| [accessibility.md](accessibility.md) | Things to remember in regard to accessibility (ARIA, contrast, timings, UI best practices) |
 
 ## Development Process
 
