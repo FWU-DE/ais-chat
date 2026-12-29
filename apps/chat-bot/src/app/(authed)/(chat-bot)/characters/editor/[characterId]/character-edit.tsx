@@ -9,6 +9,7 @@ import {
   federalStatesSchema,
   FileModel,
   gradeRangesSchema,
+  imageGenerationLimitSchema,
   languagesSchema,
   schoolTypesSchema,
   type SpeechVoice,
@@ -52,6 +53,7 @@ import {
   extractFilterValues,
   toFilterGroup,
 } from '@/components/custom-chat/filter/custom-chat-filter-utils';
+import { CustomChatImageGenerationEditView } from '@/components/custom-chat/image-generation/custom-chat-image-generation-edit-view';
 import { CustomChatLicenseInformationEditView } from '@/components/custom-chat/license-information/custom-chat-license-information-edit-view';
 import { CustomChatShareWithLearners } from '@/components/custom-chat/share-with-learners/custom-chat-share-with-learners';
 import { CommunityTemplateRequest } from '@/components/custom-chat/sharing/community-template-request';
@@ -153,6 +155,8 @@ function createCharacterFormValuesSchema(t: CharacterTranslator) {
     isSpeechEnabled: z.boolean(),
     voice: z.string(),
     speechOnly: z.boolean(),
+    isImageGenerationEnabled: z.boolean(),
+    imageGenerationLimit: imageGenerationLimitSchema,
   });
 }
 
@@ -169,6 +173,7 @@ export function CharacterEdit({
   budgetUsedBySharedChat,
   isWebSearchAvailable,
   isSpeechAvailable,
+  isImageGenerationAvailable,
   speechVoices,
   initialIsFavorite,
   officialSharing,
@@ -183,6 +188,7 @@ export function CharacterEdit({
   budgetUsedBySharedChat: number;
   isWebSearchAvailable: boolean;
   isSpeechAvailable: boolean;
+  isImageGenerationAvailable: boolean;
   speechVoices: SpeechVoice[];
   initialIsFavorite: boolean;
   officialSharing: OfficialSharingEditorData | null;
@@ -228,6 +234,8 @@ export function CharacterEdit({
     isSpeechEnabled: character.isSpeechEnabled,
     voice: resolveInitialVoice(character.voice, speechVoices),
     speechOnly: character.speechOnly,
+    isImageGenerationEnabled: character.isImageGenerationEnabled,
+    imageGenerationLimit: character.imageGenerationLimit,
   };
 
   const {
@@ -278,6 +286,8 @@ export function CharacterEdit({
           isSpeechEnabled: data.isSpeechEnabled,
           voice: data.voice,
           speechOnly: data.speechOnly,
+          isImageGenerationEnabled: data.isImageGenerationEnabled,
+          imageGenerationLimit: data.imageGenerationLimit,
         });
 
         return updateResult.success;
@@ -630,6 +640,25 @@ export function CharacterEdit({
               }}
               onSpeechOnlyChange={() => {
                 void flushAutoSave();
+              }}
+            />
+          )}
+
+          {isImageGenerationAvailable && (
+            <CustomChatImageGenerationEditView
+              control={control}
+              onCheckedChange={() => {
+                void flushAutoSave();
+              }}
+              limit={{
+                control,
+                getLimit: () => getValues('imageGenerationLimit'),
+                setLimit: (limit) =>
+                  setValue('imageGenerationLimit', limit, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  }),
+                onBlur: handleAutoSave,
               }}
             />
           )}

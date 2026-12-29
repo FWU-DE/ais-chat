@@ -137,3 +137,62 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md), the terms 
 - Students learn about the remaining count only from the LLM's answer (AC-18). The UI doesn't show it (see scope).
 - The prompt of the image stays visible in the AI activity of shared chats, as in normal chats (AC-24).
 - The built-in help assistant has no editor, so its option stays off. Its prompt no longer claims that images are impossible in custom chats.
+
+## Plan
+
+Counting: each stored `generate_image` tool call in an assistant message of the session is one attempt (the tool runs once per answer). Count over the full stored messages, not the shortened history. Parallel requests of one session may exceed the limit by a few attempts; see the decision on atomic enforcement.
+
+PR split: PR 1 = T0–T2 (editors, schema and migration; no runtime effect, the option is off by default), PR 2 = T4–T5, PR 3 = T6–T8, PR 4 = all new tests (T3 and the new tests of the other tasks). PR 2 and PR 3 need the migration of PR 1. The new tests are kept out of PR 1 to PR 3 so that those stay small; they still pass with the tests of PR 4.
+
+- [x] T0 — Align this spec with the decisions (no stored counter, limit in shared chats only, AC references).
+  - Depends on: None.
+  - Touches: `specs/custom-chat-image-generation.md`.
+  - Covers: AC-12 to AC-18, AC-26.
+  - Verify: Read the spec; no reference to a missing AC.
+- [x] T1 — Add the option and the image limit to assistants, characters and learning scenarios.
+  - Depends on: None.
+  - Touches: `packages/shared/src/db/schema.ts`, `packages/shared/migrations` (0117), `apps/chat-bot/e2e/utils/mock.ts`, service test literals in `packages/shared/src/{characters,learning-scenarios}`.
+  - Covers: AC-5.
+  - Verify: `pnpm db:check`, `pnpm check-types`, schema and journal tests in `packages/shared`.
+- [ ] T2 — Show the option and the limit in the three editors.
+  - Depends on: T1.
+  - Touches: `apps/chat-bot/src/components/custom-chat/image-generation/`, the three editors and their `page.tsx`, `apps/chat-bot/messages/de.json`, `updateCharacter` in `packages/shared/src/characters/character-service.ts`.
+  - Covers: AC-1 to AC-4.
+  - Verify: Vitest for the editors and the update services; manual check with the toggle on and off, including an empty, a zero, a negative and a fractional limit (the last three are rejected).
+- [ ] T3 — Test that duplicating and taking over from templates copies the option and the limit.
+  - Depends on: T1.
+  - Touches: `packages/shared/src/templates/template-service.test.ts`, `packages/shared/src/learning-scenarios/learning-scenario-admin-service.test.ts`.
+  - Covers: AC-6.
+  - Verify: `cd packages/shared && pnpm exec vitest run src/templates src/learning-scenarios src/characters src/assistants`.
+- [ ] T4 — Tool core and prompts: count attempts, restrict reference images, add the LLM information.
+  - Depends on: T1.
+  - Touches: `apps/chat-bot/src/app/api/chat/tools/generate-image-availability.ts` (new), `apps/chat-bot/src/app/api/chat/build-tools.ts`, `apps/chat-bot/src/app/api/utils/system-prompt.ts`, the four system prompt builders, the help assistant text in `apps/chat-bot/src/app/api/chat/system-prompt.ts`.
+  - Covers: AC-12 to AC-19, AC-21 (reference rule), AC-30. The functions are not called by a chat service yet; T5 and T6 wire them, so the behavior is only observable after those tasks.
+  - Verify: Vitest for `generate-image-availability`, `build-tools` and the system prompts.
+- [ ] T5 — Offer the tool in the chat of a logged-in teacher with a custom chat.
+  - Depends on: T4.
+  - Touches: `apps/chat-bot/src/app/api/chat/chat-service.ts` and its test.
+  - Covers: AC-7 to AC-11, AC-15, AC-20, AC-28, AC-30.
+  - Verify: `cd apps/chat-bot && pnpm exec vitest run src/app/api/chat`.
+- [ ] T6 — Shared chat backend: offer the tool, store images in the session, check reference images by session, bill reliably.
+  - Depends on: T4.
+  - Touches: `character-chat-service.ts`, `learning-scenario-chat-service.ts`, `shared-chat-conversation-service.ts`, `shared-chat-image-generation.ts` (new), `apps/chat-bot/src/app/api/chat/{build-tools,tools/generate-image-tool}.ts`, `apps/chat-bot/src/utils/images/{generated-image-service,image-generation-input-files}.ts`.
+  - Covers: AC-7 to AC-13, AC-16, AC-17, AC-20, AC-21, AC-25 (storage side), AC-28 to AC-31. Display in the shared chat is T7.
+  - Verify: Vitest for the services; a test that a file of another session is rejected; manual shared chat run with a limit of 1.
+- [ ] T7 — Shared chat display: session URLs, fullscreen view with the AI-label switch, translations, message actions and exports.
+  - Depends on: T6.
+  - Touches: `apps/chat-bot/src/utils/images/conversation-images.ts`, `components/chat/{messages,shared-header-bar}.tsx`, `components/shared-chat/generic-shared-chat.tsx`, `app/(unauth)/ua/download-shared-conversation-button.tsx`, `app/api/shared-chat/shared-chat-conversation-service.ts`, `apps/chat-bot/messages/{en,fr,it,ar,ru,uk}.json`.
+  - Covers: AC-22 to AC-27.
+  - Verify: Vitest for the components and utilities; manual shared chat check of copy, read aloud, conversation download and a generated document.
+- [ ] T8 — Update the documentation.
+  - Depends on: T7.
+  - Touches: `docs/concepts/chat-image-generation.md`, `docs/06-runtime-view.md`, `specs/image-fullscreen.md`, `specs/chat-image-generation.md`.
+  - Covers: Documentation impact.
+  - Verify: Read the changed documents against the code.
+
+## Verification
+
+- AC-5 — `pnpm db:check` → passed. Migration 0117 adds the option with `DEFAULT false NOT NULL`, so existing rows have the option off. It adds the limit of characters and learning scenarios as `NOT NULL`: the column gets the default 5 once, so existing rows get 5, and the default is dropped again, so the default of new rows comes from the code (`$defaultFn`) and changing it needs no migration.
+- AC-1 to AC-4 (T2) — `tsc --noEmit` in `packages/shared` and `apps/chat-bot` → no errors outside `packages/ai-core` (missing modules `@anthropic-ai/sdk`, `@google/genai`, `@anthropic-ai/vertex-sdk`, so the root `pnpm check-types` and `pnpm lint` cannot pass in this environment). `eslint` on the touched files → no errors. The existing tests of `packages/shared` (`characters`, `learning-scenarios`, `assistants`, `templates`, `db`) → 438 passed.
+- The new tests of this change are in the tests PR (PR 4), including the editor view, the limit that cannot be empty, the validation of the update and the copy of the settings. They are not part of this branch.
+- AC-1 to AC-4 (T2, manual part) — not run: toggle on and off in the three editors, the missing limit field in the assistant editor, a new character or learning scenario with the limit 5, clearing the field and a zero, negative and fractional limit, also while the option is switched off. Needs a running app with the feature toggle enabled for a federal state.

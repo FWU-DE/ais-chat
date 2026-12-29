@@ -71,6 +71,7 @@ export default async function Page(
 
   const isSpeechAvailable = federalState.featureToggles.isSpeechModelEnabled === true;
   const speechVoices = isSpeechAvailable ? await getSpeechModelVoices() : [];
+  const isImageGenerationAvailable = federalState.featureToggles.isImageGenerationEnabled === true;
 
   return (
     <DefaultPageLayout layoutConfig={{ layout: 'form' }}>
@@ -86,6 +87,7 @@ export default async function Page(
         budgetUsedBySharedChat={budgetUsedBySharedChat}
         isWebSearchAvailable={isWebSearchAvailable()}
         isSpeechAvailable={isSpeechAvailable}
+        isImageGenerationAvailable={isImageGenerationAvailable}
         speechVoices={speechVoices}
         officialSharing={officialSharing}
       />
