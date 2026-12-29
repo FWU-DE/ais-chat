@@ -17,12 +17,13 @@ Example with x = 90: a chat was created 100 days ago and last used 5 days ago. T
 
 - In scope:
   - The start of the retention period for all chats, including those that already exist.
-  - Texts in AIS.chat and the Admin UI that explain the retention period.
+  - The description of the setting in the Admin UI and the help assistant's information about the retention period.
 - Out of scope:
   - A notice to users before a chat is deleted, or a display of the remaining days.
   - Changing the configured values, the default value or the cleanup schedule.
   - Changing what is removed when a chat is deleted.
   - Shared chats of students. They have their own cleanup.
+  - Other texts about chat storage, such as the disclaimers of the federal states and the external privacy notice.
   - The order of the sidebar history, which stays by creation date.
   - The 90-day window of the personal context generation, which stays based on the start of the chat ([personal-context.md](personal-context.md), AC-20).
 
@@ -82,10 +83,4 @@ Example with x = 90: a chat was created 100 days ago and last used 5 days ago. T
 - Answers count as messages too, so regenerating an answer extends the retention period. The story says "eine neue Nachricht im Chat" and does not limit this to the user's messages.
 - A failed regeneration never shortens the retention period, because the user was actively using the chat.
 - Image generation conversations follow the same rule. They are deleted by the same cleanup today and appear in the same history.
-
-## Open questions
-
-- **Q1 — Text for Nordrhein-Westfalen:** The disclaimer for NRW says "Die Chats mit AIS.chat werden über das laufende Schuljahr gespeichert. Nach den Sommerferien werden die Chats gelöscht." This does not describe the new rule. Options:
-  - (a) Agree on a new text with NRW and change it with this story (recommended). Proposal: "Ihre Chats werden automatisch gelöscht, wenn Sie sie längere Zeit nicht verwenden. Mit jeder neuen Nachricht in einem Chat beginnt die Frist von vorn."
-  - (b) Leave the text and handle it in a follow-up ticket. Until then the text is wrong.
-- **Q2 — Data protection:** Regularly used chats can now be kept indefinitely. Does this need to be agreed with data protection or the federal states, and who updates the external privacy notice (<https://ais-chat.schule/datenschutzerklaerung/>)? Recommendation: clarify before the release.
+- Only the texts in AC-13 and AC-14 change. The disclaimers of the federal states, including the one for Nordrhein-Westfalen, stay as they are.
