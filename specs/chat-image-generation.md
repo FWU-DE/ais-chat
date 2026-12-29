@@ -30,7 +30,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
   - The message actions below the answer (copy, message download, regenerate, read aloud).
   - Generated images in the conversation download and in generated documents.
 - Out of scope:
-  - Custom chats and shared chats.
+  - Custom chats and shared chats. These are covered by [Image generation in custom chats and shared chats](custom-chat-image-generation.md).
   - A safety check of the image prompt or the reference images. The safety model is not called by the image generation tool.
   - Alt text as an input to the image generation tool (the LLM writes alt text in its answer, see Requirements).
   - Choosing a model or style in the chat.
@@ -46,7 +46,7 @@ This spec uses the terms from the [glossary](../docs/09-glossary.md) and these:
 
 - AC-1: Given the feature toggle `isImageGenerationEnabled` is `true` and the federal state has an image model, the image generation tool is offered to the LLM in a normal chat.
 - AC-2: Given the feature toggle is `false` or missing, the image generation tool is not offered to the LLM. The chat works as before, and asking for an image creates no generated image.
-- AC-3: Given the feature toggle is `true`, the image generation tool is still not offered to the LLM in a custom chat.
+- AC-3: Given the feature toggle is `true`, the image generation tool is still not offered to the LLM in a custom chat. This holds for custom chats whose teacher did not enable image generation; [the follow-up spec](custom-chat-image-generation.md) offers the tool when the teacher does.
 - AC-4: Given the feature toggle is `true`, but the federal state has no image model, the image generation tool is not offered to the LLM. The chat works as before, and asking for an image creates no generated image.
 
 ### Generation and display
