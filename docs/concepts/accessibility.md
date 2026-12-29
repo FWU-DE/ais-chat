@@ -33,6 +33,7 @@ Prefer the shared components from `packages/ui` over custom ones. They already c
 
 - Everything that works with a mouse must also work with the keyboard, including all menu items and actions that appear on hover.
 - The focus must always be clearly visible, also on filled buttons. Never remove the outline without a replacement such as `focus-visible:ring-3`.
+- Links get their focus ring from `globals.css`. Do not add focus classes to them unless the ring has to look different.
 - Hidden or collapsed content must not be focusable. Do not render it, or use `inert`. `aria-hidden` alone does not remove elements from the tab order.
 - Dialogs move the focus inside when they open and return it when they close. Use `Dialog`, `AlertDialog` or `ConfirmationDialog` instead of building a modal from a `<div>`.
 - Buttons that expand or collapse content set `aria-expanded`.

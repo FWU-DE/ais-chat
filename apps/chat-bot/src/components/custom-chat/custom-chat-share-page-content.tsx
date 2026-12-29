@@ -19,14 +19,9 @@ import SidebarCloseIcon from '@/components/icons/sidebar-close';
 import Footer from '@/components/navigation/footer';
 import type { SharePollingData } from '@/hooks/use-share-data-polling';
 import { useShareDataPolling } from '@/hooks/use-share-data-polling';
-import { cn } from '@/utils/tailwind';
 
 import CustomChatHeader from './custom-chat-header';
 import { CustomChatShareWarning } from './share-with-learners/custom-chat-share-warning';
-
-// Same focus ring as the buttons, so text links do not fall back to the browser outline.
-const linkFocusClassName =
-  'rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50';
 
 type CustomChatSharePageContentProps = {
   backHref: string;
@@ -148,7 +143,7 @@ export default function CustomChatSharePageContent({
               href={baseUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className={cn(linkFocusClassName, 'text-3xl sm:text-5xl text-primary font-bold')}
+              className="text-3xl sm:text-5xl text-primary font-bold"
             >
               {host}
             </Link>
@@ -197,10 +192,7 @@ export default function CustomChatSharePageContent({
     <div className="w-full px-4 sm:px-8 overflow-auto flex flex-col h-full">
       <CollapseSidebar />
       <CustomChatHeader />
-      <Link
-        href={backHref}
-        className={cn(linkFocusClassName, 'flex gap-2 items-center self-start text-primary')}
-      >
+      <Link href={backHref} className="flex gap-2 items-center self-start text-primary">
         <SidebarCloseIcon className="w-4 h-4" aria-hidden="true" />
         <span className="text-base font-normal hover:underline">{tBackButton}</span>
       </Link>
