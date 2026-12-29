@@ -156,6 +156,23 @@ describe('template-service', () => {
       });
     });
 
+    it('should copy the image generation option to the new entity', async () => {
+      (dbGetAssistantById as MockedFunction<typeof dbGetAssistantById>).mockResolvedValue({
+        id: 'assistant-origin',
+        name: 'Original assistant',
+        isImageGenerationEnabled: true,
+      } as never);
+      (dbUpsertAssistant as MockedFunction<typeof dbUpsertAssistant>).mockResolvedValue({
+        id: 'assistant-copy',
+      } as never);
+
+      await copyAssistant('assistant-origin', false, { id: 'user-1' });
+
+      expect(dbUpsertAssistant).toHaveBeenCalledWith({
+        assistant: expect.objectContaining({ isImageGenerationEnabled: true }),
+      });
+    });
+
     it('should not inherit the popularity of the source', async () => {
       (dbGetAssistantById as MockedFunction<typeof dbGetAssistantById>).mockResolvedValue({
         id: 'assistant-origin',
@@ -312,6 +329,24 @@ describe('template-service', () => {
           didacticCommentary: 'Character teaching notes',
         }),
       );
+    });
+
+    it.each([
+      { isImageGenerationEnabled: true, imageGenerationLimit: 4 },
+      { isImageGenerationEnabled: false, imageGenerationLimit: 5 },
+    ])('should copy the image generation settings %o to the new entity', async (settings) => {
+      (dbGetCharacterById as MockedFunction<typeof dbGetCharacterById>).mockResolvedValue({
+        id: 'character-origin',
+        name: 'Original character',
+        ...settings,
+      } as never);
+      (dbCreateCharacter as MockedFunction<typeof dbCreateCharacter>).mockResolvedValue([
+        { id: 'character-copy' },
+      ] as never);
+
+      await copyCharacter('character-origin', false, { id: 'user-1' });
+
+      expect(dbCreateCharacter).toHaveBeenCalledWith(expect.objectContaining(settings));
     });
 
     it('should not inherit the popularity of the source', async () => {
@@ -584,6 +619,30 @@ describe('template-service', () => {
           licenseInformation: 'Learning scenario license',
           didacticCommentary: 'Learning scenario teaching notes',
         }),
+      );
+    });
+
+    it('should copy the image generation settings of a learning scenario to the template', async () => {
+      const originalId = generateUUID();
+      (
+        dbGetLearningScenarioById as MockedFunction<typeof dbGetLearningScenarioById>
+      ).mockResolvedValue({
+        id: originalId,
+        name: 'Original name',
+        modelId: generateUUID(),
+        userId: generateUUID(),
+        isImageGenerationEnabled: true,
+        imageGenerationLimit: 4,
+      } as never);
+      mockDbReturning.mockResolvedValue([{ id: generateUUID() }]);
+      (
+        dbGetFilesForLearningScenario as MockedFunction<typeof dbGetFilesForLearningScenario>
+      ).mockResolvedValue([]);
+
+      await createTemplateFromUrl(`/learning-scenarios/editor/${originalId}`);
+
+      expect(mockDbValues.mock.calls[0]?.[0]).toEqual(
+        expect.objectContaining({ isImageGenerationEnabled: true, imageGenerationLimit: 4 }),
       );
     });
   });

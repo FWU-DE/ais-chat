@@ -1,5 +1,6 @@
 import type { runAgentLoop } from '@ais-chat/ai-core';
 import { toolParameters } from '@ais-chat/ai-core/chat/tool-parameters';
+import { HELP_MODE_ASSISTANT_ID } from '@shared/db/const';
 import { ForbiddenError } from '@shared/error';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -95,6 +96,7 @@ vi.mock('./build-tools', () => ({
 
 vi.mock('./websearch', () => ({
   isWebSearchEnabledForEntity: mocks.isWebSearchEnabledForEntityMock,
+  isWebSearchAvailable: () => true,
 }));
 
 vi.mock('@ais-chat/ai-core/chat/safety', () => ({
@@ -1088,6 +1090,278 @@ describe('sendChatMessage personal context', () => {
     expect(mocks.getPersonalContextForChatMock).not.toHaveBeenCalled();
     expect(mocks.constructChatSystemPromptMock).toHaveBeenCalledWith(
       expect.objectContaining({ personalContext: undefined }),
+    );
+  });
+});
+
+describe('sendChatMessage image generation in custom chats', () => {
+  const customChats = [
+    {
+      name: 'an assistant',
+      ids: { assistantId: 'assistant-1' },
+      load: (entity: object) =>
+        mocks.getAssistantForNewChatMock.mockResolvedValue({
+          id: 'assistant-1',
+          suspended: false,
+          ...entity,
+        } as never),
+    },
+    {
+      name: 'a character',
+      ids: { characterId: 'character-1' },
+      load: (entity: object) =>
+        mocks.getCharacterForChatSessionMock.mockResolvedValue({
+          suspended: false,
+          ...entity,
+        } as never),
+    },
+    {
+      name: 'a learning scenario',
+      ids: { learningScenarioId: 'learning-scenario-1' },
+      load: (entity: object) =>
+        mocks.getLearningScenarioForChatSessionMock.mockResolvedValue({
+          suspended: false,
+          ...entity,
+        } as never),
+    },
+  ];
+  const imageModel = { id: 'image' };
+
+  const imageAnswer = (n: number) => [
+    { id: `question-${n}`, role: 'user', content: 'Bild bitte', orderNumber: n * 10 },
+    {
+      id: `call-${n}`,
+      role: 'assistant',
+      content: '',
+      orderNumber: n * 10 + 1,
+      toolCalls: [{ id: `tool-${n}`, name: 'generate_image', arguments: '{}' }],
+    },
+    { id: `result-${n}`, role: 'tool', content: '{}', orderNumber: n * 10 + 2 },
+    { id: `answer-${n}`, role: 'assistant', content: 'Hier', orderNumber: n * 10 + 3 },
+  ];
+
+  async function sendInCustomChat({
+    chat,
+    option,
+    toggle = true,
+    hasImageModel = true,
+    limit = 2,
+    storedImageAnswers = 0,
+  }: {
+    chat: (typeof customChats)[number];
+    option: boolean;
+    toggle?: boolean;
+    hasImageModel?: boolean;
+    limit?: number | null;
+    storedImageAnswers?: number;
+  }) {
+    chat.load({ isImageGenerationEnabled: option, imageGenerationLimit: limit });
+    const user = createUser();
+    user.federalState.featureToggles.isImageGenerationEnabled = toggle;
+    mocks.getImageModelsWithDefaultMock.mockResolvedValue({
+      defaultImageModel: hasImageModel ? imageModel : undefined,
+    });
+    mocks.dbGetConversationAndMessagesMock.mockReset();
+    mocks.dbGetConversationAndMessagesMock.mockResolvedValueOnce(undefined).mockResolvedValue({
+      ...conversationObject,
+      messages: Array.from({ length: storedImageAnswers }, (_, i) => imageAnswer(i + 1)).flat(),
+    } as never);
+    mocks.dbGetOrCreateConversationMock.mockResolvedValue({
+      ...conversation,
+      characterId: null,
+      learningScenarioId: null,
+      assistantId: null,
+      ...chat.ids,
+    } as never);
+    const { sendChatMessage } = await import('./chat-service');
+
+    const result = await sendChatMessage({
+      conversationId: conversation.id,
+      messages,
+      modelId: mainModel.id,
+      user,
+      ...chat.ids,
+    });
+    await collectStream(result.stream);
+  }
+  const hasLimit = (chat: (typeof customChats)[number]) => !('assistantId' in chat.ids);
+
+  describe.each(customChats)('with $name', (chat) => {
+    it('offers the image model when the toggle, the option and an image model are there', async () => {
+      await sendInCustomChat({ chat, option: true });
+
+      expect(mocks.buildToolsMock).toHaveBeenCalledWith(expect.objectContaining({ imageModel }));
+    });
+
+    it('does not offer the image model and says so while the option is off', async () => {
+      await sendInCustomChat({ chat, option: false });
+
+      expect(mocks.getImageModelsWithDefaultMock).not.toHaveBeenCalled();
+      expect(mocks.buildToolsMock).toHaveBeenCalledWith(
+        expect.objectContaining({ imageModel: undefined }),
+      );
+      expect(mocks.constructChatSystemPromptMock).toHaveBeenCalledWith(
+        expect.objectContaining({ imageGeneration: { kind: 'unavailable' } }),
+      );
+    });
+
+    it('offers nothing and says nothing while the feature toggle is off, even with the option on', async () => {
+      await sendInCustomChat({ chat, option: true, toggle: false });
+
+      expect(mocks.getImageModelsWithDefaultMock).not.toHaveBeenCalled();
+      expect(mocks.buildToolsMock).toHaveBeenCalledWith(
+        expect.objectContaining({ imageModel: undefined }),
+      );
+      expect(mocks.constructChatSystemPromptMock).toHaveBeenCalledWith(
+        expect.objectContaining({ imageGeneration: undefined }),
+      );
+    });
+
+    it('does not offer the image model without an image model of the federal state', async () => {
+      await sendInCustomChat({ chat, option: true, hasImageModel: false });
+
+      expect(mocks.buildToolsMock).toHaveBeenCalledWith(
+        expect.objectContaining({ imageModel: undefined }),
+      );
+      expect(mocks.constructChatSystemPromptMock).toHaveBeenCalledWith(
+        expect.objectContaining({ imageGeneration: { kind: 'unavailable' } }),
+      );
+    });
+
+    it('applies the limit of the custom chat to a logged-in teacher, except for assistants', async () => {
+      await sendInCustomChat({ chat, option: true, limit: 3 });
+
+      expect(mocks.buildToolsMock).toHaveBeenCalledWith(expect.objectContaining({ imageModel }));
+      expect(mocks.constructChatSystemPromptMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          imageGeneration: hasLimit(chat) ? { kind: 'remaining', count: 3 } : undefined,
+        }),
+      );
+    });
+
+    it('counts the image answers stored in the conversation of the teacher', async () => {
+      await sendInCustomChat({ chat, option: true, limit: 3, storedImageAnswers: 2 });
+
+      expect(mocks.buildToolsMock).toHaveBeenCalledWith(expect.objectContaining({ imageModel }));
+      expect(mocks.constructChatSystemPromptMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          imageGeneration: hasLimit(chat) ? { kind: 'remaining', count: 1 } : undefined,
+        }),
+      );
+    });
+
+    it('withdraws the tool once the limit is used up, except for assistants', async () => {
+      await sendInCustomChat({ chat, option: true, limit: 2, storedImageAnswers: 2 });
+
+      expect(mocks.buildToolsMock).toHaveBeenCalledWith(
+        expect.objectContaining({ imageModel: hasLimit(chat) ? undefined : imageModel }),
+      );
+      expect(mocks.constructChatSystemPromptMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          imageGeneration: hasLimit(chat) ? { kind: 'limit-reached' } : undefined,
+        }),
+      );
+    });
+
+    it('gives a regenerated answer a new attempt because the replaced answer no longer counts', async () => {
+      if (!hasLimit(chat)) return;
+      chat.load({ isImageGenerationEnabled: true, imageGenerationLimit: 1 });
+      const user = createUser();
+      mocks.getImageModelsWithDefaultMock.mockResolvedValue({ defaultImageModel: imageModel });
+      mocks.dbGetConversationAndMessagesMock.mockReset();
+      mocks.dbGetConversationAndMessagesMock.mockResolvedValueOnce(undefined).mockResolvedValue({
+        ...conversationObject,
+        // The user message is regenerated, so the image answer after it is replaced.
+        messages: [
+          { ...imageAnswer(1)[0], id: 'message-3', orderNumber: 1 },
+          ...imageAnswer(1).slice(1),
+        ],
+      } as never);
+      mocks.dbGetOrCreateConversationMock.mockResolvedValue({
+        ...conversation,
+        characterId: null,
+        learningScenarioId: null,
+        assistantId: null,
+        ...chat.ids,
+      } as never);
+      const { sendChatMessage } = await import('./chat-service');
+
+      const result = await sendChatMessage({
+        conversationId: conversation.id,
+        messages,
+        modelId: mainModel.id,
+        user,
+        ...chat.ids,
+      });
+      await collectStream(result.stream);
+
+      expect(mocks.buildToolsMock).toHaveBeenCalledWith(expect.objectContaining({ imageModel }));
+      expect(mocks.constructChatSystemPromptMock).toHaveBeenCalledWith(
+        expect.objectContaining({ imageGeneration: { kind: 'remaining', count: 1 } }),
+      );
+    });
+
+    it('does not cap the images of an assistant, whatever its stored limit', async () => {
+      await sendInCustomChat({ chat, option: true, limit: 1, storedImageAnswers: 5 });
+
+      if (hasLimit(chat)) return;
+      expect(mocks.buildToolsMock).toHaveBeenCalledWith(expect.objectContaining({ imageModel }));
+    });
+  });
+
+  it('never offers images in the help assistant', async () => {
+    mocks.getAssistantForNewChatMock.mockResolvedValue({
+      id: HELP_MODE_ASSISTANT_ID,
+      suspended: false,
+      isImageGenerationEnabled: true,
+    } as never);
+    const user = createUser();
+    mocks.getImageModelsWithDefaultMock.mockResolvedValue({ defaultImageModel: imageModel });
+    mocks.dbGetConversationAndMessagesMock.mockReset();
+    mocks.dbGetConversationAndMessagesMock
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValue(conversationObject as never);
+    mocks.dbGetOrCreateConversationMock.mockResolvedValue({
+      ...conversation,
+      characterId: null,
+      learningScenarioId: null,
+      assistantId: HELP_MODE_ASSISTANT_ID,
+    } as never);
+    const { sendChatMessage } = await import('./chat-service');
+
+    const result = await sendChatMessage({
+      conversationId: conversation.id,
+      messages,
+      modelId: mainModel.id,
+      user,
+      assistantId: HELP_MODE_ASSISTANT_ID,
+    });
+    await collectStream(result.stream);
+
+    expect(mocks.getImageModelsWithDefaultMock).not.toHaveBeenCalled();
+    expect(mocks.buildToolsMock).toHaveBeenCalledWith(
+      expect.objectContaining({ imageModel: undefined }),
+    );
+    expect(mocks.constructChatSystemPromptMock).toHaveBeenCalledWith(
+      expect.objectContaining({ imageGeneration: undefined }),
+    );
+  });
+
+  it('keeps the normal chat behavior for the prompt state', async () => {
+    mocks.getImageModelsWithDefaultMock.mockResolvedValue({ defaultImageModel: imageModel });
+    const { sendChatMessage } = await import('./chat-service');
+
+    const result = await sendChatMessage({
+      conversationId: conversation.id,
+      messages,
+      modelId: mainModel.id,
+      user: createUser(),
+    });
+    await collectStream(result.stream);
+
+    expect(mocks.buildToolsMock).toHaveBeenCalledWith(expect.objectContaining({ imageModel }));
+    expect(mocks.constructChatSystemPromptMock).toHaveBeenCalledWith(
+      expect.objectContaining({ imageGeneration: undefined }),
     );
   });
 });

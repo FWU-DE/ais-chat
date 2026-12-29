@@ -214,4 +214,82 @@ describe('conversation images in Markdown', () => {
     expect(container.querySelector('img')?.src).toBe(url);
     expect(bakeAiBadge).not.toHaveBeenCalled();
   });
+
+  describe('in a shared chat', () => {
+    const sessionUrl = (id: string) =>
+      `/api/v1/shared-chat/files/${id}/scaled-image?inviteCode=code&sharedSessionId=session-1`;
+    const sharedImages = getConversationImages({
+      messages: [
+        {
+          id: 'answer',
+          role: 'assistant',
+          activitySteps: [
+            {
+              kind: 'tool',
+              id: 'generation',
+              tool: TOOL_NAMES.generateImage,
+              generatedImageId: 'file_1',
+            },
+          ],
+        },
+      ],
+      imageUrl: (file) => sessionUrl(file.id),
+    });
+
+    function renderShared(controls?: ReactNode) {
+      return act(async () =>
+        root.render(
+          <ConversationImagesContext value={sharedImages}>
+            <ChatImageLabelsProvider>
+              {controls}
+              <MarkdownDisplay renderImage={ChatImage}>
+                {'![Ein Wald](attachment://file_1)'}
+              </MarkdownDisplay>
+            </ChatImageLabelsProvider>
+          </ConversationImagesContext>,
+        ),
+      );
+    }
+
+    it('loads the image through the access of the session and marks it', async () => {
+      await renderShared();
+
+      expect(vi.mocked(bakeAiBadge).mock.calls).toEqual([
+        [expect.stringContaining('/api/v1/shared-chat/files/file_1/scaled-image')],
+      ]);
+      expect(vi.mocked(bakeAiBadge).mock.calls[0]![0]).toContain('sharedSessionId=session-1');
+      expect(vi.mocked(bakeAiBadge).mock.calls[0]![0]).not.toContain('/api/files/');
+      expect(container.querySelector('img')?.getAttribute('src')).toBe('blob:baked');
+    });
+
+    it('opens the fullscreen view with the AI-label switch for a student', async () => {
+      await renderShared();
+      await act(async () => container.querySelector<HTMLImageElement>('img')!.click());
+
+      const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+      expect(dialog).not.toBeNull();
+      expect(dialog.querySelector('[role="switch"]')).not.toBeNull();
+      expect(dialog.querySelector('[data-testid="image-copy-button"]')).not.toBeNull();
+      expect(dialog.querySelector('[data-testid="image-download-button"]')).not.toBeNull();
+    });
+
+    it('shows the original in the session again after the label is switched off', async () => {
+      function HideLabelButton() {
+        const { setBadgeVisible } = useChatImageLabels();
+        return <button onClick={() => setBadgeVisible('file_1', false)}>Hide label</button>;
+      }
+      await renderShared(<HideLabelButton />);
+      await act(async () => container.querySelector('button')!.click());
+
+      const source = container.querySelector('img')?.getAttribute('src');
+      expect(source).toContain('/api/v1/shared-chat/files/file_1/scaled-image');
+      expect(source).toContain('sharedSessionId=session-1');
+    });
+
+    it('starts with the label on again after a reload', async () => {
+      await renderShared();
+
+      expect(container.querySelector('img')?.getAttribute('src')).toBe('blob:baked');
+    });
+  });
 });

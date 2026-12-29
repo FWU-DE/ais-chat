@@ -470,6 +470,102 @@ describe('character-service', () => {
       expect(mockDbSet).toHaveBeenCalledWith({ id: characterId, author: '' });
     });
 
+    it('enables image generation together with a limit', async () => {
+      const userId = generateUUID();
+      const characterId = generateUUID();
+      const character = {
+        id: characterId,
+        userId,
+        isImageGenerationEnabled: false,
+        imageGenerationLimit: 5,
+      };
+
+      vi.mocked(dbGetCharacterById).mockResolvedValue(character as never);
+      mockDbReturning.mockResolvedValue([character]);
+
+      await updateCharacter({
+        id: characterId,
+        user: { id: userId },
+        isImageGenerationEnabled: true,
+        imageGenerationLimit: 5,
+      });
+
+      expect(mockDbSet).toHaveBeenCalledWith({
+        id: characterId,
+        isImageGenerationEnabled: true,
+        imageGenerationLimit: 5,
+      });
+    });
+
+    it('enables image generation when a limit is already stored', async () => {
+      const userId = generateUUID();
+      const characterId = generateUUID();
+      const character = {
+        id: characterId,
+        userId,
+        isImageGenerationEnabled: false,
+        imageGenerationLimit: 7,
+      };
+
+      vi.mocked(dbGetCharacterById).mockResolvedValue(character as never);
+      mockDbReturning.mockResolvedValue([character]);
+
+      await updateCharacter({
+        id: characterId,
+        user: { id: userId },
+        isImageGenerationEnabled: true,
+      });
+
+      expect(mockDbSet).toHaveBeenCalledWith({ id: characterId, isImageGenerationEnabled: true });
+    });
+
+    it('keeps a stored limit when image generation is switched off', async () => {
+      const userId = generateUUID();
+      const characterId = generateUUID();
+      const character = {
+        id: characterId,
+        userId,
+        isImageGenerationEnabled: true,
+        imageGenerationLimit: 4,
+      };
+
+      vi.mocked(dbGetCharacterById).mockResolvedValue(character as never);
+      mockDbReturning.mockResolvedValue([character]);
+
+      await updateCharacter({
+        id: characterId,
+        user: { id: userId },
+        isImageGenerationEnabled: false,
+      });
+
+      expect(mockDbSet).toHaveBeenCalledWith({ id: characterId, isImageGenerationEnabled: false });
+    });
+
+    it('stores an image generation limit of 1', async () => {
+      const userId = generateUUID();
+      const characterId = generateUUID();
+      const character = { id: characterId, userId, imageGenerationLimit: 5 };
+
+      vi.mocked(dbGetCharacterById).mockResolvedValue(character as never);
+      mockDbReturning.mockResolvedValue([{ ...character, imageGenerationLimit: 1 }]);
+
+      await updateCharacter({ id: characterId, user: { id: userId }, imageGenerationLimit: 1 });
+
+      expect(mockDbSet).toHaveBeenCalledWith({ id: characterId, imageGenerationLimit: 1 });
+    });
+
+    it.each([0, -1, 1.5])('rejects the invalid image generation limit %s', async (limit) => {
+      const userId = generateUUID();
+      const characterId = generateUUID();
+
+      vi.mocked(dbGetCharacterById).mockResolvedValue({ id: characterId, userId } as never);
+
+      await expect(
+        updateCharacter({ id: characterId, user: { id: userId }, imageGenerationLimit: limit }),
+      ).rejects.toThrow();
+      expect(mockDbSet).not.toHaveBeenCalled();
+    });
+
     it('ignores a popularity value sent by the owner', async () => {
       const userId = generateUUID();
       const characterId = generateUUID();

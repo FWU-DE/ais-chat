@@ -9,6 +9,11 @@ import { IMAGE_GENERATION_INPUT_LIMIT } from '@/configuration-text-inputs/const'
 const mocks = vi.hoisted(() => ({
   dbGetFilesInIdsMock: vi.fn(),
   getFileFromS3Mock: vi.fn(),
+  dbGetMappedSharedChatFileIdsMock: vi.fn(),
+}));
+
+vi.mock('@shared/db/functions/shared-chat-conversation', () => ({
+  dbGetMappedSharedChatFileIds: mocks.dbGetMappedSharedChatFileIdsMock,
 }));
 
 vi.mock('@shared/db/functions/files', () => ({
@@ -156,5 +161,80 @@ describe('fetchInputImages', () => {
     });
     expect(mocks.getFileFromS3Mock).toHaveBeenNthCalledWith(1, 'message_attachments/file-a');
     expect(mocks.getFileFromS3Mock).toHaveBeenNthCalledWith(2, 'message_attachments/file-b');
+  });
+});
+
+describe('fetchInputImages in a shared chat session', () => {
+  const sessionFile = { ...fileRecord, id: 'session-file', userId: null };
+
+  beforeEach(() => {
+    mocks.getFileFromS3Mock.mockImplementation((key: string) =>
+      Promise.resolve(Readable.from([Buffer.from(`data-${key}`)])),
+    );
+  });
+
+  it('loads images that belong to the session', async () => {
+    mocks.dbGetFilesInIdsMock.mockResolvedValue([sessionFile]);
+    mocks.dbGetMappedSharedChatFileIdsMock.mockResolvedValue([{ fileId: sessionFile.id }]);
+    const { fetchInputImages } = await import('./image-generation-input-files');
+
+    const result = await fetchInputImages({
+      inputFileIds: [sessionFile.id],
+      sharedSessionId: 'session-1',
+    });
+
+    expect(result).toHaveLength(1);
+    expect(mocks.dbGetMappedSharedChatFileIdsMock).toHaveBeenCalledWith({
+      conversationId: 'session-1',
+      fileIds: [sessionFile.id],
+    });
+  });
+
+  it('rejects an image of another session although it has no user either', async () => {
+    mocks.dbGetFilesInIdsMock.mockResolvedValue([sessionFile]);
+    mocks.dbGetMappedSharedChatFileIdsMock.mockResolvedValue([]);
+    const { fetchInputImages } = await import('./image-generation-input-files');
+
+    await expect(
+      fetchInputImages({ inputFileIds: [sessionFile.id], sharedSessionId: 'session-2' }),
+    ).rejects.toThrow();
+    expect(mocks.getFileFromS3Mock).not.toHaveBeenCalled();
+  });
+
+  it('rejects a file of a user, such as material the teacher attached', async () => {
+    const teacherFile = { ...fileRecord, id: 'teacher-file', userId: 'teacher-1' };
+    mocks.dbGetFilesInIdsMock.mockResolvedValue([teacherFile]);
+    mocks.dbGetMappedSharedChatFileIdsMock.mockResolvedValue([{ fileId: teacherFile.id }]);
+    const { fetchInputImages } = await import('./image-generation-input-files');
+
+    await expect(
+      fetchInputImages({ inputFileIds: [teacherFile.id], sharedSessionId: 'session-1' }),
+    ).rejects.toThrow();
+    expect(mocks.getFileFromS3Mock).not.toHaveBeenCalled();
+  });
+
+  it('rejects an unknown file ID without reading anything', async () => {
+    mocks.dbGetFilesInIdsMock.mockResolvedValue([]);
+    const { fetchInputImages } = await import('./image-generation-input-files');
+
+    await expect(
+      fetchInputImages({ inputFileIds: ['missing'], sharedSessionId: 'session-1' }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    expect(mocks.getFileFromS3Mock).not.toHaveBeenCalled();
+  });
+
+  it('rejects the whole list when one of several images is of another session', async () => {
+    const other = { ...sessionFile, id: 'other-file' };
+    mocks.dbGetFilesInIdsMock.mockResolvedValue([sessionFile, other]);
+    mocks.dbGetMappedSharedChatFileIdsMock.mockResolvedValue([{ fileId: sessionFile.id }]);
+    const { fetchInputImages } = await import('./image-generation-input-files');
+
+    await expect(
+      fetchInputImages({
+        inputFileIds: [sessionFile.id, other.id],
+        sharedSessionId: 'session-1',
+      }),
+    ).rejects.toThrow();
+    expect(mocks.getFileFromS3Mock).not.toHaveBeenCalled();
   });
 });

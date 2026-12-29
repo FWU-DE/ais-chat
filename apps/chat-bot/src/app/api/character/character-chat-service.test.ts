@@ -35,6 +35,8 @@ const mocks = vi.hoisted(() => ({
   prepareSharedChatConversationMock: vi.fn(),
   persistSharedChatResponseMock: vi.fn(),
   isWebSearchEnabledForEntityMock: vi.fn(),
+  getSharedChatImageGenerationMock: vi.fn(),
+  linkFileToSharedChatConversationMock: vi.fn(),
 }));
 
 vi.mock('@ais-chat/ai-core', () => ({
@@ -88,6 +90,7 @@ vi.mock('@shared/db/functions/character', () => ({
 
 vi.mock('@shared/db/functions/files', () => ({
   dbGetRelatedCharacterFiles: mocks.dbGetRelatedCharacterFilesMock,
+  linkFileToSharedChatConversation: mocks.linkFileToSharedChatConversationMock,
 }));
 
 vi.mock('@shared/rabbitmq/send', () => ({
@@ -133,6 +136,10 @@ vi.mock('../rag/ingestWebContent', () => ({
 
 vi.mock('../utils/agent-name', () => ({
   resolveAgentNameForTracing: mocks.resolveAgentNameForTracingMock,
+}));
+
+vi.mock('../shared-chat/shared-chat-image-generation', () => ({
+  getSharedChatImageGeneration: mocks.getSharedChatImageGenerationMock,
 }));
 
 vi.mock('../shared-chat/shared-chat-file-service', () => ({
@@ -230,6 +237,8 @@ beforeEach(() => {
   );
   mocks.ingestWebContentMock.mockResolvedValue({ processedUrls: [], errorUrls: [] });
   mocks.isWebSearchEnabledForEntityMock.mockReturnValue(true);
+  mocks.getSharedChatImageGenerationMock.mockResolvedValue({});
+  mocks.linkFileToSharedChatConversationMock.mockResolvedValue(undefined);
   mocks.buildToolsMock.mockReturnValue({ toolRegistry: {} });
   mocks.constructCharacterSystemPromptMock.mockReturnValue('system-prompt');
   mocks.limitChatHistoryMock.mockImplementation(
@@ -334,6 +343,184 @@ describe('sendCharacterMessage', () => {
       expect.objectContaining({
         allowWebTools: false,
       }),
+    );
+  });
+});
+
+describe('sendCharacterMessage image generation', () => {
+  const imageModel = { id: 'image' };
+  const usage = { promptTokens: 1, completionTokens: 2, totalTokens: 3 };
+  const modelUsage = (priceInCents: number) => ({
+    modelId: model.id,
+    usage,
+    priceInCents,
+    provider: model.provider,
+    modelName: model.name,
+  });
+
+  function useSession() {
+    mocks.prepareSharedChatConversationMock.mockImplementation(
+      ({ userMessage }: { userMessage: ChatMessage }) => ({
+        sharedSessionId: 'session-1',
+        messages: [userMessage],
+        persistResponse: mocks.persistSharedChatResponseMock,
+      }),
+    );
+  }
+
+  function completeWith({
+    modelUsages = [modelUsage(4)],
+    toolResult,
+  }: {
+    modelUsages?: ReturnType<typeof modelUsage>[];
+    toolResult?: object;
+  }) {
+    mocks.runAgentLoopMock.mockImplementation(
+      ({ onToolResult, onComplete }: Parameters<typeof runAgentLoop>[0]) => {
+        if (toolResult) {
+          onToolResult?.({
+            toolCallId: 'call-1',
+            name: 'generate_image',
+            result: toolResult,
+          } as never);
+        }
+        void onComplete({
+          usage,
+          priceInCents: 4,
+          modelId: model.id,
+          modelUsages,
+          agentLoopMessages: [{ role: 'assistant', content: 'shared response' }],
+        });
+      },
+    );
+  }
+
+  async function send() {
+    const { sendCharacterMessage } = await import('./character-chat-service');
+    const result = await sendCharacterMessage({
+      characterId: character.id,
+      inviteCode: 'invite-code',
+      userMessage: messages[0]!,
+      sharedSessionId: 'session-1',
+    });
+    return collectStream(result.stream).catch(() => undefined);
+  }
+
+  it('asks for the image generation of the shared chat with the settings and the stored session', async () => {
+    useSession();
+    await send();
+
+    expect(mocks.getSharedChatImageGenerationMock).toHaveBeenCalledWith({
+      federalState: teacherUserAndContext.federalState,
+      entity: character,
+      messages: [messages[0]],
+    });
+  });
+
+  it('offers the image model with the session of the student and tells the LLM the state', async () => {
+    useSession();
+    mocks.getSharedChatImageGenerationMock.mockResolvedValue({
+      imageModel,
+      promptState: { kind: 'remaining', count: 2 },
+    });
+    await send();
+
+    expect(mocks.buildToolsMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        imageModel,
+        sharedSession: expect.objectContaining({ sharedSessionId: 'session-1' }),
+      }),
+    );
+    expect(mocks.constructCharacterSystemPromptMock).toHaveBeenCalledWith(
+      expect.objectContaining({ imageGeneration: { kind: 'remaining', count: 2 } }),
+    );
+  });
+
+  it('does not offer the image model when the gate says no', async () => {
+    useSession();
+    mocks.getSharedChatImageGenerationMock.mockResolvedValue({
+      promptState: { kind: 'limit-reached' },
+    });
+    await send();
+
+    expect(mocks.buildToolsMock).toHaveBeenCalledWith(
+      expect.objectContaining({ imageModel: undefined }),
+    );
+    expect(mocks.constructCharacterSystemPromptMock).toHaveBeenCalledWith(
+      expect.objectContaining({ imageGeneration: { kind: 'limit-reached' } }),
+    );
+  });
+
+  it('ties a generated image to the session of the student when the tool returns it', async () => {
+    useSession();
+    mocks.getSharedChatImageGenerationMock.mockResolvedValue({ imageModel });
+    completeWith({ toolResult: { fileId: 'file_generated' } });
+    await send();
+
+    expect(mocks.linkFileToSharedChatConversationMock).toHaveBeenCalledExactlyOnceWith({
+      fileId: 'file_generated',
+      conversationId: 'session-1',
+    });
+  });
+
+  it('ties nothing to the session when the tool failed', async () => {
+    useSession();
+    completeWith({ toolResult: { error: 'The image could not be generated.' } });
+    await send();
+
+    expect(mocks.linkFileToSharedChatConversationMock).not.toHaveBeenCalled();
+  });
+
+  it('saves the answer without the image when tying it to the session fails', async () => {
+    useSession();
+    mocks.linkFileToSharedChatConversationMock.mockRejectedValueOnce(new Error('link failed'));
+    completeWith({ toolResult: { fileId: 'file_generated' } });
+    await send();
+
+    expect(mocks.persistSharedChatResponseMock).toHaveBeenCalledWith(
+      expect.objectContaining({ generatedImageId: undefined }),
+    );
+  });
+
+  it('attaches the generated image to the saved answer', async () => {
+    useSession();
+    completeWith({ toolResult: { fileId: 'file_generated' } });
+    await send();
+
+    expect(mocks.persistSharedChatResponseMock).toHaveBeenCalledWith(
+      expect.objectContaining({ generatedImageId: 'file_generated' }),
+    );
+  });
+
+  it('attaches no image when the tool failed', async () => {
+    useSession();
+    completeWith({ toolResult: { error: 'The image could not be generated.' } });
+    await send();
+
+    expect(mocks.persistSharedChatResponseMock).toHaveBeenCalledWith(
+      expect.objectContaining({ generatedImageId: undefined }),
+    );
+  });
+
+  it('keeps the billed usage when saving the answer fails', async () => {
+    useSession();
+    completeWith({ toolResult: { fileId: 'file_generated' } });
+    mocks.persistSharedChatResponseMock.mockRejectedValueOnce(new Error('save failed'));
+    await send();
+
+    expect(mocks.dbUpdateTokenUsageByCharacterChatIdMock).toHaveBeenCalledTimes(1);
+    expect(mocks.sendRabbitmqEventMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('bills every usage entry even when one of them cannot be saved', async () => {
+    useSession();
+    completeWith({ modelUsages: [modelUsage(4), modelUsage(7)] });
+    mocks.dbUpdateTokenUsageByCharacterChatIdMock.mockRejectedValueOnce(new Error('insert failed'));
+    await send();
+
+    expect(mocks.dbUpdateTokenUsageByCharacterChatIdMock).toHaveBeenCalledTimes(2);
+    expect(mocks.dbUpdateTokenUsageByCharacterChatIdMock).toHaveBeenCalledWith(
+      expect.objectContaining({ costsInCent: 7 }),
     );
   });
 });

@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ObscuredFederalState } from '@/auth/utils';
 
+import { IMAGE_LIMIT_REACHED_RULE, IMAGE_UNAVAILABLE_RULE } from '../utils/system-prompt';
 import { constructChatSystemPrompt } from './system-prompt';
 
 const PERSONAL_CONTEXT = '- Ich unterrichte Mathe an einem Gymnasium in Bremen';
@@ -97,5 +98,50 @@ describe('constructChatSystemPrompt topic scope', () => {
     const prompt = constructChatSystemPrompt({ ...customChat, isTeacher: true, federalState });
 
     expect(prompt).not.toContain(SCOPE_RULE);
+  });
+});
+
+describe('constructChatSystemPrompt image generation', () => {
+  it.each([
+    ['an assistant', { assistant }],
+    ['a character', { character }],
+    ['a learning scenario', { learningScenario }],
+  ])('passes the image generation state to the prompt of %s', (_name, customChat) => {
+    const unavailable = constructChatSystemPrompt({
+      ...customChat,
+      isTeacher: true,
+      federalState,
+      imageGeneration: { kind: 'unavailable' },
+    });
+    const limitReached = constructChatSystemPrompt({
+      ...customChat,
+      isTeacher: true,
+      federalState,
+      imageGeneration: { kind: 'limit-reached' },
+    });
+    const withoutState = constructChatSystemPrompt({
+      ...customChat,
+      isTeacher: true,
+      federalState,
+    });
+
+    expect(unavailable).toContain(IMAGE_UNAVAILABLE_RULE);
+    expect(limitReached).toContain(IMAGE_LIMIT_REACHED_RULE);
+    expect(withoutState).not.toContain(IMAGE_UNAVAILABLE_RULE);
+    expect(withoutState).not.toContain(IMAGE_LIMIT_REACHED_RULE);
+  });
+
+  it('does not claim in the help prompt that images are impossible in custom chats', () => {
+    const prompt = constructChatSystemPrompt({
+      assistant: { ...assistant, id: HELP_MODE_ASSISTANT_ID },
+      isTeacher: true,
+      federalState,
+    });
+
+    expect(prompt).not.toContain('Bildwerkzeug nicht verfügbar');
+    expect(prompt).not.toContain('geteilten Chats ist das Bildwerkzeug nicht verfügbar');
+    expect(prompt).toContain(
+      'in den Einstellungen eines Assistenten, Dialogpartners oder Lernszenarios',
+    );
   });
 });
