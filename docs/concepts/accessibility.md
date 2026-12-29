@@ -41,6 +41,7 @@ Prefer the shared components from `packages/ui` over custom ones. They already c
 
 - Use `FormField` where possible. It connects the label to the input, marks required fields and shows the error text.
 - For other inputs, connect a `<label>` with `htmlFor` and `id`. A placeholder does not replace a label.
+- Every `Checkbox` needs a `<label>` connected with `htmlFor` and `id`, or an `aria-label` / `aria-labelledby`. The audit recommends a native `<input type="checkbox">` because the label of the checkbox used at that time was not connected, but please use the shadcn component instead.
 - Forms with required fields explain the asterisk at the beginning: "Mit \* gekennzeichnete Felder sind Pflichtfelder".
 - Show errors as text next to the field, not only by color. Set `aria-invalid` and reference the error text with `aria-describedby`.
 - Validate the type of uploaded files in code and show an error that names the allowed formats. The `accept` attribute can be bypassed.
