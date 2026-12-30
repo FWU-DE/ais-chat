@@ -79,3 +79,28 @@ describe('constructChatSystemPrompt personal context', () => {
     expect(prompt).not.toContain('Persönlicher Kontext der Lehrkraft');
   });
 });
+
+describe('constructChatSystemPrompt help assistant chat retention', () => {
+  const helpAssistant = { ...assistant, id: HELP_MODE_ASSISTANT_ID };
+
+  it('tells the help assistant that chats are deleted after the last message', () => {
+    const prompt = constructChatSystemPrompt({
+      assistant: helpAssistant,
+      isTeacher: true,
+      federalState,
+    });
+
+    expect(prompt).toContain('120 Tage nach der letzten Nachricht gelöscht');
+    expect(prompt).toContain('Jede neue Nachricht in einem Chat startet diese Frist neu.');
+  });
+
+  it('does not tell the help assistant that chats are stored for a fixed time', () => {
+    const prompt = constructChatSystemPrompt({
+      assistant: helpAssistant,
+      isTeacher: true,
+      federalState,
+    });
+
+    expect(prompt).not.toContain('Tage gespeichert');
+  });
+});

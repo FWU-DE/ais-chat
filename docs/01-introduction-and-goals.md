@@ -52,7 +52,7 @@ flowchart LR
 | Assistants         | Teachers create assistants for their own recurring tasks (similar to Custom GPTs), e.g. administrative work. Assistants, dialogue partners and learning scenarios can be kept private or shared with the school, the community or via link.                                                                  |
 | Image generation   | Teachers can generate images with AI. The feature can be enabled per federal state.                                                                                                                                                                                                                          |
 | Help assistant     | A built-in assistant with an enriched system prompt answers questions about the application.                                                                                                                                                                                                                 |
-| History            | The sidebar lists past chats. Chats are deleted after a retention period configured per federal state.                                                                                                                                                                                                       |
+| History            | The sidebar lists past chats. Chats are deleted after a retention period configured per federal state. The period starts with the last message of a chat (or its creation if it has none), so every new message extends it.                                                                                  |
 
 ## Quality Goals
 

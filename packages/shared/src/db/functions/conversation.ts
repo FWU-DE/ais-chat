@@ -55,6 +55,12 @@ export async function dbDeleteConversationByIdAndUserId({
   });
 }
 
+/**
+ * Deletes conversations whose last use is older than the retention period of the user's federal state.
+ * The last use is the creation time of the latest message, or the creation time of the conversation
+ * if it has no messages. Soft-deleted messages (e.g. of a regenerated answer) still count, so a failed
+ * regeneration does not shorten the retention period. Users without a federal state have no retention period.
+ */
 export async function dbDeleteOutdatedConversations() {
   const query = sql`
 WITH updated_conversations AS (
@@ -66,7 +72,15 @@ WITH updated_conversations AS (
     AND c.deleted_at IS NULL
     AND (
       u.federal_state_id IS NULL
-      OR c.created_at < CURRENT_TIMESTAMP - (fs.chat_storage_time * INTERVAL '1 day')
+      OR (
+        c.created_at < CURRENT_TIMESTAMP - (fs.chat_storage_time * INTERVAL '1 day')
+        AND NOT EXISTS (
+          SELECT 1
+          FROM conversation_message last_use
+          WHERE last_use.conversation_id = c.id
+            AND last_use.created_at >= CURRENT_TIMESTAMP - (fs.chat_storage_time * INTERVAL '1 day')
+        )
+      )
     )
   RETURNING c.id
 ),

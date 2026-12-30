@@ -84,3 +84,16 @@ Example with x = 90: a chat was created 100 days ago and last used 5 days ago. T
 - If a regeneration fails and the original message was deleted, the retention period is not shortened to the timestamp of the message before, because the user was actively using the chat, even if there is no new message in the chat in that case.
 - Image generation conversations follow the same rule. They are deleted by the same cleanup today and appear in the same history.
 - Only the texts in AC-13 and AC-14 change. The disclaimers of the federal states, including the one for Nordrhein-Westfalen, stay as they are.
+
+## Plan
+
+- [x] T1: Cleanup deletes by last use (AC-1 to AC-12). `dbDeleteOutdatedConversations` in `packages/shared/src/db/functions/conversation.ts` keeps a chat if it has any message (including soft-deleted ones) created within x days. No migration: the last use is derived from `conversation_message.created_at`, so existing chats need no backfill (AC-5), and renaming, opening and downloading change nothing (AC-9). Candidates are limited to chats created more than x days ago, and the existing `conversation_id` index serves the per-chat lookup.
+- [x] T2: Texts (AC-13, AC-14) in `FederalStateDetailView.tsx` and `system-prompt.ts`.
+- [x] T3: Tests: e2e DB test `delete-conversation-last-use.api.test.ts`, unit tests in `system-prompt.test.ts`.
+- [x] T4: Documentation: "History" entry in `docs/01-introduction-and-goals.md`.
+
+## Verification
+
+- Not run: `pnpm format && pnpm lint && pnpm check-types && pnpm test`. `pnpm` cannot install its pinned version (`pnpm@12.16.1` is not on the registry) and the workspace dependencies are not installed (`@sentry/core`, `@eslint/compat`, workspace links), so Vitest, ESLint and tsc cannot load. The Vitest import error also occurs without these changes.
+- Not run: the e2e test needs Docker (Postgres), which is not available here.
+- Run: Prettier on all changed files (exit 0).
