@@ -155,6 +155,13 @@
       "when": 1796760231048,
       "tag": "0021_rename_token_price_metadata_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797597075173,
+      "tag": "0022_remove_legacy_direct_provider_columns",
+      "breakpoints": true
     }
   ]
 }

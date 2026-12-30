@@ -1,4 +1,5 @@
 import type { LlmModelWithSecrets } from '@ais-chat/api-database';
+import type { LlmProviderKeyGoogleSettings } from '@ais-chat/api-database/llm-model';
 
 export type SafetyResult =
   | { safe: true }
@@ -26,4 +27,5 @@ export type SafetyCheckArgs = {
 
 export type SafetyCheckFn = (args: SafetyCheckArgs) => Promise<SafetyResult>;
 
-export type AiModel = LlmModelWithSecrets;
+// Safety models run on Google Vertex AI directly, with the credentials of their provider key.
+export type AiModel = LlmModelWithSecrets & { googleSettings: LlmProviderKeyGoogleSettings };

@@ -30,7 +30,6 @@ function createGoogleSafetyModel(): AiModel {
     name: 'google-safety-model',
     displayName: 'Google Safety Model',
     description: 'Test safety model',
-    provider: 'google',
     createdAt: new Date(),
     supportedImageFormats: [],
     imageGenerationConfig: null,
@@ -44,9 +43,7 @@ function createGoogleSafetyModel(): AiModel {
     },
     isNew: false,
     isDeleted: false,
-    useBifrost: false,
-    setting: {
-      provider: 'google',
+    googleSettings: {
       projectId: 'project-id',
       location: 'us-central1',
       authCredentials: { client_email: 'test@example.com' },
@@ -474,8 +471,7 @@ describe('constructGoogleSafetyCheckFn', () => {
 
   it('rejects missing inline credentials', () => {
     const model = createGoogleSafetyModel();
-    model.setting = {
-      provider: 'google',
+    model.googleSettings = {
       projectId: 'project-id',
       location: 'us-central1',
       authCredentials: undefined,
@@ -486,8 +482,7 @@ describe('constructGoogleSafetyCheckFn', () => {
 
   it('rejects invalid inline credential JSON', () => {
     const model = createGoogleSafetyModel();
-    model.setting = {
-      provider: 'google',
+    model.googleSettings = {
       projectId: 'project-id',
       location: 'us-central1',
       authCredentials: 'not-json',
@@ -495,15 +490,6 @@ describe('constructGoogleSafetyCheckFn', () => {
 
     expect(() => constructGoogleSafetyCheckFn(model)).toThrow(
       'Google credentials must be valid JSON',
-    );
-  });
-
-  it('rejects non-google models', () => {
-    const model = createGoogleSafetyModel();
-    model.setting = { ...model.setting, provider: 'openai' } as typeof model.setting;
-
-    expect(() => constructGoogleSafetyCheckFn(model)).toThrow(
-      'Invalid model configuration for Google',
     );
   });
 

@@ -33,13 +33,6 @@ export async function getChatModelSelection({
   model: LlmModel;
   federalStateId: string;
 }): Promise<ModelSelection> {
-  if (model.provider !== 'bifrost') {
-    return {
-      modelIds: [model.id],
-      modelName: model.name,
-    };
-  }
-
   const fallback = await findStaticModelByRoleAndFederalStateId({
     role: 'fallback',
     federalStateId,

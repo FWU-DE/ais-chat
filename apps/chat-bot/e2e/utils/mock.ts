@@ -54,7 +54,6 @@ export const mockLlmModel = (): LlmModel => {
     id: generateUUID(),
     name: generateRandomString(10),
     createdAt: new Date(),
-    provider: generateRandomString(10),
     displayName: generateRandomString(10),
     description: generateRandomString(10),
     priceMetadata: {

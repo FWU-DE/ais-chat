@@ -22,7 +22,7 @@ export async function getLargeLanguageModels() {
   return dbGetAllModels();
 }
 
-export type LlmModelInput = Omit<LlmInsertModel, 'id' | 'createdAt' | 'provider' | 'setting'> & {
+export type LlmModelInput = Omit<LlmInsertModel, 'id' | 'createdAt'> & {
   providerKeys: { providerKeyId: string; upstreamModelName: string }[];
 };
 
@@ -30,9 +30,7 @@ function toLlmModelValues(data: LlmModelInput) {
   return {
     name: data.name,
     displayName: data.displayName,
-    provider: 'bifrost',
     description: data.description ?? '',
-    setting: { provider: 'bifrost' } as const,
     priceMetadata: llmModelPriceMetadataSchema.parse(data.priceMetadata),
     supportedImageFormats: supportedImageFormatsSchema.parse(data.supportedImageFormats ?? []),
     imageGenerationConfig: data.imageGenerationConfig
@@ -44,7 +42,6 @@ function toLlmModelValues(data: LlmModelInput) {
     reasoning: data.reasoning ?? null,
     isNew: data.isNew,
     isDeleted: data.isDeleted,
-    useBifrost: data.useBifrost,
     safetyFilterEnabled: data.safetyFilterEnabled,
   };
 }

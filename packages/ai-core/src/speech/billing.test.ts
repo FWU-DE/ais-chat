@@ -40,7 +40,6 @@ const mockStreamSpeechForModel = vi.mocked(streamSpeechForModel);
 const model = {
   id: 'speech-model',
   name: 'speech-model',
-  provider: 'provider',
   modelConfig: { voices: [{ name: 'alloy', displayName: 'Alloy' }] },
   priceMetadata: { type: 'speech', priceInCentPer1MillionCharacters: 100 },
   safetyFilterEnabled: true,
@@ -99,6 +98,23 @@ describe('generateSpeechStreamWithBilling', () => {
       generateSpeechStreamWithBilling('speech-model', 'hello', 'alloy', 'api-key'),
     ).rejects.toThrow(ApiKeyUnusableError);
     expect(mockStreamSpeechForModel).not.toHaveBeenCalled();
+  });
+
+  it('reports the upstream identity immediately when available', async () => {
+    mockStreamSpeechForModel.mockResolvedValue({
+      ...makeStream(),
+      provider: 'azure',
+      modelName: 'upstream-tts',
+    });
+    const result = await generateSpeechStreamWithBilling(
+      'speech-model',
+      'hello',
+      'alloy',
+      'api-key',
+    );
+    expect(result.model.provider).toBe('azure');
+    for await (const chunk of result.chunks) expect(chunk).toEqual(Buffer.from('audio'));
+    expect(result.model).toEqual({ id: model.id, name: 'upstream-tts', provider: 'azure' });
   });
 
   it('rejects unknown voices before access checks', async () => {
@@ -191,6 +207,6 @@ describe('generateSpeechStreamWithBilling', () => {
 
     expect(mockGetSpeechModelByName).toHaveBeenCalledWith('speech-name', 'api-key');
     expect(mockGetSpeechModelById).not.toHaveBeenCalled();
-    expect(result.model).toEqual({ id: model.id, name: model.name, provider: model.provider });
+    expect(result.model).toEqual({ id: model.id, name: model.name, provider: 'bifrost' });
   });
 });

@@ -1,5 +1,13 @@
 import type { LlmProviderKeyWithModels } from '../../functions';
-import { DEFAULT_OPENAI_BASE_URL, isBifrostNativeSettings, isLlmProvider } from '../../llm-model';
+import {
+  DEFAULT_OPENAI_BASE_URL,
+  isBifrostNativeProvider,
+  llmProviderKeyAzureSettingsSchema,
+  llmProviderKeyBifrostNativeSettingsSchema,
+  llmProviderKeyGoogleSettingsSchema,
+  llmProviderKeyIonosSettingsSchema,
+  llmProviderKeyOpenAiSettingsSchema,
+} from '../../llm-model';
 import type {
   BifrostKey,
   BifrostKeyAlias,
@@ -24,6 +32,7 @@ function withSpeechEndpointAliases(
   const azureSpeechModelNames = new Set(
     providerKey.models
       .filter(({ model }) => model.modelConfig?.useAzureSpeechEndpoint === true)
+      // TODO(TD-1484): Use model.name directly when the follow-up PR removes prefix translation.
       .map(({ model }) => getBifrostModelName(model.name)),
   );
   if (azureSpeechModelNames.size === 0 || !key.aliases) return key;
@@ -41,8 +50,10 @@ function withSpeechEndpointAliases(
 export function buildAzureProviderConfig(
   providerKey: LlmProviderKeyWithModels,
 ): BifrostProviderConfig | undefined {
-  if (!isLlmProvider(providerKey.settings, 'azure')) return undefined;
-  const settings = providerKey.settings;
+  if (providerKey.provider !== 'azure') return undefined;
+  const parsed = llmProviderKeyAzureSettingsSchema.safeParse(providerKey.settings);
+  if (!parsed.success) return undefined;
+  const settings = parsed.data;
   const endpoint = getOrigin(settings.baseUrl);
   if (!endpoint) return undefined;
   return {
@@ -61,8 +72,10 @@ export function buildAzureProviderConfig(
 export function buildOpenAiProviderConfig(
   providerKey: LlmProviderKeyWithModels,
 ): BifrostProviderConfig | undefined {
-  if (!isLlmProvider(providerKey.settings, 'openai')) return undefined;
-  const settings = providerKey.settings;
+  if (providerKey.provider !== 'openai') return undefined;
+  const parsed = llmProviderKeyOpenAiSettingsSchema.safeParse(providerKey.settings);
+  if (!parsed.success) return undefined;
+  const settings = parsed.data;
   if (settings.baseUrl === DEFAULT_OPENAI_BASE_URL) {
     return {
       provider: 'openai',
@@ -80,8 +93,10 @@ export function buildOpenAiProviderConfig(
 export function buildIonosProviderConfig(
   providerKey: LlmProviderKeyWithModels,
 ): BifrostProviderConfig | undefined {
-  if (!isLlmProvider(providerKey.settings, 'ionos')) return undefined;
-  const settings = providerKey.settings;
+  if (providerKey.provider !== 'ionos') return undefined;
+  const parsed = llmProviderKeyIonosSettingsSchema.safeParse(providerKey.settings);
+  if (!parsed.success) return undefined;
+  const settings = parsed.data;
   return buildOpenAiCompatibleProviderConfig(
     'ionos',
     providerKey,
@@ -113,8 +128,10 @@ const VERTEX_PROMPT_CACHE: BifrostPromptCacheConfig = {
 export function buildVertexProviderConfig(
   providerKey: LlmProviderKeyWithModels,
 ): BifrostProviderConfig | undefined {
-  if (!isLlmProvider(providerKey.settings, 'google')) return undefined;
-  const settings = providerKey.settings;
+  if (providerKey.provider !== 'google') return undefined;
+  const parsed = llmProviderKeyGoogleSettingsSchema.safeParse(providerKey.settings);
+  if (!parsed.success) return undefined;
+  const settings = parsed.data;
   if (settings.authCredentials === undefined) return undefined;
   const authCredentials =
     typeof settings.authCredentials === 'string'
@@ -136,18 +153,20 @@ export function buildVertexProviderConfig(
 }
 
 // Registers an arbitrary Bifrost-native provider using its exact id, with no custom-provider
-// wrapper. Used for provider keys whose `settings.provider` isn't one of our reserved values.
+// wrapper. Used for provider keys whose `provider` isn't one of our reserved values.
 export function buildBifrostNativeProviderConfig(
   providerKey: LlmProviderKeyWithModels,
 ): BifrostProviderConfig | undefined {
-  if (!isBifrostNativeSettings(providerKey.settings)) return undefined;
-  const settings = providerKey.settings;
+  if (!isBifrostNativeProvider(providerKey.provider)) return undefined;
+  const parsed = llmProviderKeyBifrostNativeSettingsSchema.safeParse(providerKey.settings);
+  if (!parsed.success) return undefined;
+  const settings = parsed.data;
   return {
-    provider: settings.provider,
+    provider: providerKey.provider,
     // Always present (even with `base_url: undefined`, dropped by `JSON.stringify`), so an update
     // explicitly clears a previously-configured base URL instead of the sync falling back to
     // Bifrost's existing network_config for this provider (see `getUpdateProviderPayload`).
     network_config: { base_url: settings.baseUrl },
-    keys: [buildKey(settings.provider, providerKey, settings.apiKey)],
+    keys: [buildKey(providerKey.provider, providerKey, settings.apiKey)],
   };
 }

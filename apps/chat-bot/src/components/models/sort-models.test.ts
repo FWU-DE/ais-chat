@@ -10,7 +10,6 @@ const model = (
   completionTokenPriceInCentPer1MillionTokens = 0,
 ): LlmModel => ({
   id: displayName,
-  provider: 'test',
   name: displayName,
   displayName,
   description: '',

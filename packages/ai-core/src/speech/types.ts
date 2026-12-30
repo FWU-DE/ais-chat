@@ -16,6 +16,8 @@ export type SpeechResponse = {
   audioBuffer: Buffer;
   mimeType: SpeechMimeType;
   usage: SpeechUsage;
+  provider?: string;
+  modelName?: string;
 };
 
 export type SpeechGenerationFn = (args: {
@@ -33,6 +35,8 @@ export type SpeechStreamResult = {
   chunks: AsyncGenerator<Buffer, void, unknown>;
   usage: Promise<SpeechUsage>;
   mimeType: SpeechMimeType;
+  provider?: string;
+  modelName?: string;
 };
 
 export type SpeechStreamGenerationFn = (args: {

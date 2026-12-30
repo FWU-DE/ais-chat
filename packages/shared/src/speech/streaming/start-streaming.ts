@@ -13,7 +13,7 @@ export const startStream = async (
   onStreamFinished: (result: ChatSpeechStreamResult) => Promise<void>,
 ): Promise<ChatSpeechStreamResult> => {
   const voice = resolveSpeechVoice(model, params.voice);
-  const { chunks, usage, mimeType } =
+  const { chunks, usage, mimeType, provider, modelName } =
     ssmlBody !== undefined
       ? await streamSsmlSpeechById({
           modelId: model.id,
@@ -33,8 +33,8 @@ export const startStream = async (
     contentType: mimeType,
     costsInCent: usage.then((resolvedUsage) => calculateSpeechCostsInCent(model, resolvedUsage)),
     modelId: model.id,
-    provider: model.provider,
-    modelName: model.name,
+    modelName: modelName ?? model.name,
+    provider,
   };
 
   // Usage is only known once the stream has actually been consumed (or cancelled), so

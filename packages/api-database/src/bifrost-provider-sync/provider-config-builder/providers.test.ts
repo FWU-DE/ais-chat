@@ -7,16 +7,18 @@ import {
   buildIonosProviderConfig,
   buildOpenAiProviderConfig,
 } from './providers';
+import { buildKey } from './utils';
 
 function providerKey(
   overrides: Partial<LlmProviderKeyWithModels> & {
+    provider: string;
     settings: LlmProviderKeyWithModels['settings'];
   },
 ): LlmProviderKeyWithModels {
   return {
     id: overrides.id ?? 'id-1',
     name: overrides.name ?? 'key',
-    provider: overrides.settings.provider,
+    provider: overrides.provider,
     weight: overrides.weight ?? 1,
     isEnabled: overrides.isEnabled ?? true,
     createdAt: overrides.createdAt ?? new Date(),
@@ -27,11 +29,30 @@ function providerKey(
   } as LlmProviderKeyWithModels;
 }
 
+describe('legacy model names', () => {
+  test('normalizes prefixed names for gateway aliases without changing stored mappings', () => {
+    const key = providerKey({
+      provider: 'google',
+      settings: { projectId: 'project', location: 'region', authCredentials: '{}' },
+    });
+    key.models[0]!.model.name = 'anthropic/claude-3-5-sonnet';
+    key.models[0]!.upstreamModelName = 'anthropic/claude-3-5-sonnet';
+
+    const config = buildKey('vertex', key, '');
+
+    expect(config.models).toEqual(['claude-3-5-sonnet']);
+    expect(config.aliases).toEqual({ 'claude-3-5-sonnet': 'claude-3-5-sonnet' });
+    expect(key.models[0]!.model.name).toBe('anthropic/claude-3-5-sonnet');
+    expect(key.models[0]!.upstreamModelName).toBe('anthropic/claude-3-5-sonnet');
+  });
+});
+
 describe('buildOpenAiProviderConfig', () => {
   test('uses the native "openai" provider for the default base URL', () => {
     const config = buildOpenAiProviderConfig(
       providerKey({
-        settings: { provider: 'openai', apiKey: 'sk-1', baseUrl: 'https://api.openai.com/v1' },
+        provider: 'openai',
+        settings: { apiKey: 'sk-1', baseUrl: 'https://api.openai.com/v1' },
       }),
     );
 
@@ -43,7 +64,8 @@ describe('buildOpenAiProviderConfig', () => {
     const config = buildOpenAiProviderConfig(
       providerKey({
         name: 'ionos',
-        settings: { provider: 'openai', apiKey: 'sk-1', baseUrl: 'https://ionos.example/v1' },
+        provider: 'openai',
+        settings: { apiKey: 'sk-1', baseUrl: 'https://ionos.example/v1' },
       }),
     );
 
@@ -58,8 +80,8 @@ describe('buildOpenAiProviderConfig', () => {
     const config = buildOpenAiProviderConfig(
       providerKey({
         name: 'acme',
+        provider: 'openai',
         settings: {
-          provider: 'openai',
           apiKey: 'sk-1',
           baseUrl: 'https://acme.example/api/v1',
         },
@@ -73,8 +95,8 @@ describe('buildOpenAiProviderConfig', () => {
     const config = buildOpenAiProviderConfig(
       providerKey({
         name: 'acme',
+        provider: 'openai',
         settings: {
-          provider: 'openai',
           apiKey: 'sk-1',
           baseUrl: 'https://acme.example/api',
         },
@@ -90,7 +112,8 @@ describe('buildIonosProviderConfig', () => {
     const config = buildIonosProviderConfig(
       providerKey({
         name: 'ionos',
-        settings: { provider: 'ionos', apiKey: 'sk-1', baseUrl: 'https://ionos.example/v1' },
+        provider: 'ionos',
+        settings: { apiKey: 'sk-1', baseUrl: 'https://ionos.example/v1' },
       }),
     );
 
@@ -102,7 +125,8 @@ describe('buildIonosProviderConfig', () => {
     const config = buildIonosProviderConfig(
       providerKey({
         name: 'ionos',
-        settings: { provider: 'ionos', apiKey: 'sk-1', baseUrl: 'https://ionos.example/v1' },
+        provider: 'ionos',
+        settings: { apiKey: 'sk-1', baseUrl: 'https://ionos.example/v1' },
       }),
     );
 
@@ -114,7 +138,8 @@ describe('buildIonosProviderConfig', () => {
     const config = buildIonosProviderConfig(
       providerKey({
         name: 'ionos',
-        settings: { provider: 'ionos', apiKey: 'sk-1', baseUrl: 'https://ionos.example/v1' },
+        provider: 'ionos',
+        settings: { apiKey: 'sk-1', baseUrl: 'https://ionos.example/v1' },
       }),
     );
 
@@ -127,7 +152,8 @@ describe('buildBifrostNativeProviderConfig', () => {
     const config = buildBifrostNativeProviderConfig(
       providerKey({
         name: 'acme',
-        settings: { provider: 'acme', apiKey: 'sk-1', baseUrl: 'https://acme.example/api' },
+        provider: 'acme',
+        settings: { apiKey: 'sk-1', baseUrl: 'https://acme.example/api' },
       }),
     );
 
@@ -140,7 +166,8 @@ describe('buildBifrostNativeProviderConfig', () => {
     const config = buildBifrostNativeProviderConfig(
       providerKey({
         name: 'groq',
-        settings: { provider: 'groq', apiKey: 'sk-1' },
+        provider: 'groq',
+        settings: { apiKey: 'sk-1' },
       }),
     );
 
@@ -150,7 +177,8 @@ describe('buildBifrostNativeProviderConfig', () => {
   test('returns undefined for reserved provider names', () => {
     const config = buildBifrostNativeProviderConfig(
       providerKey({
-        settings: { provider: 'openai', apiKey: 'sk-1', baseUrl: 'https://api.openai.com/v1' },
+        provider: 'openai',
+        settings: { apiKey: 'sk-1', baseUrl: 'https://api.openai.com/v1' },
       }),
     );
 
@@ -163,12 +191,14 @@ describe('buildBifrostProviderConfigs', () => {
     const configs = buildBifrostProviderConfigs([
       providerKey({
         name: 'acme-1',
-        settings: { provider: 'acme', apiKey: 'sk-1', baseUrl: 'https://acme.example/api' },
+        provider: 'acme',
+        settings: { apiKey: 'sk-1', baseUrl: 'https://acme.example/api' },
       }),
       providerKey({
         id: 'id-2',
         name: 'acme-2',
-        settings: { provider: 'acme', apiKey: 'sk-2', baseUrl: 'https://acme.example/api' },
+        provider: 'acme',
+        settings: { apiKey: 'sk-2', baseUrl: 'https://acme.example/api' },
       }),
     ]);
 
@@ -181,15 +211,18 @@ describe('buildBifrostProviderConfigs', () => {
     const configs = buildBifrostProviderConfigs([
       providerKey({
         name: 'openai-main',
-        settings: { provider: 'openai', apiKey: 'sk-1', baseUrl: 'https://api.openai.com/v1' },
+        provider: 'openai',
+        settings: { apiKey: 'sk-1', baseUrl: 'https://api.openai.com/v1' },
       }),
       providerKey({
         name: 'ionos',
-        settings: { provider: 'openai', apiKey: 'sk-2', baseUrl: 'https://ionos.example/v1' },
+        provider: 'openai',
+        settings: { apiKey: 'sk-2', baseUrl: 'https://ionos.example/v1' },
       }),
       providerKey({
         name: 'other-custom',
-        settings: { provider: 'openai', apiKey: 'sk-3', baseUrl: 'https://other.example/v1' },
+        provider: 'openai',
+        settings: { apiKey: 'sk-3', baseUrl: 'https://other.example/v1' },
       }),
     ]);
 
@@ -201,12 +234,14 @@ describe('buildBifrostProviderConfigs', () => {
     const configs = buildBifrostProviderConfigs([
       providerKey({
         name: 'ionos',
-        settings: { provider: 'openai', apiKey: 'sk-1', baseUrl: 'https://ionos.example/v1' },
+        provider: 'openai',
+        settings: { apiKey: 'sk-1', baseUrl: 'https://ionos.example/v1' },
       }),
       providerKey({
         id: 'id-2',
         name: 'ionos',
-        settings: { provider: 'openai', apiKey: 'sk-2', baseUrl: 'https://ionos.example/v1' },
+        provider: 'openai',
+        settings: { apiKey: 'sk-2', baseUrl: 'https://ionos.example/v1' },
       }),
     ]);
 
@@ -220,21 +255,21 @@ describe('buildBifrostProviderConfigs', () => {
 // (`getUpdateProviderPayload`), because a PUT without it resets timeouts and retries to 0. That is
 // only correct while one provider id never comes with and without `network_config`.
 describe('network_config presence per provider id', () => {
-  const key = (name: string, settings: LlmProviderKeyWithModels['settings']) =>
-    providerKey({ name, settings });
+  const key = (name: string, provider: string, settings: LlmProviderKeyWithModels['settings']) =>
+    providerKey({ name, provider, settings });
 
   const keys = [
-    key('az', { provider: 'azure', apiKey: 'k', baseUrl: 'https://az.example/openai' }),
-    key('oa', { provider: 'openai', apiKey: 'k', baseUrl: 'https://api.openai.com/v1' }),
-    key('oa-custom-url', { provider: 'openai', apiKey: 'k', baseUrl: 'https://own.example/v1' }),
-    key('oa-other-url', { provider: 'openai', apiKey: 'k', baseUrl: 'https://other.example/v1/' }),
-    key('io', { provider: 'ionos', apiKey: 'k', baseUrl: 'https://ionos.example/v1' }),
-    key('io-2', { provider: 'ionos', apiKey: 'k', baseUrl: 'https://ionos.example/v1' }),
-    key('vx', { provider: 'google', projectId: 'p', location: 'l', authCredentials: '{}' }),
-    key('vx-2', { provider: 'google', projectId: 'p', location: 'l', authCredentials: '{}' }),
-    key('nat', { provider: 'mistral', apiKey: 'k', baseUrl: 'https://mistral.example' }),
-    key('nat-no-url', { provider: 'groq', apiKey: 'k' }),
-    key('nat-2', { provider: 'mistral', apiKey: 'k' }),
+    key('az', 'azure', { apiKey: 'k', baseUrl: 'https://az.example/openai' }),
+    key('oa', 'openai', { apiKey: 'k', baseUrl: 'https://api.openai.com/v1' }),
+    key('oa-custom-url', 'openai', { apiKey: 'k', baseUrl: 'https://own.example/v1' }),
+    key('oa-other-url', 'openai', { apiKey: 'k', baseUrl: 'https://other.example/v1/' }),
+    key('io', 'ionos', { apiKey: 'k', baseUrl: 'https://ionos.example/v1' }),
+    key('io-2', 'ionos', { apiKey: 'k', baseUrl: 'https://ionos.example/v1' }),
+    key('vx', 'google', { projectId: 'p', location: 'l', authCredentials: '{}' }),
+    key('vx-2', 'google', { projectId: 'p', location: 'l', authCredentials: '{}' }),
+    key('nat', 'mistral', { apiKey: 'k', baseUrl: 'https://mistral.example' }),
+    key('nat-no-url', 'groq', { apiKey: 'k' }),
+    key('nat-2', 'mistral', { apiKey: 'k' }),
   ];
 
   test('each provider id has network_config on every key or on none', () => {

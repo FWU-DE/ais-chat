@@ -47,26 +47,16 @@ vi.mock('../../env', () => ({
   },
 }));
 
-function createBifrostModel(settingProvider: 'azure' | 'openai' | 'ionos' | 'google'): AiModel {
+function createBifrostModel(): AiModel {
   return {
     id: 'model-bifrost',
     name: 'gpt-5',
     displayName: 'GPT-5',
-    provider: 'bifrost',
-    setting:
-      settingProvider === 'google'
-        ? { provider: 'google', projectId: 'project', location: 'europe-west3' }
-        : {
-            provider: settingProvider,
-            apiKey: 'upstream-api-key',
-            baseUrl: 'https://example.com/v1',
-          },
     additionalParameters: {},
     reasoning: { effort: 'low' },
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     description: 'Bifrost test model',
     isDeleted: false,
-    useBifrost: true,
     isNew: false,
     priceMetadata: {
       type: 'text',
@@ -105,7 +95,7 @@ describe('Bifrost chat provider', () => {
         usage: { input_tokens: 10, output_tokens: 20, total_tokens: 30 },
       }),
     );
-    const model = createBifrostModel('azure');
+    const model = createBifrostModel();
 
     const result = await constructBifrostTextGenerationFn(model)({
       messages: [{ role: 'user', content: 'Hello' }],
@@ -115,7 +105,10 @@ describe('Bifrost chat provider', () => {
     expect(result.isIncomplete).toBe(expected);
   });
 
-  it('uses the Responses API with a bare logical model name', async () => {
+  it.each([
+    ['gpt-5', 'gpt-5'],
+    ['anthropic/claude-3-5-sonnet', 'claude-3-5-sonnet'],
+  ])('uses the Responses API with logical model name %s', async (modelName, gatewayName) => {
     responsesCreateMock.mockReturnValue(
       mockResponseWithHeaders({
         output: [
@@ -128,7 +121,8 @@ describe('Bifrost chat provider', () => {
       }),
     );
 
-    const model = createBifrostModel('azure');
+    const model = createBifrostModel();
+    model.name = modelName;
     const generateText = constructBifrostTextGenerationFn(model);
 
     const result = await generateText({
@@ -145,7 +139,7 @@ describe('Bifrost chat provider', () => {
     });
     expect(responsesCreateMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: 'gpt-5',
+        model: gatewayName,
         stream: false,
         max_output_tokens: 128,
         reasoning: { effort: 'low' },
@@ -173,7 +167,7 @@ describe('Bifrost chat provider', () => {
       cachedPromptTokens: 60,
       cacheWriteTokens: 30,
     };
-    const model = createBifrostModel('azure');
+    const model = createBifrostModel();
 
     responsesCreateMock.mockReturnValueOnce(
       mockResponseWithHeaders({
@@ -204,47 +198,6 @@ describe('Bifrost chat provider', () => {
     expect(events).toEqual([{ type: 'finish', usage: expected }]);
   });
 
-  it('uses the same logical name regardless of provider settings', async () => {
-    responsesCreateMock.mockReturnValue(
-      mockResponseWithHeaders({
-        output: [{ type: 'message', content: [{ type: 'output_text', text: 'Vertex' }] }],
-        usage: { input_tokens: 1, output_tokens: 2, total_tokens: 3 },
-      }),
-    );
-
-    const model = createBifrostModel('google');
-    const generateText = constructBifrostTextGenerationFn(model);
-
-    await generateText({ messages: [{ role: 'user', content: 'Hello' }], model: model.name });
-
-    expect(responsesCreateMock).toHaveBeenCalledWith(
-      expect.objectContaining({ model: 'gpt-5' }),
-      expect.anything(),
-    );
-  });
-
-  it('strips the anthropic prefix from logical model names', async () => {
-    responsesCreateMock.mockReturnValue(
-      mockResponseWithHeaders({
-        output: [{ type: 'message', content: [{ type: 'output_text', text: 'Claude' }] }],
-        usage: { input_tokens: 1, output_tokens: 2, total_tokens: 3 },
-      }),
-    );
-
-    const model = {
-      ...createBifrostModel('google'),
-      name: 'anthropic/claude-3-5-sonnet-v2@20241022',
-    };
-    const generateText = constructBifrostTextGenerationFn(model);
-
-    await generateText({ messages: [{ role: 'user', content: 'Hello' }], model: model.name });
-
-    expect(responsesCreateMock).toHaveBeenCalledWith(
-      expect.objectContaining({ model: 'claude-3-5-sonnet-v2@20241022' }),
-      expect.anything(),
-    );
-  });
-
   it.each(['response.completed', 'response.incomplete', 'response.failed'] as const)(
     'streams text and captures usage from a %s event',
     async (eventType) => {
@@ -261,7 +214,7 @@ describe('Bifrost chat provider', () => {
         }),
       );
 
-      const model = createBifrostModel('ionos');
+      const model = createBifrostModel();
       const events: StreamEvent[] = [];
 
       for await (const event of constructBifrostAgenticStreamFn(model)({
@@ -311,7 +264,7 @@ describe('Bifrost chat provider', () => {
       ),
     );
 
-    const model = createBifrostModel('azure');
+    const model = createBifrostModel();
     const events: StreamEvent[] = [];
     for await (const event of constructBifrostAgenticStreamFn(model)({
       messages: [{ role: 'user', content: 'Hi' }],
@@ -346,11 +299,11 @@ describe('Bifrost chat provider', () => {
       ),
     );
 
-    const primary = createBifrostModel('azure');
+    const primary = createBifrostModel();
     const fallback = {
-      ...createBifrostModel('openai'),
+      ...createBifrostModel(),
       id: 'model-fallback',
-      name: 'anthropic/fallback',
+      name: 'fallback',
     };
     const generateText = constructBifrostTextGenerationFn(primary);
 
@@ -381,7 +334,7 @@ describe('Bifrost chat provider', () => {
         },
       }),
     );
-    const model = { ...createBifrostModel('azure'), reasoning };
+    const model = { ...createBifrostModel(), reasoning };
     const stream = constructBifrostAgenticStreamFn(model)({
       messages: [{ role: 'user', content: 'Hello' }],
       model: model.name,

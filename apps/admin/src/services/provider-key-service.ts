@@ -5,7 +5,10 @@ import {
   dbUpdateProviderKey,
   type LlmProviderKeyInsertModel,
 } from '@ais-chat/api-database';
-import { isLlmProvider, llmModelSettingsSchema } from '@ais-chat/api-database/llm-model';
+import {
+  getLlmProviderKeySettingsSchema,
+  isValidLlmProviderName,
+} from '@ais-chat/api-database/llm-model';
 import { logInfo } from '@shared/logging';
 
 import { runDeleteOrThrowError } from '@/utils/run-delete-or-throw-error';
@@ -24,11 +27,11 @@ export async function getProviderKeys() {
 }
 
 function parseSettings(provider: string, value: string) {
-  const settings = llmModelSettingsSchema.parse(JSON.parse(value));
-  if (settings.provider !== provider) {
-    throw new Error('The settings provider must match the selected provider');
+  if (!isValidLlmProviderName(provider)) {
+    throw new Error('The provider is reserved and cannot be used as a native Bifrost provider');
   }
-  if (!isLlmProvider(settings, 'azure')) return settings;
+  const settings = getLlmProviderKeySettingsSchema(provider).parse(JSON.parse(value));
+  if (provider !== 'azure' || !('baseUrl' in settings) || !settings.baseUrl) return settings;
   return { ...settings, baseUrl: new URL(settings.baseUrl).origin };
 }
 

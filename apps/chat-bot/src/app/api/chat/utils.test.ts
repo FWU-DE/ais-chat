@@ -17,10 +17,9 @@ vi.mock('./image-attachment-env', () => ({
 
 const anthropicModel: LlmModel = {
   id: 'model-1',
-  name: 'anthropic/claude-3-5-sonnet-v2@20241022',
+  name: 'claude-3-5-sonnet-v2@20241022',
   displayName: 'Claude 3.5 Sonnet v2',
   description: '',
-  provider: 'google',
   createdAt: new Date(),
   isDeleted: false,
   isNew: true,
@@ -41,7 +40,6 @@ const openAiModel: LlmModel = {
   name: 'gpt-4o',
   displayName: 'GPT-4o',
   description: '',
-  provider: 'openai',
   createdAt: new Date(),
   isDeleted: false,
   isNew: true,
@@ -225,37 +223,28 @@ describe('determineImageAttachmentTypeForModel', () => {
     mutableImageAttachmentEnv.imageAttachmentMode = 'url';
   });
 
-  it('should return "base64" for anthropic/ model names', () => {
-    const model = anthropicModel;
+  it.each(['anthropic/claude-3-5-sonnet-v2@20241022', 'claude-3-5-sonnet-v2@20241022'])(
+    'should return "base64" for model name %s',
+    (name) => {
+      const model = { ...anthropicModel, name };
 
-    expect(determineImageAttachmentTypeForModel(model)).toBe('base64');
-  });
+      expect(determineImageAttachmentTypeForModel(model)).toBe('base64');
+    },
+  );
 
-  it('should return "base64" for an anthropic/ model name regardless of provider', () => {
-    const model = { ...anthropicModel, provider: 'openai' };
-
-    expect(determineImageAttachmentTypeForModel(model)).toBe('base64');
-  });
-
-  it('should return "url" for openai provider', () => {
+  it('should return "url" for gpt model names', () => {
     const model = openAiModel;
 
     expect(determineImageAttachmentTypeForModel(model)).toBe('url');
   });
 
-  it('should return "base64" for gemini model names routed through bifrost', () => {
-    const model = { ...openAiModel, name: 'gemini-2.5-flash-lite', provider: 'bifrost' };
+  it('should return "base64" for gemini model names', () => {
+    const model = { ...openAiModel, name: 'gemini-2.5-flash-lite' };
 
     expect(determineImageAttachmentTypeForModel(model)).toBe('base64');
   });
 
-  it('should not return "base64" for a google provider model unless its name requires it', () => {
-    const model = { ...openAiModel, provider: 'google' };
-
-    expect(determineImageAttachmentTypeForModel(model)).toBe('url');
-  });
-
-  it('should return "base64" for a non-anthropic model when IMAGE_ATTACHMENT_MODE=base64', () => {
+  it('should return "base64" for a non-claude model when IMAGE_ATTACHMENT_MODE=base64', () => {
     mutableImageAttachmentEnv.imageAttachmentMode = 'base64';
     const model = openAiModel;
 
