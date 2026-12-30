@@ -248,7 +248,11 @@ export function SettingsMenuItem({ onSelect }: { onSelect: () => void }) {
   const t = useTranslations('settings');
 
   return (
-    <DropdownMenuItem key="profile-menu-settings" onSelect={onSelect} className="text-primary">
+    <DropdownMenuItem
+      key="profile-menu-settings"
+      onSelect={onSelect}
+      className="cursor-pointer text-primary"
+    >
       <GearSixIcon />
       {t('menu-label')}
     </DropdownMenuItem>
