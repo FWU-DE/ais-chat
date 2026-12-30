@@ -53,7 +53,8 @@ type BuildToolsParams = {
   assistantId?: string;
   conversationId?: string;
   webSearchSettings?: WebSearchModel;
-  relatedFileEntities: FileModel[];
+  /** Files attached to the custom chat have no `conversationMessageId`. */
+  relatedFileEntities: (FileModel & { conversationMessageId?: string })[];
   sourceUrls?: string[];
   attachedLinks?: string[];
   allowWebTools: boolean;
@@ -108,7 +109,10 @@ export function buildTools({
         model: imageModel,
         apiKeyId,
         userId: user.id,
-        relatedFileEntities,
+        // Material of the teacher attached to the custom chat must not be edited by students.
+        relatedFileEntities: relatedFileEntities.filter(
+          (file) => file.conversationMessageId !== undefined,
+        ),
       })
     : undefined;
 

@@ -31,7 +31,25 @@ export const DOCUMENT_RESULT_RULE =
 
 export const IMAGE_RESULT_RULE = `- Wenn die Nutzerin oder der Nutzer ein Bild erstellen oder bearbeiten lassen möchte, rufe \`${TOOL_NAMES.generateImage}\` ohne einleitenden Text auf. Zeige das erzeugte Bild danach genau einmal an der passenden Stelle mit ![<kurze Beschreibung>](attachment://<fileId>). Verwende die fileId aus dem Tool-Ergebnis. Du kannst auch mehrere hochgeladene oder bereits erzeugte Bilder aus diesem Chat so anzeigen, etwa für einen Vergleich. Zum erneuten Anzeigen rufe kein Tool auf. Beschreibe jedes Bild kurz in der Antwortsprache, ohne unbekannte Details zu erfinden. Erkläre bei einem Fehler kurz, weshalb kein Bild erstellt werden konnte.`;
 
-export function constructToolGuidelines(activeTools: ToolDefinition[]) {
+// The tool is not offered in these states, so the rules explain what the LLM may still do.
+export type ImageGenerationPromptState =
+  { kind: 'remaining'; count: number } | { kind: 'limit-reached' } | { kind: 'unavailable' };
+
+export const IMAGE_LIMIT_REACHED_RULE =
+  '- In dieser Sitzung wurde die erlaubte Anzahl an Bildern bereits erstellt. Du kannst keine weiteren Bilder erstellen oder bearbeiten, auch nicht auf Nachfrage; sage das kurz. Bereits vorhandene hochgeladene oder erzeugte Bilder aus diesem Chat kannst du weiterhin mit ![<kurze Beschreibung>](attachment://<fileId>) anzeigen und beschreiben.';
+
+export const IMAGE_UNAVAILABLE_RULE =
+  '- In diesem Chat können keine Bilder erstellt oder bearbeitet werden. Biete das nicht an und sage kurz, dass es hier nicht möglich ist, wenn danach gefragt wird. Hochgeladene Bilder kannst du weiterhin ansehen und beschreiben.';
+
+export function imageRemainingRule(count: number) {
+  const remaining = count === 1 ? 'ein weiteres Bild' : `${count} weitere Bilder`;
+  return `- In dieser Sitzung kannst du noch ${remaining} erstellen. Nenne die verbleibende Anzahl, wenn danach gefragt wird.`;
+}
+
+export function constructToolGuidelines(
+  activeTools: ToolDefinition[],
+  imageGeneration?: ImageGenerationPromptState,
+) {
   const sections = ['\n## Fähigkeiten und Einschränkungen'];
 
   if (hasTool(activeTools, TOOL_NAMES.retrieveTextChunks)) {
@@ -98,6 +116,13 @@ export function constructToolGuidelines(activeTools: ToolDefinition[]) {
 
   if (hasTool(activeTools, TOOL_NAMES.generateImage)) {
     sections.push(IMAGE_RESULT_RULE);
+    if (imageGeneration?.kind === 'remaining') {
+      sections.push(imageRemainingRule(imageGeneration.count));
+    }
+  } else if (imageGeneration?.kind === 'limit-reached') {
+    sections.push(IMAGE_LIMIT_REACHED_RULE);
+  } else if (imageGeneration?.kind === 'unavailable') {
+    sections.push(IMAGE_UNAVAILABLE_RULE);
   }
 
   if (activeTools.length > 0) {
