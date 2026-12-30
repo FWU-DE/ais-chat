@@ -151,4 +151,50 @@ describe('generate image tool', () => {
     });
     expect(generateImageActivity.createStep({ ...call, arguments: '{}' }).detail).toBeUndefined();
   });
+
+  describe('in a shared chat session', () => {
+    const sessionTool = buildGenerateImageTool({
+      model,
+      apiKeyId: 'api-key',
+      userId: 'teacher',
+      relatedFileEntities: [{ id: 'session-image', name: 'upload.png' }],
+      sharedSession: { sharedSessionId: 'session-1' },
+    });
+
+    it('stores the image without a user', async () => {
+      const result = await sessionTool.handler({ prompt });
+
+      expect(result).toEqual({ fileId: 'file_generated' });
+      expect(storeImageAttachment).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ userId: null, metadata: { generatedImage: true } }),
+      );
+    });
+
+    it('loads reference images by session and never by the teacher', async () => {
+      await sessionTool.handler({ prompt, referenceFileIds: ['session-image'] });
+
+      expect(fetchInputImages).toHaveBeenCalledExactlyOnceWith({
+        inputFileIds: ['session-image'],
+        sharedSessionId: 'session-1',
+      });
+    });
+
+    it('rejects a reference image that is not in the list of the session', async () => {
+      const result = await sessionTool.handler({ prompt, referenceFileIds: ['teacher-material'] });
+
+      expect(result).toEqual({ error: 'A reference file is not an image of this conversation.' });
+      expect(fetchInputImages).not.toHaveBeenCalled();
+      expect(generateImageWithBilling).not.toHaveBeenCalled();
+    });
+
+    it('charges nothing when the provider fails', async () => {
+      vi.mocked(generateImageWithBilling).mockRejectedValueOnce(new Error('timeout'));
+      const reportUsage = vi.fn();
+
+      const result = await sessionTool.handler({ prompt }, { reportUsage });
+
+      expect(result).toEqual({ error: 'The image could not be generated.' });
+      expect(reportUsage).not.toHaveBeenCalled();
+    });
+  });
 });

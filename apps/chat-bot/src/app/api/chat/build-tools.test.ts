@@ -1,10 +1,12 @@
 import { toolParameters } from '@ais-chat/ai-core/chat/tool-parameters';
+import type { LlmModel } from '@ais-chat/api-database';
 import type { FileModel } from '@shared/db/schema';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { UserAndContext } from '@/auth/types';
 
 const mocks = vi.hoisted(() => ({
+  buildGenerateImageToolMock: vi.fn(),
   buildWebSearchToolMock: vi.fn(),
   buildWebScraperToolMock: vi.fn(),
   buildRetrieveEntireFileToolMock: vi.fn(),
@@ -51,7 +53,7 @@ vi.mock('./tools/jsxgraph-tool', () => ({
 }));
 
 vi.mock('./tools/generate-image-tool', () => ({
-  buildGenerateImageTool: vi.fn(),
+  buildGenerateImageTool: mocks.buildGenerateImageToolMock,
   generateImageActivity: { createStep: vi.fn() },
 }));
 
@@ -298,5 +300,65 @@ describe('buildTools', () => {
     expect(toolRegistry).not.toHaveProperty('list_models');
     expect(mocks.buildMundoSearchToolMock).not.toHaveBeenCalled();
     expect(mocks.buildListModelsToolMock).not.toHaveBeenCalled();
+  });
+
+  describe('generate_image reference images', () => {
+    const imageModel = { id: 'image-model-1' } as LlmModel;
+    const entityImage = { id: 'teacher-image', name: 'teacher.png', size: 1 } as FileModel;
+    const conversationImage = {
+      id: 'conversation-image',
+      name: 'upload.png',
+      size: 1,
+      conversationMessageId: 'message-1',
+    } as FileModel & { conversationMessageId: string };
+
+    beforeEach(() => {
+      mocks.buildGenerateImageToolMock.mockReturnValue({
+        definition: {
+          name: 'generate_image',
+          description: 'Generate an image',
+          parameters: toolParameters({}),
+        },
+        handler: vi.fn(),
+        activity: createActivity(),
+      });
+    });
+
+    it('does not build the tool without an image model', async () => {
+      const { buildTools } = await import('./build-tools');
+
+      const { toolRegistry } = buildTools({
+        user,
+        relatedFileEntities,
+        allowWebTools: false,
+        modelSelection,
+        apiKeyId: 'api-key-1',
+      });
+
+      expect(toolRegistry).not.toHaveProperty('generate_image');
+      expect(mocks.buildGenerateImageToolMock).not.toHaveBeenCalled();
+    });
+
+    it('only allows images of the conversation as reference images, not files attached to the custom chat', async () => {
+      const { buildTools } = await import('./build-tools');
+
+      const { toolRegistry } = buildTools({
+        user,
+        characterId: 'character-1',
+        relatedFileEntities: [entityImage, conversationImage],
+        allowWebTools: false,
+        modelSelection,
+        apiKeyId: 'api-key-1',
+        imageModel,
+      });
+
+      expect(toolRegistry).toHaveProperty('generate_image');
+      expect(mocks.buildGenerateImageToolMock).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          model: imageModel,
+          relatedFileEntities: [conversationImage],
+        }),
+      );
+    });
   });
 });

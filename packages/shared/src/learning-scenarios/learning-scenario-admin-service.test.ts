@@ -52,6 +52,33 @@ describe('duplicateLearningScenario', () => {
     );
   });
 
+  it.each([
+    { isImageGenerationEnabled: true, imageGenerationLimit: 4 },
+    { isImageGenerationEnabled: false, imageGenerationLimit: 5 },
+  ])(
+    'should copy the image generation settings %o to the duplicated learning scenario',
+    async (settings) => {
+      const sourceLearningScenario = {
+        id: '11111111-1111-4111-8111-111111111111',
+        name: 'Original scenario',
+        modelId: '22222222-2222-4222-8222-222222222222',
+        userId: '33333333-3333-4333-8333-333333333333',
+        ...settings,
+      };
+
+      vi.mocked(dbGetLearningScenarioById).mockResolvedValue(sourceLearningScenario as never);
+      vi.mocked(copyEntityPictureIfExists).mockResolvedValue(undefined);
+      mockDbReturning.mockResolvedValue([{ id: 'scenario-copy' }]);
+
+      await duplicateLearningScenario({
+        originalLearningScenarioId: sourceLearningScenario.id,
+        user: { id: 'user-1' },
+      });
+
+      expect(mockDbInsertValues).toHaveBeenCalledWith(expect.objectContaining(settings));
+    },
+  );
+
   it('should throw NotFoundError when the original learning scenario does not exist', async () => {
     vi.mocked(dbGetLearningScenarioById).mockResolvedValue(undefined);
 

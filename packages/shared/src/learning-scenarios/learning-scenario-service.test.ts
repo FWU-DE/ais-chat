@@ -479,6 +479,58 @@ describe('learning-scenario-service', () => {
       });
     });
 
+    describe('image generation limit', () => {
+      const learningScenarioId = generateUUID();
+      const stored = (isImageGenerationEnabled: boolean, imageGenerationLimit: number) => {
+        const user = mockUser('teacher');
+        const learningScenario = {
+          id: learningScenarioId,
+          userId: user.id,
+          isImageGenerationEnabled,
+          imageGenerationLimit,
+        };
+        vi.mocked(dbGetLearningScenarioById).mockResolvedValue(learningScenario as never);
+        mockDbReturning.mockResolvedValue([learningScenario]);
+        return user;
+      };
+      const update = (user: ReturnType<typeof mockUser>, data: object) =>
+        updateLearningScenario({
+          learningScenarioId,
+          user,
+          data: { id: learningScenarioId, ...data } as LearningScenarioSelectModel,
+        });
+
+      it('enables image generation together with a limit', async () => {
+        const user = stored(false, 5);
+
+        await update(user, { isImageGenerationEnabled: true, imageGenerationLimit: 5 });
+
+        expect(mockDbSet).toHaveBeenCalledWith({
+          id: learningScenarioId,
+          isImageGenerationEnabled: true,
+          imageGenerationLimit: 5,
+        });
+      });
+
+      it('keeps a stored limit when image generation is switched off', async () => {
+        const user = stored(true, 4);
+
+        await update(user, { isImageGenerationEnabled: false });
+
+        expect(mockDbSet).toHaveBeenCalledWith({
+          id: learningScenarioId,
+          isImageGenerationEnabled: false,
+        });
+      });
+
+      it.each([0, -1, 1.5, null])('rejects the invalid limit %s', async (limit) => {
+        const user = stored(true, 3);
+
+        await expect(update(user, { imageGenerationLimit: limit })).rejects.toThrow();
+        expect(mockDbSet).not.toHaveBeenCalled();
+      });
+    });
+
     it('updates an existing author credit without changing sharing state', async () => {
       const user = mockUser('teacher');
       const learningScenarioId = generateUUID();
