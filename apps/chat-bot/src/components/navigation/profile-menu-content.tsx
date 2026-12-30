@@ -44,32 +44,29 @@ export function ProfileMenuContent({
             </DropdownMenuItem>
           )}
           {onOpenSettings !== undefined && <SettingsMenuItem onSelect={onOpenSettings} />}
-          <DropdownMenuItem
-            key="profile-menu-release-notes"
-            asChild
-            className="cursor-pointer text-primary"
-          >
-            <Link
-              href={RELEASE_NOTES_URL}
-              prefetch={false}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <ShootingStarIcon />
-              {tCommon('release-notes')}
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            key="profile-menu-logout"
-            onSelect={logout}
-            className="cursor-pointer text-primary"
-          >
-            <SignOutIcon />
-            {tCommon('logout')}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator className="mx-2 my-0" />
         </>
       )}
+      <DropdownMenuItem
+        key="profile-menu-release-notes"
+        asChild
+        className="cursor-pointer text-primary"
+      >
+        <Link href={RELEASE_NOTES_URL} prefetch={false} target="_blank" rel="noopener noreferrer">
+          <ShootingStarIcon />
+          {tCommon('release-notes')}
+        </Link>
+      </DropdownMenuItem>
+      {userAndContext !== undefined && (
+        <DropdownMenuItem
+          key="profile-menu-logout"
+          onSelect={logout}
+          className="cursor-pointer text-primary"
+        >
+          <SignOutIcon />
+          {tCommon('logout')}
+        </DropdownMenuItem>
+      )}
+      <DropdownMenuSeparator className="mx-2 my-0" />
       <DropdownMenuItem asChild className="cursor-pointer px-2 py-1.5 text-xs text-foreground/70">
         <Link href={PRIVACY_POLICY_URL} prefetch={false} target="_blank" rel="noopener noreferrer">
           {tLegal('privacy-policy')}
