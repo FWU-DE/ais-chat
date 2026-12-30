@@ -51,6 +51,7 @@ export default async function Page(props: PageProps<'/assistants/editor/[assista
 
   const isSpeechAvailable = federalState.featureToggles.isSpeechModelEnabled === true;
   const speechVoices = isSpeechAvailable ? await getSpeechModelVoices() : [];
+  const isImageGenerationAvailable = federalState.featureToggles.isImageGenerationEnabled === true;
 
   return (
     <DefaultPageLayout layoutConfig={{ layout: 'form' }}>
@@ -63,6 +64,7 @@ export default async function Page(props: PageProps<'/assistants/editor/[assista
         initialCommunityTemplateRequest={communityTemplateRequest}
         isWebSearchAvailable={isWebSearchAvailable()}
         isSpeechAvailable={isSpeechAvailable}
+        isImageGenerationAvailable={isImageGenerationAvailable}
         speechVoices={speechVoices}
         officialSharing={officialSharing}
       />

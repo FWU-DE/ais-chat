@@ -424,6 +424,11 @@ export type WebSearchModel = {
 
 export const webSearchIncludedDomainsSchema = z.array(z.string());
 
+export const DEFAULT_IMAGE_GENERATION_LIMIT = 5;
+
+// A limit is a whole number from 1 on.
+export const imageGenerationLimitSchema = z.number().int().min(1);
+
 export const suspensionRequestReasonSchema = z.enum([
   'copyright_violation',
   'false_or_outdated_information',
@@ -610,6 +615,11 @@ export const characterTable = pgTable(
     isSpeechEnabled: boolean('is_speech_enabled').notNull().default(true),
     voice: text('voice').notNull().default(''),
     speechOnly: boolean('speech_only').notNull().default(false),
+    isImageGenerationEnabled: boolean('is_image_generation_enabled').notNull().default(false),
+    // The default lives in the code, so changing it needs no migration.
+    imageGenerationLimit: integer('image_generation_limit')
+      .notNull()
+      .$defaultFn(() => DEFAULT_IMAGE_GENERATION_LIMIT),
     createdAt: timestamp('created_at', { mode: 'date', withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { mode: 'date', withTimezone: true })
       .defaultNow()
@@ -662,6 +672,7 @@ export const characterUpdateSchema = createUpdateSchema(characterTable)
     filterGroup: filterGroupSchema.optional(),
     webSearchScope: webSearchScopeSchema.optional(),
     webSearchIncludedDomains: webSearchIncludedDomainsSchema.optional(),
+    imageGenerationLimit: imageGenerationLimitSchema.optional(),
   });
 
 export type CharacterSelectModel = z.infer<typeof characterSelectSchema>;
@@ -864,6 +875,10 @@ export const learningScenarioTable = pgTable(
     isSpeechEnabled: boolean('is_speech_enabled').notNull().default(true),
     voice: text('voice').notNull().default(''),
     speechOnly: boolean('speech_only').notNull().default(false),
+    isImageGenerationEnabled: boolean('is_image_generation_enabled').notNull().default(false),
+    imageGenerationLimit: integer('image_generation_limit')
+      .notNull()
+      .$defaultFn(() => DEFAULT_IMAGE_GENERATION_LIMIT),
   },
   (table) => [index().on(table.userId)],
 );
@@ -902,6 +917,7 @@ export const learningScenarioUpdateSchema = createUpdateSchema(learningScenarioT
     filterGroup: filterGroupSchema.optional(),
     webSearchScope: webSearchScopeSchema.optional(),
     webSearchIncludedDomains: webSearchIncludedDomainsSchema.optional(),
+    imageGenerationLimit: imageGenerationLimitSchema.optional(),
   });
 
 export type LearningScenarioSelectModel = z.infer<typeof learningScenarioSelectSchema>;
@@ -1378,6 +1394,7 @@ export const assistantTable = pgTable(
     isSpeechEnabled: boolean('is_speech_enabled').notNull().default(true),
     voice: text('voice').notNull().default(''),
     speechOnly: boolean('speech_only').notNull().default(false),
+    isImageGenerationEnabled: boolean('is_image_generation_enabled').notNull().default(false),
     pictureId: text('picture_id'),
     description: text('description'),
     instructions: text('instructions'),

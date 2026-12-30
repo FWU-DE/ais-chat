@@ -8,6 +8,7 @@ import {
   federalStatesSchema,
   FileModel,
   gradeRangesSchema,
+  imageGenerationLimitSchema,
   languagesSchema,
   LearningScenarioOptionalShareDataModel,
   schoolTypesSchema,
@@ -52,6 +53,7 @@ import {
   extractFilterValues,
   toFilterGroup,
 } from '@/components/custom-chat/filter/custom-chat-filter-utils';
+import { CustomChatImageGenerationEditView } from '@/components/custom-chat/image-generation/custom-chat-image-generation-edit-view';
 import { CustomChatLicenseInformationEditView } from '@/components/custom-chat/license-information/custom-chat-license-information-edit-view';
 import { CustomChatShareWithLearners } from '@/components/custom-chat/share-with-learners/custom-chat-share-with-learners';
 import { CommunityTemplateRequest } from '@/components/custom-chat/sharing/community-template-request';
@@ -156,6 +158,8 @@ function createLearningScenarioFormValuesSchema(t: LearningScenarioTranslator) {
     isSpeechEnabled: z.boolean(),
     voice: z.string(),
     speechOnly: z.boolean(),
+    isImageGenerationEnabled: z.boolean(),
+    imageGenerationLimit: imageGenerationLimitSchema,
   });
 }
 
@@ -174,6 +178,7 @@ export function LearningScenarioEdit({
   budgetUsedBySharedChat,
   isWebSearchAvailable,
   isSpeechAvailable,
+  isImageGenerationAvailable,
   speechVoices,
   initialIsFavorite,
   officialSharing,
@@ -188,6 +193,7 @@ export function LearningScenarioEdit({
   budgetUsedBySharedChat: number;
   isWebSearchAvailable: boolean;
   isSpeechAvailable: boolean;
+  isImageGenerationAvailable: boolean;
   speechVoices: SpeechVoice[];
   initialIsFavorite: boolean;
   officialSharing: OfficialSharingEditorData | null;
@@ -238,6 +244,8 @@ export function LearningScenarioEdit({
     isSpeechEnabled: learningScenario.isSpeechEnabled,
     voice: resolveInitialVoice(learningScenario.voice, speechVoices),
     speechOnly: learningScenario.speechOnly,
+    isImageGenerationEnabled: learningScenario.isImageGenerationEnabled,
+    imageGenerationLimit: learningScenario.imageGenerationLimit,
   };
 
   const {
@@ -655,6 +663,25 @@ export function LearningScenarioEdit({
                 }}
                 onSpeechOnlyChange={() => {
                   void flushAutoSave();
+                }}
+              />
+            )}
+
+            {isImageGenerationAvailable && (
+              <CustomChatImageGenerationEditView
+                control={control}
+                onCheckedChange={() => {
+                  void flushAutoSave();
+                }}
+                limit={{
+                  control,
+                  getLimit: () => getValues('imageGenerationLimit'),
+                  setLimit: (limit) =>
+                    setValue('imageGenerationLimit', limit, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    }),
+                  onBlur: handleAutoSave,
                 }}
               />
             )}
