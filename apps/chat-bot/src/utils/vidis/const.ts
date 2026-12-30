@@ -45,8 +45,10 @@ export function getFederalStateSlugById(federalStateId: string): FederalState | 
   return (FEDERAL_STATE_SLUGS as Record<string, FederalState>)[federalStateId];
 }
 
-export function getFederalStateNameById(federalStateId: string) {
-  return (
-    (FEDERAL_STATE_NAMES as Record<string, string>)[federalStateId] ?? 'Unbekanntes Bundesland'
-  );
+export function findFederalStateNameById(federalStateId: string): string | undefined {
+  return (FEDERAL_STATE_NAMES as Record<string, string>)[federalStateId];
+}
+
+export function getFederalStateDisplayName(federalStateId: string) {
+  return findFederalStateNameById(federalStateId) ?? 'Unbekanntes Bundesland';
 }

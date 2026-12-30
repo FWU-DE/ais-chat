@@ -7,7 +7,7 @@ import { UserAndContext } from '@/auth/types';
 import { ObscuredFederalState } from '@/auth/utils';
 
 import { checkProductAccess } from './access';
-import { getFederalStateNameById } from './const';
+import { getFederalStateDisplayName } from './const';
 
 function renderErrorMessage(result: ReturnType<typeof checkProductAccess>) {
   if (result.hasAccess) throw new Error('Expected access to be denied');
@@ -112,7 +112,7 @@ describe('checkProductAccess', () => {
     const result = checkProductAccess({ ...context, hasCompletedTraining: false });
     expect(result).toMatchObject({ hasAccess: false, errorType: 'TRAINING_NEEDED' });
     const html = renderErrorMessage(result);
-    expect(html).toContain(getFederalStateNameById('DE-BY'));
+    expect(html).toContain(getFederalStateDisplayName('DE-BY'));
     expect(html).not.toContain('href=');
   });
 
