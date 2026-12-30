@@ -4,7 +4,7 @@ import { UserAndContext } from '@/auth/types';
 import MarkdownDisplay from '@/components/chat/markdown-display';
 import { missingTrainingDisclaimers } from '@/components/modals/const';
 
-import { FederalStateId, getFederalStateNameById } from './const';
+import { FederalStateId, getFederalStateDisplayName } from './const';
 
 type AccessResult =
   | {
@@ -55,7 +55,7 @@ export function checkProductAccess({
       hasAccess: false,
       errorMessage: (
         <div className="flex flex-col gap-2">
-          <p>{`Tut uns leid, du kannst AIS.chat noch nicht nutzen, da du die in ${getFederalStateNameById(federalState.id)} dafür vorgeschriebene Schulung noch nicht besucht hast.`}</p>
+          <p>{`Tut uns leid, du kannst AIS.chat noch nicht nutzen, da du die in ${getFederalStateDisplayName(federalState.id)} dafür vorgeschriebene Schulung noch nicht besucht hast.`}</p>
           {federalState.trainingLink && (
             <p>
               Weitere Informationen, bzw. die Möglichkeit die Schulung jetzt zu absolvieren, findest

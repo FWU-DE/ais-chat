@@ -134,6 +134,21 @@ describe('generatePersonalContext', () => {
     );
   });
 
+  it('omits the federal state from the user prompt when it has no name', async () => {
+    modelReturns('- Ich unterrichte Mathe');
+
+    await generatePersonalContext({
+      user: { ...createUser(), federalStateName: undefined },
+      currentContent: '- Gymnasium in Bremen',
+      now,
+    });
+
+    const [, messages] = mocks.generateTextWithBilling.mock.calls[0]!;
+    expect(messages[1].content).not.toContain('<federal_state>');
+    expect(messages[1].content).not.toContain('Unbekanntes Bundesland');
+    expect(messages[1].content).toContain('<teacher_messages>');
+  });
+
   it('tells the model the 20,000 character limit', () => {
     expect(PERSONAL_CONTEXT_GENERATION_SYSTEM_PROMPT).toContain(
       `at most ${PERSONAL_CONTEXT_CONTENT_LENGTH_LIMIT} characters`,

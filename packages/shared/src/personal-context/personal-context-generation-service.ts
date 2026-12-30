@@ -33,7 +33,7 @@ type GenerationUser = {
   id: string;
   userRole: UserRole;
   federalState: FederalStateModel;
-  federalStateName: string;
+  federalStateName?: string;
 };
 
 /**
