@@ -60,8 +60,10 @@ type BuildToolsParams = {
   allowWebTools: boolean;
   modelSelection: ModelSelection;
   apiKeyId: string;
-  /** Default image model of the federal state. Only passed for a normal chat with image generation enabled. */
+  /** Default image model of the federal state. Only passed where the image tool is offered. */
   imageModel?: LlmModel;
+  /** Only set in a shared chat, where generated images belong to the student session. */
+  sharedSession?: { sharedSessionId: string };
 };
 
 export function buildTools({
@@ -78,6 +80,7 @@ export function buildTools({
   modelSelection,
   apiKeyId,
   imageModel,
+  sharedSession,
 }: BuildToolsParams) {
   const mathCalculateTool = user.federalState.featureToggles.isCalculatorEnabled
     ? buildMathCalculateTool()
@@ -113,6 +116,7 @@ export function buildTools({
         relatedFileEntities: relatedFileEntities.filter(
           (file) => file.conversationMessageId !== undefined,
         ),
+        sharedSession,
       })
     : undefined;
 

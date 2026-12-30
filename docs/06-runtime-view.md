@@ -45,7 +45,8 @@ Code: `apps/chat-bot/src/auth/`
 The assistant can call tools such as web search, web scraping, file retrieval and the calculator
 before it answers. The agent loop runs in all chat types. Normal chats can also offer image
 generation when the federal state has enabled the feature and configured an image model.
-See [Chat image generation](concepts/chat-image-generation.md).
+Custom chats offer it only if the teacher enabled the option on the assistant, character or
+learning scenario. See [Chat image generation](concepts/chat-image-generation.md).
 
 ```mermaid
 sequenceDiagram
@@ -135,6 +136,10 @@ sequenceDiagram
     App->>DB: Insert tool and assistant messages
     App->>DB: Insert costs (billed to the teacher)
 ```
+
+If the teacher enabled image generation, students can create images in the session. Characters and learning
+scenarios cap them per session; images are stored as session files and are only readable in that session.
+See [Chat image generation](concepts/chat-image-generation.md#custom-chats-and-shared-chats).
 
 Code: `apps/chat-bot/src/app/api/character/`, `apps/chat-bot/src/app/api/learning-scenario/`, `apps/chat-bot/src/app/api/shared-chat/`
 

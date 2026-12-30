@@ -33,14 +33,16 @@
     "hide-message-text": "إخفاء النص",
     "playback-speed": "سرعة التشغيل",
     "audio-playback-position": "موضع تشغيل الصوت",
-    "audio-waveform-loading": "جارٍ تحميل الموجة الصوتية..."
+    "audio-waveform-loading": "جارٍ تحميل الموجة الصوتية...",
+    "generated-image-alt": "صورة مُنشأة"
   },
   "image-generation": {
     "copy-image-success": "تم نسخ الصورة إلى الحافظة",
     "copy-image-error": "تعذّر نسخ الصورة",
     "download-image-error": "تعذّر تنزيل الصورة",
     "copy-image-tooltip": "نسخ الصورة",
-    "download-image-tooltip": "تنزيل الصورة"
+    "download-image-tooltip": "تنزيل الصورة",
+    "ai-badge-toggle-label": "وسم الذكاء الاصطناعي"
   },
   "characters": {
     "shared": {
@@ -105,7 +107,8 @@
       "mundo_search": "البحث في Mundo",
       "math_calculate": "تم إجراء الحساب",
       "create_plot": "تم إنشاء الرسم البياني",
-      "generate_document": "تم إنشاء الملف"
+      "generate_document": "تم إنشاء الملف",
+      "generate_image": "تم إنشاء صورة"
     }
   }
 }

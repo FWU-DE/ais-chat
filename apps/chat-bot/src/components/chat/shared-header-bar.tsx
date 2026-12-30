@@ -24,6 +24,7 @@ import {
   ThreeDotsProfileMenu,
   type ThreeDotsProfileMenuItem,
 } from '../navigation/three-dots-profile-menu';
+import { useChatImageLabels } from './chat-image-labels';
 import type { ConversationDownloadFile } from './conversation-download-context';
 
 export function SharedChatHeader({
@@ -56,6 +57,7 @@ export function SharedChatHeader({
   exercise?: ConversationExportExercise;
 }) {
   const { isBelow } = useBreakpoints();
+  const { hiddenBadgeFileIds } = useChatImageLabels();
   const tCommon = useTranslations('common');
   const { dialogProps: deleteDialogProps, confirm: confirmDelete } = useConfirmAlertDialog();
   const toast = useToast();
@@ -91,6 +93,7 @@ export function SharedChatHeader({
             exercise,
             fileMapping,
             imageUrl,
+            hiddenBadgeFileIds,
           });
 
           downloadFileFromBlob(blob, fileName);

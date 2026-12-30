@@ -7,7 +7,7 @@ Users who work with images in AIS.chat want to look at an image in full size and
 ## Scope
 
 - In scope:
-  - A fullscreen view for AI-generated images in the chat history, with copy, download, an AI-label switch and close. These images only appear in normal chats.
+  - A fullscreen view for AI-generated images in the chat history, with copy, download, an AI-label switch and close. These images appear in normal chats, in custom chats where the teacher enabled image generation, and in shared chats of such custom chats (see [Image generation in custom chats and shared chats](custom-chat-image-generation.md)).
   - A fullscreen view for images that users uploaded and sent in any chat (normal chats, custom chats and shared chats), with copy, download and close.
   - A fullscreen view on the image generation page for the generated result image (with the AI-label switch) and for the attached input images (copy, download and close only).
   - Applying the per-image AI-label choice to chat history, image actions, reply copy and Word downloads of a reply or the whole conversation during the current page session.
@@ -78,7 +78,7 @@ Users who work with images in AIS.chat want to look at an image in full size and
   - In shared chats, images load through the shared-chat-scoped image access. Anonymous viewers must not gain access to files beyond that chat.
 - **Side effects:** None. No usage or token costs, and no messages are changed.
 - **Other criteria:**
-  - Generated chat images exist only in normal chats, for the users who can use the image generation page. Custom chats and shared chats therefore only show uploaded images.
+  - Generated chat images exist in normal chats and in custom chats and shared chats with image generation enabled. Students in a shared chat get the same fullscreen view and the same AI-label switch as teachers. The choice is not stored, so a reload restores the label on every image.
   - Every surface uses the same view.
   - The label baked into copies and downloads matches the label shown in the view.
 - **Tests:**
@@ -90,6 +90,7 @@ Users who work with images in AIS.chat want to look at an image in full size and
   - Check that both switches on the image generation page stay in sync (AC-16).
   - Check every way to close the view, and that a click on the image or action bar doesn't close it (AC-17).
   - Check keyboard and focus behavior (AC-18).
+  - Check that a generated image in a shared chat opens in fullscreen, offers the switch, and that copy and download follow the switch.
   - Negative case: an anonymous shared-chat viewer can't open images from outside that chat.
 - **Documentation impact:** Explain the per-image choice and the separate document tool in the [chat image concept](../docs/concepts/chat-image-generation.md).
 
@@ -106,5 +107,6 @@ Users who work with images in AIS.chat want to look at an image in full size and
   This updates AC-10 of [Image generation in the chat](chat-image-generation.md). The separate document tool always includes the label.
 
 - Uploaded images get the fullscreen view in every chat where they appear, including shared chats.
+- Generated images in shared chats get the fullscreen view with the AI-label switch, as in normal chats. A student may switch the label off for one image, as a teacher may.
 - On the image generation page, the switch in the view and the switch under the image are one state. Input images also open in the fullscreen view, with copy and download only.
 - Switching the label off shows no notice.

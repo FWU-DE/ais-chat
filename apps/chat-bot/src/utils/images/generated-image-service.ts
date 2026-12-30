@@ -8,28 +8,33 @@ import type { ImageAspectRatioPreset } from '@shared/utils/chat';
 
 import { getImageContentType } from '@/utils/files/image-data';
 
-import { fetchInputImages, validateInputFiles } from './image-generation-input-files';
+import {
+  fetchInputImages,
+  type InputImageOwner,
+  validateInputFiles,
+} from './image-generation-input-files';
 
 export type ImageGenerationModel = Pick<
   LlmModel,
   'id' | 'imageGenerationConfig' | 'supportedImageFormats'
 >;
 
-export async function prepareImageGenerationOptions({
-  model,
-  aspectRatio,
-  inputFileIds,
-  userId,
-}: {
-  model: ImageGenerationModel;
-  aspectRatio: ImageAspectRatioPreset;
-  inputFileIds: string[];
-  userId: string;
-}) {
+export async function prepareImageGenerationOptions(
+  params: {
+    model: ImageGenerationModel;
+    aspectRatio: ImageAspectRatioPreset;
+    inputFileIds: string[];
+  } & InputImageOwner,
+) {
+  const { model, aspectRatio, inputFileIds } = params;
   validateInputFiles({ model, inputFileIds });
   return {
     size: model.imageGenerationConfig?.aspectRatio?.[aspectRatio] ?? 'auto',
-    inputImages: await fetchInputImages({ inputFileIds, userId }),
+    inputImages: await fetchInputImages(
+      'sharedSessionId' in params
+        ? { inputFileIds, sharedSessionId: params.sharedSessionId }
+        : { inputFileIds, userId: params.userId },
+    ),
   };
 }
 
@@ -49,7 +54,8 @@ export async function generateAndStoreImage({
   options: ImageGenerationRequestOptions;
   safetyModelName?: string;
   reportUsage: (usage: ModelUsage) => void | Promise<void>;
-  userId: string;
+  /** `null` for images that belong to a shared chat session. */
+  userId: string | null;
   metadata?: FileMetadata;
 }) {
   const image = await generateImageWithBilling(modelId, prompt, apiKeyId, options, safetyModelName);

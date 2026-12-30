@@ -28,6 +28,7 @@ import {
 } from '@/utils/shared-chat-storage';
 import { cn } from '@/utils/tailwind';
 
+import { ChatImageLabelsProvider } from '../chat/chat-image-labels';
 import { ErrorChatPlaceholder } from '../chat/error-chat-placeholder';
 import { FloatingText } from '../chat/floating-text';
 import { MessageFileModel, Messages } from '../chat/messages';
@@ -112,7 +113,16 @@ export type SharedChatViewProps = {
  * to call, initial assistant message, floating exercise text, streaming marker,
  * assistant icon) is configured via props.
  */
-export default function GenericSharedChat({
+export default function GenericSharedChat(props: SharedChatViewProps) {
+  // Students switch the AI label per generated image; the choice lives in the open page only.
+  return (
+    <ChatImageLabelsProvider>
+      <SharedChatContent {...props} />
+    </ChatImageLabelsProvider>
+  );
+}
+
+function SharedChatContent({
   headerT,
   entity,
   inviteCode,
@@ -310,10 +320,10 @@ export default function GenericSharedChat({
         for (const { messageId, files: restoredFiles } of result.value.filesByMessageId) {
           restoredFileMapping.set(
             messageId,
-            restoredFiles.map((file) => ({
+            restoredFiles.map(({ isGeneratedImage, ...file }) => ({
               ...file,
               createdAt: new Date(),
-              metadata: null,
+              metadata: isGeneratedImage ? { generatedImage: true } : null,
               userId: null,
               localUrl: isImageFile(file.name)
                 ? getSharedChatImageUrl({

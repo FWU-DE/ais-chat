@@ -29,7 +29,13 @@ export function getConversationImages({
         if (step.kind !== 'tool' || step.tool !== TOOL_NAMES.generateImage) continue;
         const fileId = step.generatedImageId;
         if (fileId && !step.failed) {
-          images.set(getDocumentAttachmentReference(fileId), { id: fileId, generated: true });
+          // Anonymous chats have no file record yet, so the scoped URL is built from the ID.
+          const localUrl = imageUrl?.({ id: fileId, name: '' });
+          images.set(getDocumentAttachmentReference(fileId), {
+            id: fileId,
+            generated: true,
+            localUrl,
+          });
         }
       }
     }
