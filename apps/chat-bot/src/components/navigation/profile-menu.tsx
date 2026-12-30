@@ -47,7 +47,7 @@ export default function ProfileMenu({
       <DropdownMenuContent
         align="end"
         sideOffset={10}
-        className="z-300 flex flex-col gap-2 py-2 w-[256px] rounded-enterprise-md mb-4 bg-popover shadow-dropdown"
+        className="z-300 flex flex-col gap-2 p-4 w-fit rounded-enterprise-md mb-4 bg-popover shadow-dropdown"
       >
         <ProfileMenuContent
           userAndContext={userAndContext}

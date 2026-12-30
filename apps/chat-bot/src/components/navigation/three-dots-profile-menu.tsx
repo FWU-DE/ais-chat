@@ -52,14 +52,14 @@ export function ThreeDotsProfileMenu({
       <DropdownMenuContent
         align="end"
         sideOffset={10}
-        className="w-[256px] z-300 flex flex-col gap-2 px-2 py-2 rounded-enterprise-md shadow-dropdown"
+        className="w-fit z-300 flex flex-col gap-2 p-4 rounded-enterprise-md shadow-dropdown"
       >
         {customItems?.map((item) => (
           <DropdownMenuItem
             key={item.id}
             disabled={item.disabled}
             onSelect={() => item.onSelect()}
-            className="text-primary"
+            className="cursor-pointer text-primary"
           >
             {item.icon !== undefined && item.icon}
             {item.label}
