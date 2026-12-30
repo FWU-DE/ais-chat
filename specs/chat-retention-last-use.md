@@ -81,6 +81,6 @@ Example with x = 90: a chat was created 100 days ago and last used 5 days ago. T
 - A new message counts as use; opening, renaming and downloading do not (story).
 - There is no maximum age for a chat (story).
 - Answers count as messages too, so regenerating an answer extends the retention period. The story says "eine neue Nachricht im Chat" and does not limit this to the user's messages.
-- A failed regeneration never shortens the retention period, because the user was actively using the chat.
+- If a regeneration fails and the original message was deleted, the retention period is not shortened to the timestamp of the message before, because the user was actively using the chat, even if there is no new message in the chat in that case.
 - Image generation conversations follow the same rule. They are deleted by the same cleanup today and appear in the same history.
 - Only the texts in AC-13 and AC-14 change. The disclaimers of the federal states, including the one for Nordrhein-Westfalen, stay as they are.
