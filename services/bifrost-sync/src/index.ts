@@ -1,3 +1,5 @@
+import { AuthenticationV1Api } from '@kubernetes/client-node';
+
 import { env } from './env';
 import { createKubeRequest, inClusterConfig } from './kube-client';
 import { KubernetesDeploymentRestarter } from './kubernetes-deployment-restarter';
@@ -5,9 +7,22 @@ import { LocalBifrost } from './local-bifrost';
 import { logger } from './logger';
 import { Orchestrator } from './orchestrator';
 import type { Restarter } from './restarter';
-import { createServer } from './server';
+import { createServer, type ServerOptions } from './server';
+import { createTokenReviewer } from './token-review';
 
 let restarter: Restarter;
+let authentication: ServerOptions;
+if (env.bifrostSyncAuthMode === 'token-review') {
+  const kube = inClusterConfig();
+  authentication = {
+    reviewToken: createTokenReviewer(
+      kube.config.makeApiClient(AuthenticationV1Api),
+      env.adminServiceAccount!,
+    ),
+  };
+} else {
+  authentication = { token: env.bifrostSyncToken! };
+}
 if (env.mode === 'local') {
   if (!env.bifrostAdminUrl) throw new Error('local mode requires BIFROST_ADMIN_URL');
   restarter = new LocalBifrost(env.bifrostAdminUrl);
@@ -36,7 +51,7 @@ const orchestrator = new Orchestrator(
   },
   logger,
 );
-const server = createServer(orchestrator, { token: env.bifrostSyncToken });
+const server = createServer(orchestrator, authentication, logger);
 
 let shuttingDown = false;
 const shutdown = async (): Promise<void> => {

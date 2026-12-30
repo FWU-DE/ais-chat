@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { getBifrostSyncStatus, startBifrostSync } from './bifrost-sync-service';
+import { readBifrostSyncToken } from './bifrost-sync-token';
+
+vi.mock('./bifrost-sync-token', () => ({ readBifrostSyncToken: vi.fn() }));
 
 vi.mock('@/consts/env', () => ({
   env: { bifrostSyncUrl: 'http://localhost:8090', bifrostSyncToken: 'dummy-test-token' },
@@ -12,7 +15,10 @@ vi.mock('@ais-chat/api-database/bifrost-provider-sync', () => ({
 
 const fetchMock = vi.fn<typeof fetch>();
 
-beforeEach(() => vi.stubGlobal('fetch', fetchMock.mockReset()));
+beforeEach(() => {
+  vi.stubGlobal('fetch', fetchMock.mockReset());
+  vi.mocked(readBifrostSyncToken).mockReset().mockResolvedValue('dummy-test-token');
+});
 afterEach(() => vi.unstubAllGlobals());
 
 it.each(['unknown', 'synced', 'needs-sync'] as const)(
@@ -60,6 +66,38 @@ it('does not submit an empty provider list until confirmed', async () => {
   expect(JSON.parse(String(request?.body))).toEqual({
     providers: [],
   });
+});
+
+it('reports unavailable when the sync POST authentication fails after a successful status read', async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ phase: 'idle' }));
+  fetchMock.mockResolvedValueOnce(
+    Response.json({ error: 'authentication unavailable' }, { status: 503 }),
+  );
+  expect(await startBifrostSync({ emptyProviders: true })).toEqual({ kind: 'unavailable' });
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+it.each(['empty', 'unreadable'] as const)(
+  'reports unavailable without sending the POST when its token is %s',
+  async (failure) => {
+    fetchMock.mockResolvedValueOnce(Response.json({ phase: 'idle' }));
+    const readToken = vi.mocked(readBifrostSyncToken);
+    readToken.mockResolvedValueOnce('dummy-test-token');
+    if (failure === 'empty') readToken.mockResolvedValueOnce(undefined);
+    else readToken.mockRejectedValueOnce(new Error('token file unavailable'));
+
+    expect(await startBifrostSync({ emptyProviders: true })).toEqual({ kind: 'unavailable' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe('GET');
+  },
+);
+
+it('keeps the outcome unknown when the POST fails during the network request', async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ phase: 'idle' }));
+  fetchMock.mockRejectedValueOnce(new Error('connection lost'));
+  expect(await startBifrostSync({ emptyProviders: true })).toEqual({ kind: 'unknown' });
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(fetchMock.mock.calls[1]?.[1]?.method).toBe('POST');
 });
 
 it('requires confirmation for the current failed rollout even if an older one was confirmed', async () => {

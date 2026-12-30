@@ -13,3 +13,5 @@ The admin server sends the desired configuration to `POST /v1/syncs/check`; the 
 Both Docker Compose setups use `bifrost-sync` by default. For local development, `pnpm dev:admin` reads the URL and token from `.env.development`. If you override the Compose port or token, update the corresponding values in `apps/admin/.env.local`. To use direct sync locally, set `BIFROST_SYNC_URL=` in that file.
 
 See the [sync service README](../../services/bifrost-sync/README.md) for rollout and recovery instructions.
+
+For Kubernetes authentication, set `BIFROST_SYNC_TOKEN_FILE` to the projected ServiceAccount token with audience `bifrost-sync`; the admin rereads it per request without falling back to `BIFROST_SYNC_TOKEN`. See the service README for RBAC and rollout configuration.

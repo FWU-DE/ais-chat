@@ -11,6 +11,8 @@ import { cache } from 'react';
 
 import { env } from '@/consts/env';
 
+import { readBifrostSyncToken } from './bifrost-sync-token';
+
 type LastRun = NonNullable<SyncStatus['lastRun']>;
 
 export type BifrostSyncStatus = {
@@ -42,8 +44,12 @@ type StartResult =
     };
 
 async function requestSyncService(path: string, body?: string) {
-  const { bifrostSyncUrl, bifrostSyncToken } = env;
-  if (!bifrostSyncUrl || !bifrostSyncToken) return null;
+  const { bifrostSyncUrl } = env;
+  if (!bifrostSyncUrl) return undefined;
+
+  // Credential failures happen before sending: this request cannot have started a sync.
+  const bifrostSyncToken = await readBifrostSyncToken().catch(() => undefined);
+  if (!bifrostSyncToken) return undefined;
 
   try {
     return await fetch(new URL(path, bifrostSyncUrl), {
@@ -119,6 +125,7 @@ export async function startBifrostSync(
 
   const request: SyncRequest = { providers, restartedAfterRunId: confirmation.restartedAfterRunId };
   const response = await requestSyncService('/v1/syncs', JSON.stringify(request));
+  if (response === undefined) return { kind: 'unavailable' };
   switch (response?.status) {
     case 202:
       return { kind: 'started' };
@@ -134,6 +141,7 @@ export async function startBifrostSync(
     case 422:
       return { kind: 'invalid' };
     case 401:
+    case 503:
       return { kind: 'unavailable' };
     default:
       return { kind: 'unknown' };
