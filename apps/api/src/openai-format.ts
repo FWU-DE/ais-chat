@@ -1,5 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 
+import { QUOTA_EXCEEDED_MESSAGE } from './ai-core-adapter/errors';
+
 /**
  * Request header that switches responses to the exact OpenAI format, e.g. for OpenAI SDKs.
  * Without it, the API keeps its existing response format, so current clients are not affected.
@@ -14,9 +16,6 @@ export function usesOpenAIFormat(request: FastifyRequest): boolean {
 export type OpenAIErrorBody = {
   error: { message: string; type: string; code: string | null; param: null };
 };
-
-// Must match the messages in ai-core-adapter/errors.ts, which distinguish the two 429 causes
-const QUOTA_EXCEEDED_MESSAGE = 'You have reached the price limit';
 
 /**
  * Converts an error body of this API (`{ error, details }`, or Fastify's own
