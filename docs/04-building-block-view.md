@@ -43,6 +43,7 @@ flowchart TB
 | `packages/shared`       | App DB schema and access functions (`src/db/`) and the business logic services used by chatbot and admin.              |
 | `packages/ai-core`      | Provider-independent access to LLMs (chat, agent loop, images, speech, embeddings, safety) and billing per API key.    |
 | `packages/api-database` | API DB schema and access functions: projects, API keys, models, provider keys, usage.                                  |
+| `packages/bifrost`      | DB-independent Bifrost management clients, configuration DTOs and sync API schemas.                                    |
 | `packages/shared-core`  | Code used by all apps: crypto, metrics, Zod schemas, Sentry scrubbing.                                                 |
 | `packages/ui`           | Shared UI components (shadcn/ui) and theme.                                                                            |
 | `services/calculator`   | Sandboxed calculation service used by the math tool.                                                                   |

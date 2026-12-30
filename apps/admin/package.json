@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@ais-chat/api-database": "workspace:*",
+    "@ais-chat/bifrost": "workspace:*",
     "@ais-chat/shared": "workspace:*",
     "@ais-chat/shared-core": "workspace:*",
     "@ais-chat/ui": "workspace:*",

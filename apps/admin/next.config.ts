@@ -11,6 +11,7 @@ const baseNextConfig: NextConfig = {
     '@ais-chat/shared',
     '@ais-chat/shared-core',
     '@ais-chat/api-database',
+    '@ais-chat/bifrost',
     '@ais-chat/ai-core',
     'import-in-the-middle',
     '@t3-oss/env-nextjs',

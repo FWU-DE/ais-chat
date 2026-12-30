@@ -28,7 +28,7 @@ Calls except `/healthz` require `Authorization: Bearer <BIFROST_SYNC_TOKEN>`. Bo
 
 The service hashes the complete desired config, including credentials, so key rotation triggers a sync. It compares against the last successful sync in this process; manual Bifrost changes are not detected.
 
-The service and the admin app share the request and status contract via `@ais-chat/api-database/bifrost-provider-sync/contract`.
+The service and the admin app share the request and status contract via `@ais-chat/bifrost/contract`. The DB-independent `@ais-chat/bifrost` package provides Bifrost management clients; DB reads and desired-configuration mapping stay in `@ais-chat/api-database`.
 
 ## Kubernetes
 

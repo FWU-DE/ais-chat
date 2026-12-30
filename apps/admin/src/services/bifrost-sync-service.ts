@@ -6,7 +6,7 @@ import {
   syncRestartRequiredSchema,
   type SyncStatus,
   syncStatusSchema,
-} from '@ais-chat/api-database/bifrost-provider-sync/contract';
+} from '@ais-chat/bifrost/contract';
 import { cache } from 'react';
 
 import { env } from '@/consts/env';

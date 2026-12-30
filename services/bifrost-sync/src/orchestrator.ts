@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 
+import type { BifrostProviderConfig } from '@ais-chat/bifrost';
 import type {
   RunInfo,
   RunOutcome,
   SyncCheckStatus,
   SyncRequest,
   SyncStatus,
-} from '@ais-chat/api-database/bifrost-provider-sync/contract';
-import type { BifrostProviderConfig } from '@ais-chat/api-database/bifrost-provider-sync/core';
+} from '@ais-chat/bifrost/contract';
 
 import { syncAll } from './bifrost-sync-core';
 import { hashProviderConfigs } from './hash-provider-configs';

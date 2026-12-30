@@ -1,5 +1,5 @@
 # Differs from services/calculator: this service bundles the workspace package
-# @ais-chat/api-database (TypeScript sources), so the image is built with `turbo prune` and `tsup`
+# @ais-chat/bifrost (TypeScript sources), so the image is built with `turbo prune` and `tsup`
 # like apps/api, not with `pnpm deploy --legacy`.
 ARG CI=true
 

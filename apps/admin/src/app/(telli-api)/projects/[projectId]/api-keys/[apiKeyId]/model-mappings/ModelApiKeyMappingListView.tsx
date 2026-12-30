@@ -1,7 +1,7 @@
 'use client';
 
 import type { LlmModelApiKeyMappingModel, LlmModelWithSecrets } from '@ais-chat/api-database';
-import { isBifrostProviderSyncError } from '@ais-chat/api-database/bifrost-provider-sync/error';
+import { isBifrostProviderSyncError } from '@ais-chat/bifrost';
 import { logError } from '@shared/logging';
 import { formatDateToGermanTimestamp } from '@shared/utils/date';
 import { Button } from '@ui/components/button';
