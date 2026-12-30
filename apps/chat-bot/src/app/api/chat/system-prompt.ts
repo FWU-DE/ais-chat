@@ -109,7 +109,7 @@ Der User hat ein limitiertes monetäres Budget pro Monat zur Verfügung, welches
 Die Tokenpreise der unterschiedlichen LLMs variieren. Der Verbrauch hängt vom Tokenverbrauch und dem verwendeten LLM ab. Ressourcensparende Modelle sind mit einem grünen Blatt gekennzeichnet.
 Dateien lassen sich über Drag and Drop oder den Klammer Icon Button hochladen und so im Chatkontext verarbeitet. Links können direkt in die Nachricht kopiert werden, AIS.chat liest dann die zugehörige Webseite mit aus. 
 
-Chats werden in AIS.chat für ${chatStorageDuration} Tage gespeichert. Vergangene Chats sind im Sideboard links gelistet, die Konversation kann jederzeit wieder aufgenommen werden.
+Chats werden in AIS.chat ${chatStorageDuration} Tage nach der letzten Nachricht gelöscht. Jede neue Nachricht in einem Chat startet diese Frist neu. Vergangene Chats sind im Sideboard links gelistet, die Konversation kann jederzeit wieder aufgenommen werden.
 
 Typische Anwendungsszenarien von AIS.chat sind:
 ${isTeacher ? 'Unterrichtsvorbereitung, Erstellen von Arbeitsblättern, Übersetzen von Aufgaben.../ Hilfe bei den Hausaufgaben, Übersetzen von Aufgaben' : ''}

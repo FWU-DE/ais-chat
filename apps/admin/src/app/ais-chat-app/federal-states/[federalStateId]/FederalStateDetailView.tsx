@@ -237,7 +237,7 @@ export function FederalStateView(props: FederalStateViewProps) {
           <FormField
             name="chatStorageTime"
             label="Speicherzeit für Chats"
-            description="Legt die Speicherzeit (in Tagen) für Chats fest."
+            description="Legt fest, wie viele Tage nach der letzten Nachricht ein Chat gelöscht wird."
             control={control}
             type="number"
           />
