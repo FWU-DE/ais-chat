@@ -91,18 +91,11 @@ export async function billImageGenerationUsageToApiKey(
     throw new Error(`Model ${imageModel.displayName} is not an image model`);
   }
   let priceInCent: number;
-  if (!usage) {
-    if (!('pricePerImageInCent' in imageModel.priceMetadata)) {
-      throw new Error(
-        `Model ${imageModel.displayName} pricing metadata does not support per-image billing`,
-      );
-    }
+  if ('pricePerImageInCent' in imageModel.priceMetadata) {
     priceInCent = imageModel.priceMetadata.pricePerImageInCent;
   } else {
-    if (!('inputTextTokenPriceInCentPer1MillionTokens' in imageModel.priceMetadata)) {
-      throw new Error(
-        `Model ${imageModel.displayName} pricing metadata does not support token-based billing`,
-      );
+    if (!usage) {
+      throw new Error(`Model ${imageModel.displayName} requires usage for token-based billing`);
     }
     priceInCent = calculatePriceInCentByImageModelAndUsage({
       usage,

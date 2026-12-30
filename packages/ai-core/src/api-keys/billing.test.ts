@@ -43,7 +43,11 @@ describe('billImageGenerationUsageToApiKey', () => {
     vi.clearAllMocks();
   });
 
-  it('should bill image generation usage successfully', async () => {
+  it.each([
+    undefined,
+    { input_text_tokens: 0, input_image_tokens: 0, output_image_tokens: 0 },
+    { input_text_tokens: 100, input_image_tokens: 200, output_image_tokens: 300 },
+  ])('bills per-image pricing regardless of gateway usage %j', async (usage) => {
     const apiKeyId = 'test-api-key-123';
     const imageModel: AiModel = {
       id: 'model-123',
@@ -56,7 +60,7 @@ describe('billImageGenerationUsageToApiKey', () => {
 
     mockDbCreateImageGenerationUsage.mockResolvedValue(undefined as never);
 
-    const result = await billImageGenerationUsageToApiKey(apiKeyId, imageModel);
+    const result = await billImageGenerationUsageToApiKey(apiKeyId, imageModel, usage);
 
     expect(result).toBe(50);
     expect(mockDbCreateImageGenerationUsage).toHaveBeenCalledWith({
@@ -98,6 +102,25 @@ describe('billImageGenerationUsageToApiKey', () => {
       modelId: 'model-789',
       costsInCent: 10,
     });
+  });
+
+  it('rejects missing usage for token-priced models without recording a charge', async () => {
+    const imageModel = {
+      id: 'token-model',
+      displayName: 'Token Model',
+      priceMetadata: {
+        type: 'image',
+        inputTextTokenPriceInCentPer1MillionTokens: 1,
+        inputImageTokenPriceInCentPer1MillionTokens: 4,
+        outputTextTokenPriceInCentPer1MillionTokens: 2,
+        outputImageTokenPriceInCentPer1MillionTokens: 3,
+      },
+    } as AiModel;
+
+    await expect(billImageGenerationUsageToApiKey('api-key', imageModel)).rejects.toThrow(
+      'requires usage for token-based billing',
+    );
+    expect(mockDbCreateImageGenerationUsage).not.toHaveBeenCalled();
   });
 
   it('should throw an error if model is not an image model', async () => {
