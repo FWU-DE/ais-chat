@@ -40,8 +40,9 @@ export async function syncBifrostProviders(
       });
     } catch (error) {
       failedProviders.push(providerConfig.provider);
-      logger?.error?.('Error syncing Bifrost provider', error, {
+      logger?.error?.('Error syncing Bifrost provider', undefined, {
         provider: providerConfig.provider,
+        ...(error instanceof BifrostProviderSyncError ? { status: error.status } : {}),
       });
     }
   }

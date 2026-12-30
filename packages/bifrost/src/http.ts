@@ -49,10 +49,10 @@ export async function assertBifrostResponse(
   const response = await responsePromise;
   if (response.ok) return response;
 
-  const responseText = await response.text();
+  // Consume the body without retaining or logging potentially secret upstream details.
+  await response.text();
   logger?.error?.('Bifrost provider sync request failed', undefined, {
     status: response.status,
-    response: responseText,
   });
   throw new BifrostProviderSyncError(response.status);
 }

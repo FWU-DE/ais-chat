@@ -4,6 +4,21 @@ import { BifrostProviderSyncError } from './error';
 import { assertBifrostResponse, BIFROST_REQUEST_TIMEOUT_MS, bifrostFetch } from './http';
 
 describe('assertBifrostResponse', () => {
+  test('logs only the HTTP status and not the upstream response body', async () => {
+    const logger = { error: vi.fn() };
+    await expect(
+      assertBifrostResponse(
+        Promise.resolve(new Response('secret-upstream-detail', { status: 500 })),
+        logger,
+      ),
+    ).rejects.toThrow();
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith(
+      'Bifrost provider sync request failed',
+      undefined,
+      { status: 500 },
+    );
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain('secret-upstream-detail');
+  });
   test('throws a sync error that carries the HTTP status but not the response body', async () => {
     const response = new Response('{"error":"secret detail"}', { status: 409 });
 
