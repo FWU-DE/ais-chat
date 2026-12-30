@@ -1,0 +1,111 @@
+{
+  "common": {
+    "open-image-fullscreen": "Відкрити зображення на весь екран",
+    "image-fullscreen": "Зображення на весь екран",
+    "image-load-error": "Не вдалося завантажити зображення",
+    "close": "Закрити",
+    "delete": "Видалити",
+    "cancel": "Скасувати",
+    "information-disclaimer": "AIS.chat може помилятися. Мисли критично й перевіряй усю інформацію.",
+    "message-copy": "Копіювати повідомлення",
+    "regenerate-message-button": "Згенерувати відповідь повторно",
+    "code-download": "Завантажити файл",
+    "plot": {
+      "label": "Малюнок",
+      "download-png": "Завантажити малюнок",
+      "reset": "Скинути зміни",
+      "zoom-in": "Збільшити",
+      "zoom-out": "Зменшити",
+      "fullscreen": "Показати на весь екран",
+      "description": "Малюнок: {title}",
+      "error": "Не вдалося відобразити малюнок."
+    },
+    "document": {
+      "download": "Завантажити {fileName}",
+      "error": "Не вдалося створити документ."
+    },
+    "read-aloud": "Прочитати повідомлення вголос",
+    "pause-message": "Призупинити читання",
+    "read-aloud-error": "Не вдалося озвучити текст.",
+    "listen-to-answer": "Прослухати відповідь",
+    "pause-audio": "Пауза",
+    "show-message-text": "Показати текст",
+    "hide-message-text": "Сховати текст",
+    "playback-speed": "Швидкість відтворення",
+    "audio-playback-position": "Позиція відтворення аудіо",
+    "audio-waveform-loading": "Завантаження звукової хвилі..."
+  },
+  "image-generation": {
+    "copy-image-success": "Зображення скопійовано в буфер обміну",
+    "copy-image-error": "Не вдалося скопіювати зображення",
+    "download-image-error": "Не вдалося завантажити зображення",
+    "copy-image-tooltip": "Копіювати зображення",
+    "download-image-tooltip": "Завантажити зображення"
+  },
+  "characters": {
+    "shared": {
+      "delete-chat-modal-title": "Видалити поточний чат?",
+      "delete-chat-modal-description": "Буде розпочато новий чат. Поточний чат буде безповоротно видалено.",
+      "delete-chat-modal-confirm-button": "Видалити"
+    }
+  },
+  "learning-scenarios": {
+    "shared": {
+      "exercise-title": "Твоє завдання",
+      "delete-chat-modal-title": "Видалити поточний чат?",
+      "delete-chat-modal-description": "Буде розпочато новий чат. Поточний чат буде безповоротно видалено.",
+      "delete-chat-modal-confirm-button": "Видалити"
+    }
+  },
+  "sharing": {
+    "copy-link": "Копіювати посилання"
+  },
+  "custom-chat": {
+    "ai-label": {
+      "ai-simulated": "Симульовано ШІ"
+    },
+    "shared": {
+      "join-code": "Приєднатися за кодом",
+      "enter-chat": "Приєднатися до діалогу",
+      "start-chat": "Розпочати діалог",
+      "invalid-code-toast": "Введений код прострочений або недійсний."
+    },
+    "share-page": {
+      "go-to": "Перейди на",
+      "enter-code": "Введи код.",
+      "open-chat": "Відкрити чат",
+      "use-qr": "Або скористайся QR-кодом",
+      "copy-link": "Скопіювати посилання для початку",
+      "learning-scenario": {
+        "sub-header": "Навчальний сценарій",
+        "back-button": "Повернутися до навчального сценарію",
+        "join": "Розпочати навчальний сценарій"
+      },
+      "character": {
+        "sub-header": "Співрозмовник",
+        "back-button": "Повернутися до співрозмовника",
+        "join": "Приєднатися до діалогу"
+      }
+    }
+  },
+  "ai-activity": {
+    "title": "Активність ШІ",
+    "toggle": "Показати/сховати активність ШІ",
+    "open-source": "Відкрити джерело: {source}",
+    "failed": "Не вдалося",
+    "steps": {
+      "analysis": "Аналіз",
+      "analysis-summary": "Підсумок аналізу",
+      "done": "Готово",
+      "web_search": "Вебпошук",
+      "web_scraper": "Вебсторінку прочитано",
+      "retrieve_text_chunks": "Прочитано відповідні фрагменти файлу",
+      "retrieve_text_chunks_prefix": "Пошукові запити:",
+      "retrieve_entire_file": "Файл повністю прочитано",
+      "mundo_search": "Пошук у Mundo",
+      "math_calculate": "Виконано обчислення",
+      "create_plot": "Малюнок створено",
+      "generate_document": "Файл створено"
+    }
+  }
+}

@@ -33,6 +33,7 @@ type GenerationUser = {
   id: string;
   userRole: UserRole;
   federalState: FederalStateModel;
+  federalStateName: string;
 };
 
 /**
@@ -82,6 +83,7 @@ export async function generatePersonalContext({
       apiKeyId,
       userPrompt: constructPersonalContextGenerationUserPrompt({
         currentContent,
+        federalStateName: user.federalStateName,
         conversations: limitConversationsToCharacterBudget(conversations),
       }),
     });

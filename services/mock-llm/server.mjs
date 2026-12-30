@@ -4,7 +4,9 @@
  * POST /v1/responses
  * POST /openai/responses
  *   Returns OpenAI Responses API-compatible JSON or streaming SSE events. Commands
- *   can force deterministic function calls and then print function outputs.
+ *   can force deterministic function calls and then print function outputs. With a JSON
+ *   `text.format`, the answer is a JSON object containing the format type and the echo. A
+ *   positive `max_output_tokens` truncates the answer and marks the response as incomplete.
  *
  * POST /v1/images/generations
  * POST /v1/images/edits
@@ -129,7 +131,7 @@ function writeResponsesHeaders(res) {
   });
 }
 
-async function streamResponsesText({ res, id, model, responseText, input }) {
+async function streamResponsesText({ res, id, model, responseText, input, incomplete = false }) {
   for (const word of responseText.split(/(\s+)/)) {
     writeSse(res, {
       type: 'response.output_text.delta',
@@ -143,14 +145,15 @@ async function streamResponsesText({ res, id, model, responseText, input }) {
   }
 
   writeSse(res, {
-    type: 'response.completed',
+    type: incomplete ? 'response.incomplete' : 'response.completed',
     sequence_number: 1,
     response: {
       id,
       object: 'response',
       created_at: Math.floor(Date.now() / 1000),
       model,
-      status: 'completed',
+      status: incomplete ? 'incomplete' : 'completed',
+      ...(incomplete ? { incomplete_details: { reason: 'max_output_tokens' } } : {}),
       usage: makeUsage(input, responseText),
     },
   });
@@ -254,20 +257,30 @@ async function handleResponses(req, res) {
     return;
   }
 
-  const responseText = lastUserMessage.includes(MOCK_LLM_COMMANDS.RETURN_SYSTEM_PROMPT)
+  const echoText = lastUserMessage.includes(MOCK_LLM_COMMANDS.RETURN_SYSTEM_PROMPT)
     ? systemPrompt
     : lastUserMessage || lastToolCall?.arguments || '';
+  // JSON response formats get a JSON answer that names the requested format.
+  const format = data.text?.format?.type;
+  const fullText =
+    format === 'json_object' || format === 'json_schema'
+      ? JSON.stringify({ format, echo: echoText })
+      : echoText;
+  // A positive max_output_tokens cuts the answer off like a real model would.
+  const maxChars = data.max_output_tokens > 0 ? data.max_output_tokens * 4 : Infinity;
+  const incomplete = fullText.length > maxChars;
+  const responseText = incomplete ? fullText.slice(0, maxChars) : fullText;
 
   if (!isStream) {
-    writeResponsesJson({ res, id, model, input, responseText });
+    writeResponsesJson({ res, id, model, input, responseText, incomplete });
     return;
   }
 
   writeResponsesHeaders(res);
-  await streamResponsesText({ res, id, model, input, responseText });
+  await streamResponsesText({ res, id, model, input, responseText, incomplete });
 }
 
-function writeResponsesJson({ res, id, model, input, responseText }) {
+function writeResponsesJson({ res, id, model, input, responseText, incomplete = false }) {
   res.writeHead(200, { 'Content-Type': 'application/json' });
   res.end(
     JSON.stringify({
@@ -275,7 +288,8 @@ function writeResponsesJson({ res, id, model, input, responseText }) {
       object: 'response',
       created_at: Math.floor(Date.now() / 1000),
       model,
-      status: 'completed',
+      status: incomplete ? 'incomplete' : 'completed',
+      ...(incomplete ? { incomplete_details: { reason: 'max_output_tokens' } } : {}),
       output: [
         {
           id: `${id}-message`,

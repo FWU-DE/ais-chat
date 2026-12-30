@@ -1,9 +1,10 @@
 import { dbGetModelsByApiKeyId } from '@ais-chat/api-database';
 import { FastifyReply, FastifyRequest } from 'fastify';
 
+import { usesOpenAIFormat } from '@/openai-format';
 import { validateApiKey } from '@/routes/utils';
 
-import { obscureModels } from './utils';
+import { obscureModels, toOpenAIModelList } from './utils';
 
 export async function handler(request: FastifyRequest, reply: FastifyReply): Promise<void> {
   const apiKey = await validateApiKey(request, reply);
@@ -12,5 +13,7 @@ export async function handler(request: FastifyRequest, reply: FastifyReply): Pro
 
   const models = await dbGetModelsByApiKeyId({ apiKeyId: apiKey.id });
 
-  reply.status(200).send(obscureModels(models));
+  reply
+    .status(200)
+    .send(usesOpenAIFormat(request) ? toOpenAIModelList(models) : obscureModels(models));
 }

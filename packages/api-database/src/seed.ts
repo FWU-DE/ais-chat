@@ -83,7 +83,10 @@ const mockSpeech: LlmInsertModel = {
     priceInCentPer1MillionCharacters: 1000,
   },
   modelConfig: {
-    voices: [{ name: 'alloy', displayName: 'Alloy' }],
+    voices: [
+      { name: 'alloy', displayName: 'Alloy' },
+      { name: 'nova', displayName: 'Nova' },
+    ],
   },
   isDeleted: false,
 };

@@ -16,6 +16,13 @@ vi.mock('@ais-chat/ai-core', () => ({
   generateAgenticStreamByNameWithBilling: mocks.generateAgenticStreamByNameWithBilling,
 }));
 
+/** ai-core streams are async generators. */
+async function* streamOf(events: unknown[]) {
+  for (const event of events) {
+    yield await Promise.resolve(event);
+  }
+}
+
 describe('chat safety integration', () => {
   const model = { name: 'test-model' };
   const usage = { promptTokens: 2, completionTokens: 3, totalTokens: 5 };
@@ -26,12 +33,12 @@ describe('chat safety integration', () => {
     mocks.checkInputSafety.mockResolvedValue(undefined);
     mocks.generateAgenticStreamByNameWithBilling.mockResolvedValue({
       model,
-      stream: (function* () {
-        yield { type: 'text', delta: 'A ' };
-        yield { type: 'reasoning_summary', delta: 'Thinking' };
-        yield { type: 'text', delta: 'safe answer' };
-        yield { type: 'finish', usage };
-      })(),
+      stream: streamOf([
+        { type: 'text', delta: 'A ' },
+        { type: 'reasoning_summary', delta: 'Thinking' },
+        { type: 'text', delta: 'safe answer' },
+        { type: 'finish', usage },
+      ]),
     });
   });
 
@@ -103,7 +110,7 @@ describe('chat safety integration', () => {
       'test-model',
       [{ role: 'user', content: 'Hello' }],
       apiKeyId,
-      { maxTokens: 20, temperature: 0.4 },
+      { maxTokens: 20, temperature: 0.4, abortSignal: expect.any(AbortSignal) },
     );
     expect(output).toContain('"content":"A "');
     expect(output).toContain('"content":"safe answer"');
@@ -187,11 +194,11 @@ describe('client-defined tools', () => {
     vi.clearAllMocks();
     mocks.generateAgenticStreamByNameWithBilling.mockResolvedValue({
       model,
-      stream: (function* () {
-        yield { type: 'text', delta: 'Checking.' };
-        yield { type: 'tool_call', call: toolCall };
-        yield { type: 'finish', usage };
-      })(),
+      stream: streamOf([
+        { type: 'text', delta: 'Checking.' },
+        { type: 'tool_call', call: toolCall },
+        { type: 'finish', usage },
+      ]),
     });
   });
 
@@ -326,5 +333,191 @@ describe('client-defined tools', () => {
       maxTokens: undefined,
       temperature: undefined,
     });
+  });
+});
+
+describe('OpenAI compatibility options', () => {
+  const model = { name: 'test-model' };
+  const usage = { promptTokens: 2, completionTokens: 3, totalTokens: 5 };
+  const apiKeyId = 'api-key-id';
+  const messages: ChatCompletionMessageParam[] = [{ role: 'user', content: 'Hello' }];
+
+  function mockStream(events: unknown[]) {
+    mocks.generateAgenticStreamByNameWithBilling.mockResolvedValue({
+      model,
+      stream: streamOf(events),
+    });
+  }
+
+  async function readStream(stream: ReadableStream<Uint8Array>) {
+    return new TextDecoder().decode(await new Response(stream).arrayBuffer());
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockStream([
+      { type: 'text', delta: '{"city":"Munich"}' },
+      { type: 'finish', usage },
+    ]);
+  });
+
+  it('maps response format, named tool choice and sampling options to ai-core', async () => {
+    await chatCompletion({
+      modelName: 'test-model',
+      messages,
+      apiKeyId,
+      topP: 0.5,
+      tools: [{ type: 'function', function: { name: 'get_weather' } }],
+      toolChoice: { type: 'function', function: { name: 'get_weather' } },
+      parallelToolCalls: false,
+      responseFormat: {
+        type: 'json_schema',
+        json_schema: { name: 'answer', schema: { type: 'object' }, strict: true },
+      },
+    });
+
+    expect(mocks.generateAgenticStreamByNameWithBilling.mock.calls[0]?.[3]).toMatchObject({
+      topP: 0.5,
+      toolChoice: { type: 'function', name: 'get_weather' },
+      parallelToolCalls: false,
+      responseFormat: {
+        type: 'json_schema',
+        name: 'answer',
+        schema: { type: 'object' },
+        strict: true,
+      },
+    });
+  });
+
+  it('reports a truncated answer with finish_reason length', async () => {
+    mockStream([
+      { type: 'text', delta: 'Hel' },
+      { type: 'finish', usage, finishReason: 'length' },
+    ]);
+
+    const result = await chatCompletion({ modelName: 'test-model', messages, apiKeyId });
+
+    expect(result.choices[0]?.finish_reason).toBe('length');
+  });
+
+  it('sends the usage in a final chunk only when include_usage is set', async () => {
+    const withUsage = await readStream(
+      await chatCompletionStream({
+        modelName: 'test-model',
+        messages,
+        apiKeyId,
+        includeUsage: true,
+      }),
+    );
+    mockStream([
+      { type: 'text', delta: 'Hi' },
+      { type: 'finish', usage },
+    ]);
+    const withoutUsage = await readStream(
+      await chatCompletionStream({ modelName: 'test-model', messages, apiKeyId }),
+    );
+
+    const lastChunk = JSON.parse(
+      withUsage
+        .trim()
+        .split('\n\n')
+        .at(-1)!
+        .replace(/^data: /, ''),
+    );
+    expect(lastChunk).toMatchObject({
+      choices: [],
+      usage: { prompt_tokens: 2, completion_tokens: 3, total_tokens: 5 },
+    });
+    expect(withoutUsage).not.toContain('"usage"');
+  });
+
+  it('keeps finish_reason length when a cut-off answer contains a tool call', async () => {
+    const toolCall = { id: 'call_1', name: 'get_weather', arguments: '{"city":"Mu' };
+    const events = [
+      { type: 'tool_call', call: toolCall },
+      { type: 'finish', usage, finishReason: 'length' },
+    ];
+    mockStream(events);
+    const result = await chatCompletion({ modelName: 'test-model', messages, apiKeyId });
+    mockStream(events);
+    const output = await readStream(
+      await chatCompletionStream({ modelName: 'test-model', messages, apiKeyId }),
+    );
+
+    expect(result.choices[0]?.finish_reason).toBe('length');
+    expect(output).toContain('"finish_reason":"length"');
+    expect(output).not.toContain('"finish_reason":"tool_calls"');
+  });
+
+  /** Mimics the provider: a pending read only ends on abort, then the partial usage is billed. */
+  function mockAbortableStream() {
+    const state = { billed: false, signal: undefined as AbortSignal | undefined };
+    mocks.generateAgenticStreamByNameWithBilling.mockImplementation(
+      (
+        _model: string,
+        _messages: unknown,
+        _apiKeyId: string,
+        options: { abortSignal: AbortSignal },
+      ) => {
+        state.signal = options.abortSignal;
+        return Promise.resolve({
+          model,
+          stream: (async function* () {
+            yield { type: 'text', delta: 'A' };
+            await new Promise((resolve) =>
+              options.abortSignal.addEventListener('abort', resolve, { once: true }),
+            );
+            yield { type: 'finish', usage };
+            state.billed = true;
+          })(),
+        });
+      },
+    );
+    return state;
+  }
+
+  it('aborts a stalled provider read and still bills when the client cancels', async () => {
+    const state = mockAbortableStream();
+
+    const reader = (
+      await chatCompletionStream({ modelName: 'test-model', messages, apiKeyId })
+    ).getReader();
+    await reader.read();
+    await reader.cancel();
+
+    expect(state.signal?.aborted).toBe(true);
+    await vi.waitFor(() => expect(state.billed).toBe(true));
+  });
+
+  it('aborts the provider request when the caller signal aborts', async () => {
+    const state = mockAbortableStream();
+    const clientDisconnect = new AbortController();
+
+    const stream = await chatCompletionStream({
+      modelName: 'test-model',
+      messages,
+      apiKeyId,
+      abortSignal: clientDisconnect.signal,
+    });
+    clientDisconnect.abort();
+    const output = await readStream(stream);
+
+    expect(state.signal?.aborted).toBe(true);
+    expect(state.billed).toBe(true);
+    expect(output).toContain('"content":"A"');
+  });
+
+  it('throws errors raised before the first event instead of streaming them', async () => {
+    mocks.generateAgenticStreamByNameWithBilling.mockResolvedValue({
+      model,
+      // eslint-disable-next-line require-yield
+      stream: (async function* () {
+        await Promise.reject(new Error('Provider rejected the request'));
+      })(),
+    });
+
+    await expect(
+      chatCompletionStream({ modelName: 'test-model', messages, apiKeyId }),
+    ).rejects.toThrow('Provider rejected the request');
   });
 });

@@ -27,12 +27,12 @@
   },
   "packageManager": "pnpm@12.16.1",
   "engines": {
-    "node": ">=26.15.0"
+    "node": ">=26.15.1"
   },
   "devDependencies": {
     "@ais-chat/typescript-config": "workspace:*",
     "madge": "8.0.0",
-    "prettier": "3.10.2",
-    "turbo": "2.11.14"
+    "prettier": "3.10.3",
+    "turbo": "2.11.17"
   }
 }

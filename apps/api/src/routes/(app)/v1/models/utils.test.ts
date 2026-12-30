@@ -1,7 +1,7 @@
 import type { LlmModelWithSecrets } from '@ais-chat/api-database';
 import { describe, expect, it } from 'vitest';
 
-import { obscureModels } from './utils';
+import { obscureModels, toOpenAIModelList } from './utils';
 
 const baseModel: LlmModelWithSecrets = {
   id: 'model-1',
@@ -70,5 +70,21 @@ describe('obscureModels', () => {
 
   it('does not expose the model setting', () => {
     expect(obscureModels([baseModel])[0]).not.toHaveProperty('setting');
+  });
+});
+
+describe('toOpenAIModelList', () => {
+  it('returns an OpenAI model list with the model name as id', () => {
+    const list = toOpenAIModelList([{ ...baseModel, vendor: 'openai' }]);
+
+    expect(list.object).toBe('list');
+    expect(list.data[0]).toMatchObject({
+      id: 'gpt-4',
+      object: 'model',
+      created: 1735689600,
+      owned_by: 'openai',
+      displayName: 'GPT-4',
+    });
+    expect(list.data[0]).not.toHaveProperty('setting');
   });
 });

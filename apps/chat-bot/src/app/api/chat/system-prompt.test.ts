@@ -79,3 +79,23 @@ describe('constructChatSystemPrompt personal context', () => {
     expect(prompt).not.toContain('Persönlicher Kontext der Lehrkraft');
   });
 });
+
+describe('constructChatSystemPrompt topic scope', () => {
+  const SCOPE_RULE = 'Beantworte Fragen zu allen Themen, die sich im Unterricht aufgreifen';
+
+  it('allows all topics that can be discussed in class in the general chat', () => {
+    const prompt = constructChatSystemPrompt({ isTeacher: true, federalState });
+
+    expect(prompt).toContain(SCOPE_RULE);
+  });
+
+  it.each([
+    ['the help assistant', { assistant: { ...assistant, id: HELP_MODE_ASSISTANT_ID } }],
+    ['a character', { character }],
+    ['a learning scenario', { learningScenario }],
+  ])('does not widen the topic scope of a chat with %s', (_name, customChat) => {
+    const prompt = constructChatSystemPrompt({ ...customChat, isTeacher: true, federalState });
+
+    expect(prompt).not.toContain(SCOPE_RULE);
+  });
+});

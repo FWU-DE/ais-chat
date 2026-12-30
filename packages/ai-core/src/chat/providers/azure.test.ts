@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AiModel } from '../types';
-import { constructAzureResponsesGenerationFn, constructAzureResponsesStreamFn } from './azure';
+import {
+  constructAzureResponsesAgenticStreamFn,
+  constructAzureResponsesGenerationFn,
+  constructAzureResponsesStreamFn,
+} from './azure';
 
 const { responsesCreateMock, openAiConstructorMock, instrumentOpenAiClientMock, MockOpenAI } =
   vi.hoisted(() => {
@@ -182,5 +186,45 @@ describe('Azure Responses chat providers', () => {
         'api-version': '2025-04-01-preview',
       },
     });
+  });
+
+  it('forwards response format, tool and sampling options in the agentic stream', async () => {
+    responsesCreateMock.mockReturnValue({
+      withResponse: async () => ({
+        data: {
+          [Symbol.asyncIterator]: async function* () {
+            yield {
+              type: 'response.completed',
+              response: { usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } },
+            };
+          },
+        },
+        response: { headers: new Headers() },
+      }),
+    });
+    const responseFormat = { type: 'json_object' as const };
+
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    for await (const _event of constructAzureResponsesAgenticStreamFn(createAzureModel())({
+      messages: [{ role: 'user', content: 'Hello' }],
+      model: 'azure-gpt-model',
+      temperature: 0.2,
+      topP: 0.9,
+      tools: [{ name: 'ping', description: '', parameters: {}, strict: false }],
+      parallelToolCalls: false,
+      responseFormat,
+    })) {
+      // drain
+    }
+
+    expect(responsesCreateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        temperature: 0.2,
+        top_p: 0.9,
+        parallel_tool_calls: false,
+        text: { format: responseFormat },
+      }),
+      expect.anything(),
+    );
   });
 });

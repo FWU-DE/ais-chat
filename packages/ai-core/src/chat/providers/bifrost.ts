@@ -91,18 +91,27 @@ export function constructBifrostAgenticStreamFn(model: AiModel): AgenticStreamFn
   return async function* getBifrostAgenticStream({
     messages,
     maxTokens,
+    temperature,
+    topP,
     tools,
     toolChoice,
+    parallelToolCalls,
+    responseFormat,
     abortSignal,
     fallbackModels,
   }) {
+    // Reasoning models reject sampling parameters, so they are only sent to other models.
+    const supportsSampling = !model.reasoning;
     yield* streamOpenAICompatibleAgenticResponse({
       client,
       messages,
       modelName,
       maxTokens,
+      ...(supportsSampling ? { temperature, topP } : {}),
       tools,
       toolChoice,
+      parallelToolCalls,
+      responseFormat,
       abortSignal,
       providerName: 'Bifrost',
       additionalParameters: {

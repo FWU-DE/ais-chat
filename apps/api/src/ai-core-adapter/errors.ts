@@ -4,11 +4,15 @@ import {
   ApiKeyUnusableError,
   InvalidModelError,
   InvalidSpeechVoiceError,
+  ProviderBadRequestError,
   ProviderConfigurationError,
   ProviderRateLimitExceededError,
   ResponsibleAIError,
 } from '@ais-chat/ai-core/errors';
 import type { FastifyReply } from 'fastify';
+
+/** Also used to tell the budget limit apart from provider rate limits in the OpenAI error format. */
+export const QUOTA_EXCEEDED_MESSAGE = 'You have reached the price limit';
 
 /**
  * Maps ai-core errors to appropriate HTTP responses.
@@ -34,7 +38,7 @@ export function handleAiCoreError(reply: FastifyReply, error: unknown): boolean 
 
   if (ApiKeyQuotaExceededError.is(error)) {
     reply.status(429).send({
-      error: 'You have reached the price limit',
+      error: QUOTA_EXCEEDED_MESSAGE,
     });
     return true;
   }
@@ -49,6 +53,14 @@ export function handleAiCoreError(reply: FastifyReply, error: unknown): boolean 
   if (ResponsibleAIError.is(error)) {
     reply.status(400).send({
       error: 'Die Anfrage wurde wegen unangemessener Inhalte automatisch blockiert.',
+    });
+    return true;
+  }
+
+  if (ProviderBadRequestError.is(error)) {
+    reply.status(400).send({
+      error: 'The provider rejected the request',
+      details: error.message,
     });
     return true;
   }

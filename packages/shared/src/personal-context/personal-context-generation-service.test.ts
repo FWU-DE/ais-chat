@@ -67,6 +67,7 @@ function createUser(isPersonalContextEnabled: boolean | undefined = true) {
   return {
     id: 'user-1',
     userRole: 'teacher' as const,
+    federalStateName: 'Bayern (Freistaat)',
     federalState: {
       id: 'DE-BY',
       featureToggles: {
@@ -128,6 +129,7 @@ describe('generatePersonalContext', () => {
       content: PERSONAL_CONTEXT_GENERATION_SYSTEM_PROMPT,
     });
     expect(messages[1].content).toContain('- Gymnasium in Bremen');
+    expect(messages[1].content).toContain('<federal_state>Bayern (Freistaat)</federal_state>');
     expect(messages[1].content.indexOf('Arbeitsblatt Mathe Klasse 8')).toBeLessThan(
       messages[1].content.indexOf('Englischtext A2'),
     );

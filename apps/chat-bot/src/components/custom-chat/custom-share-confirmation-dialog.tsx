@@ -18,38 +18,39 @@ import MarkdownDisplay from '@/components/chat/markdown-display';
 
 const CHECKLIST_SECTIONS = [
   {
-    titleKey: 'community-confirmation.sections.copyright',
+    titleKey: 'community-confirmation.sections.details-and-function',
     items: [
-      { key: 'community-confirmation.items.copyright-material-reviewed' },
-      { key: 'community-confirmation.items.copyright-no-protected-upload' },
-      { key: 'community-confirmation.items.copyright-image-reviewed' },
-      { key: 'community-confirmation.items.copyright-sources-provided' },
+      { key: 'community-confirmation.items.details-complete' },
+      { key: 'community-confirmation.items.details-works-as-described' },
+      { key: 'community-confirmation.items.details-independent-thinking' },
     ],
   },
   {
-    titleKey: 'community-confirmation.sections.personal-data',
+    titleKey: 'community-confirmation.sections.content-and-usage',
     items: [
-      { key: 'community-confirmation.items.personal-no-data' },
-      { key: 'community-confirmation.items.personal-no-invitation' },
+      { key: 'community-confirmation.items.content-no-harmful-content' },
+      { key: 'community-confirmation.items.content-no-dangerous-instructions' },
+      { key: 'community-confirmation.items.content-no-grading-or-legal-advice' },
     ],
   },
   {
-    titleKey: 'community-confirmation.sections.ethics',
+    titleKey: 'community-confirmation.sections.privacy-and-persons',
     items: [
-      { key: 'community-confirmation.items.ethics-no-real-person' },
-      { key: 'community-confirmation.items.ethics-no-discrimination' },
+      { key: 'community-confirmation.items.privacy-no-personal-data' },
+      { key: 'community-confirmation.items.privacy-fictional-character' },
     ],
   },
   {
-    titleKey: 'community-confirmation.sections.content',
+    titleKey: 'community-confirmation.sections.files-links-images',
     items: [
-      { key: 'community-confirmation.items.content-no-extremism-violence-sexualized' },
-      { key: 'community-confirmation.items.content-no-false-outdated' },
+      { key: 'community-confirmation.items.files-reachable-and-suitable' },
+      { key: 'community-confirmation.items.files-sources-and-licenses' },
+      { key: 'community-confirmation.items.files-no-protected-upload' },
     ],
   },
   {
-    titleKey: 'community-confirmation.sections.terms',
-    items: [{ key: 'community-confirmation.items.terms-accepted', useMarkdown: true }],
+    titleKey: 'community-confirmation.sections.confirmation',
+    items: [{ key: 'community-confirmation.items.confirmation-terms-accepted', useMarkdown: true }],
   },
 ] as const;
 

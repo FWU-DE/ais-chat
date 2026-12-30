@@ -136,11 +136,15 @@ See [Chat image generation](chat-image-generation.md).
 
 ```text
 unified → remark-parse → remark-math-extended → remark-gfm → remark-docx
-  plugins: html, latex, image, plot, paddedCodeBlock (Shiki), styledBlocks, symbolFont
+  plugins: plot, paddedCodeBlock (Shiki), styledBlocks, highlightedBlock
 ```
 
 - `docx-builder.ts` is also used by the conversation export (`formatConversationExport`), that way
   styling stays the same for both.
+- Markdown blocks are prepared separately, then the combined tree is compiled once. The DOCX
+  transformer and compiler share file data because `remark-docx` stores the binary there.
+- `remark-docx` and the builder must resolve the same `docx` copy, because the custom renderers use
+  `instanceof` checks. Two copies silently drop content; the DOCX tests catch it.
 - Images go through `loadDocumentImage` (at most 240 px, converted to PNG if needed). Unresolved
   image targets are fetched directly, including external URLs.
 
