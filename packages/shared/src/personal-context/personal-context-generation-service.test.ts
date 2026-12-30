@@ -66,7 +66,6 @@ function createUser(isPersonalContextEnabled: boolean | undefined = true) {
   return {
     id: 'user-1',
     userRole: 'teacher' as const,
-    federalStateName: 'Bayern (Freistaat)',
     federalState: {
       id: 'DE-BY',
       featureToggles: {

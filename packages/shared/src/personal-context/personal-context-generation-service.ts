@@ -7,6 +7,7 @@ import {
 } from '@shared/db/functions/personal-context';
 import { PERSONAL_CONTEXT_CONTENT_LENGTH_LIMIT, type UserRole } from '@shared/db/schema';
 import { ForbiddenError } from '@shared/error';
+import { getFederalStateNameById } from '@shared/federal-states/federal-state-names';
 import type { FederalStateModel } from '@shared/federal-states/types';
 import { getStrongAuxiliaryModel } from '@shared/llm-models/auxiliary-model-service';
 import { incrementPersonalContextGenerationCounter } from '@shared/personal-context/personal-context-meter';
@@ -33,7 +34,6 @@ type GenerationUser = {
   id: string;
   userRole: UserRole;
   federalState: FederalStateModel;
-  federalStateName: string;
 };
 
 /**
@@ -82,7 +82,7 @@ export async function generatePersonalContext({
       apiKeyId,
       userPrompt: constructPersonalContextGenerationUserPrompt({
         currentContent,
-        federalStateName: user.federalStateName,
+        federalStateName: getFederalStateNameById(user.federalState.id),
         conversations: limitConversationsToCharacterBudget(conversations),
       }),
     });

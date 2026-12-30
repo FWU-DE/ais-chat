@@ -1,4 +1,5 @@
 import { UserRole, UserSelectModel } from '@shared/db/schema';
+import { getFederalStateNameById } from '@shared/federal-states/federal-state-names';
 import { createElement, Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -7,7 +8,6 @@ import { UserAndContext } from '@/auth/types';
 import { ObscuredFederalState } from '@/auth/utils';
 
 import { checkProductAccess } from './access';
-import { getFederalStateNameById } from './const';
 
 function renderErrorMessage(result: ReturnType<typeof checkProductAccess>) {
   if (result.hasAccess) throw new Error('Expected access to be denied');
