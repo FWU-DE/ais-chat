@@ -61,6 +61,7 @@ export function buildGenerateImageTool({
   const conversationImageIds = new Set(
     relatedFileEntities.filter((file) => isImageFile(file.name)).map((file) => file.id),
   );
+  const hasSquareSize = Boolean(model.imageGenerationConfig?.aspectRatio?.quadratic);
   const definition: ToolDefinition = {
     name: TOOL_NAMES.generateImage,
     description:
@@ -72,7 +73,7 @@ export function buildGenerateImageTool({
         minLength: 1,
       },
       aspectRatio: {
-        description: 'Use the requested format, or null for the square default.',
+        description: `Use landscape or portrait only if the user explicitly asks for that format. Otherwise pass null${hasSquareSize ? ': images are square (quadratic) by default' : ''}.`,
         anyOf: [{ type: 'string', enum: imageAspectRatioPresetSchema.options }, { type: 'null' }],
       },
       referenceFileIds: {
