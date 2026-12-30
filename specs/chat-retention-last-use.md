@@ -89,11 +89,19 @@ Example with x = 90: a chat was created 100 days ago and last used 5 days ago. T
 
 - [x] T1: Cleanup deletes by last use (AC-1 to AC-12). `dbDeleteOutdatedConversations` in `packages/shared/src/db/functions/conversation.ts` keeps a chat if it has any message (including soft-deleted ones) created within x days. No migration: the last use is derived from `conversation_message.created_at`, so existing chats need no backfill (AC-5), and renaming, opening and downloading change nothing (AC-9). Candidates are limited to chats created more than x days ago, and the existing `conversation_id` index serves the per-chat lookup.
 - [x] T2: Texts (AC-13, AC-14) in `FederalStateDetailView.tsx` and `system-prompt.ts`.
-- [x] T3: Tests: e2e DB test `delete-conversation-last-use.api.test.ts`, unit tests in `system-prompt.test.ts`.
+- [x] T3: Tests: DB test `e2e/tests/api/db/chat-retention.api.test.ts`, deletion of files in `delete-conversation.api.test.ts`, unit tests in `system-prompt.test.ts`. The DB test is tagged `@smoke` and calls the DB function instead of the cleanup route, because the route also deletes files that are uploaded but not sent yet and would break upload tests running in parallel.
 - [x] T4: Documentation: "History" entry in `docs/01-introduction-and-goals.md`.
 
 ## Verification
 
-- Not run: `pnpm format && pnpm lint && pnpm check-types && pnpm test`. `pnpm` cannot install its pinned version (`pnpm@12.16.1` is not on the registry) and the workspace dependencies are not installed (`@sentry/core`, `@eslint/compat`, workspace links), so Vitest, ESLint and tsc cannot load. The Vitest import error also occurs without these changes.
-- Not run: the e2e test needs Docker (Postgres), which is not available here.
-- Run: Prettier on all changed files (exit 0).
+Run with Node 26.15.1 and Postgres 16 with all migrations applied.
+
+- AC-1 to AC-5, AC-8, AC-10, message content of AC-12: `chat-retention.api.test.ts` → Passed. It fails with the previous query and when soft-deleted messages are ignored.
+- AC-6, AC-7: covered by the message timestamps in the same test → Passed. Sending and regenerating in the UI was not tested separately.
+- AC-9: renaming in the same test → Passed. Opening and downloading only read data (checked in the code).
+- AC-11: no migration and no change of configured values (checked in the diff).
+- AC-12, files: "should delete the files of an expired chat" in `delete-conversation.api.test.ts` → Passed for the file entries in the database, with a stubbed S3 and the cleanup service called through a minimal test server. Removing the objects from S3 is not covered.
+- AC-13: checked in the diff.
+- AC-14: `system-prompt.test.ts` → Passed.
+- Performance: finding and marking expired chats took about 4.6 s with 300,000 chats and 3 million messages.
+- Type checks and Prettier, all unit tests of `packages/shared` and `apps/chat-bot`, and ESLint on the changed areas → Passed.

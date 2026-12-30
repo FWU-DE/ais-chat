@@ -1,5 +1,6 @@
 import test, { expect } from '@playwright/test';
 import { db } from '@shared/db';
+import { dbDeleteOutdatedConversations } from '@shared/db/functions/conversation';
 import {
   conversationMessageTable,
   conversationTable,
@@ -10,10 +11,7 @@ import { addDays } from '@shared/utils/date';
 import { generateUUID } from '@shared/utils/uuid';
 import { eq, inArray } from 'drizzle-orm';
 
-import { authorizationHeader } from '../../../../../utils/authorizationHeader';
-import { E2E_FEDERAL_STATE } from '../../../../../utils/const';
-
-const deleteConversationRoute = '/api/v1/admin/delete-conversation';
+import { E2E_FEDERAL_STATE } from '../../../utils/const';
 
 const STATE_90_DAYS = `E2E-RETENTION-90-${generateUUID()}`;
 const STATE_30_DAYS = `E2E-RETENTION-30-${generateUUID()}`;
@@ -76,7 +74,9 @@ async function getConversation(conversationId: string) {
   return conversation;
 }
 
-test.describe('retention period starts with the last use', () => {
+// Calls the DB function instead of the cleanup route: the route also deletes files that are uploaded
+// but not sent yet, which would break upload tests running in parallel.
+test.describe('retention period starts with the last use', { tag: '@smoke' }, () => {
   test.beforeAll(async () => {
     const [template] = await db
       .select()
@@ -102,7 +102,7 @@ test.describe('retention period starts with the last use', () => {
       .where(inArray(federalStateTable.id, [STATE_90_DAYS, STATE_30_DAYS]));
   });
 
-  test('keeps and deletes chats depending on their last use', async ({ request }) => {
+  test('keeps and deletes chats depending on their last use', async () => {
     const user90 = await createUser(STATE_90_DAYS);
     const user30 = await createUser(STATE_30_DAYS);
     const userWithoutState = await createUser(null);
@@ -167,10 +167,7 @@ test.describe('retention period starts with the last use', () => {
       messages: [{ createdDaysAgo: 1 }],
     });
 
-    const response = await request.delete(deleteConversationRoute, {
-      headers: authorizationHeader,
-    });
-    expect(response.ok()).toBeTruthy();
+    await dbDeleteOutdatedConversations();
 
     const expectedKept = [
       oldWithRecentMessage,
@@ -191,7 +188,9 @@ test.describe('retention period starts with the last use', () => {
       expect((await getConversation(id))?.deletedAt, `chat ${id} should be kept`).toBeNull();
     }
     for (const id of expectedDeleted) {
-      expect((await getConversation(id))?.deletedAt, `chat ${id} should be deleted`).not.toBeNull();
+      expect((await getConversation(id))?.deletedAt, `chat ${id} should be deleted`).toBeInstanceOf(
+        Date,
+      );
     }
 
     // AC-12: the content of the messages of deleted chats is removed

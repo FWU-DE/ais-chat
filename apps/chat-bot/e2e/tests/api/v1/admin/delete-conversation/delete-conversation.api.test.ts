@@ -3,6 +3,9 @@ import { db } from '@shared/db';
 import { dbGetAllLlmModels } from '@shared/db/functions/llm-model';
 import {
   characterTable,
+  ConversationMessageFileMappingTable,
+  conversationMessageTable,
+  conversationTable,
   federalStateTable,
   fileTable,
   sharedCharacter,
@@ -135,6 +138,65 @@ test('should not delete an uploaded file belonging to an active shared chat', as
     await db.delete(fileTable).where(eq(fileTable.id, fileId));
     await db.delete(sharedCharacter).where(eq(sharedCharacter.characterId, character.id));
     await db.delete(characterTable).where(eq(characterTable.id, character.id));
+    await db.delete(userTable).where(eq(userTable.id, user.id));
+  }
+});
+
+test('should delete the files of an expired chat', async ({ request }) => {
+  const longAgo = addDays(new Date(), -1000);
+  const fileId = generateUUID();
+
+  const [user] = await db
+    .insert(userTable)
+    .values({ schoolIds: [], userRole: 'teacher', federalStateId: E2E_FEDERAL_STATE })
+    .returning();
+  if (!user) throw new Error('Failed to create user');
+
+  try {
+    await db.transaction(async (tx) => {
+      const [conversation] = await tx
+        .insert(conversationTable)
+        .values({ userId: user.id, name: 'E2E expired chat', createdAt: longAgo })
+        .returning();
+      if (!conversation) throw new Error('Failed to create conversation');
+      const [message] = await tx
+        .insert(conversationMessageTable)
+        .values({
+          conversationId: conversation.id,
+          userId: user.id,
+          role: 'user',
+          content: 'E2E content',
+          orderNumber: 1,
+          modelName: 'e2e-model',
+          createdAt: longAgo,
+        })
+        .returning();
+      if (!message) throw new Error('Failed to create message');
+      await tx
+        .insert(fileTable)
+        .values({ id: fileId, name: 'expired.txt', size: 0, type: 'text/plain' });
+      await tx.insert(ConversationMessageFileMappingTable).values({
+        fileId,
+        conversationId: conversation.id,
+        conversationMessageId: message.id,
+      });
+    });
+
+    const response = await request.delete(deleteConversationRoute, {
+      headers: authorizationHeader,
+    });
+    expect(response.ok()).toBeTruthy();
+
+    expect(await db.select().from(fileTable).where(eq(fileTable.id, fileId))).toHaveLength(0);
+    expect(
+      await db
+        .select()
+        .from(ConversationMessageFileMappingTable)
+        .where(eq(ConversationMessageFileMappingTable.fileId, fileId)),
+    ).toHaveLength(0);
+  } finally {
+    await db.delete(conversationTable).where(eq(conversationTable.userId, user.id));
+    await db.delete(fileTable).where(eq(fileTable.id, fileId));
     await db.delete(userTable).where(eq(userTable.id, user.id));
   }
 });

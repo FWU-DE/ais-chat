@@ -13,6 +13,8 @@ import {
 import { generateUUID } from '@shared/utils/uuid';
 import { eq } from 'drizzle-orm';
 
+import { E2E_FEDERAL_STATE } from '../../../utils/const';
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 test.describe('dbGetUserMessagesForPersonalContext', () => {
@@ -51,13 +53,14 @@ test.describe('dbGetUserMessagesForPersonalContext', () => {
   }
 
   test.beforeAll(async () => {
+    // With a federal state, so a chat cleanup running in parallel does not delete the chats.
     const [user] = await db
       .insert(userTable)
-      .values({ schoolIds: [], userRole: 'teacher' })
+      .values({ schoolIds: [], userRole: 'teacher', federalStateId: E2E_FEDERAL_STATE })
       .returning();
     const [otherUser] = await db
       .insert(userTable)
-      .values({ schoolIds: [], userRole: 'teacher' })
+      .values({ schoolIds: [], userRole: 'teacher', federalStateId: E2E_FEDERAL_STATE })
       .returning();
     userId = user!.id;
     otherUserId = otherUser!.id;
