@@ -316,7 +316,7 @@ jobs:
 
       - name: Post smart-reporter pull request comment
         if: ${{ !cancelled() && steps.merge-smart-report.conclusion == 'success' && github.event_name == 'pull_request' }}
-        uses: qa-gary-parker/playwright-smart-reporter@66c029723e29b02ae4275819e60a9296bef83f63 # v4.0.1
+        uses: qa-gary-parker/playwright-smart-reporter@9b0c17816ef0a5a4a06e97b2ad75a02b8300ec3e # v4.2.1
         with:
           data: apps/chat-bot/smart-report/smart-report-data.json
           report-url: ${{ steps.upload-smart-report.outputs.artifact-url }}
