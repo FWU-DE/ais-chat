@@ -316,8 +316,8 @@ importers:
         specifier: 10.8.1
         version: 10.8.1(jiti@2.7.0)(supports-color@7.2.0)
       playwright-smart-reporter:
-        specifier: 4.0.1
-        version: 4.0.1(@axe-core/playwright@4.14.1(playwright-core@1.66.1))(@cfworker/json-schema@4.1.4)(@playwright/test@1.66.1)(playwright-core@1.66.1)(supports-color@7.2.0)(zod@4.6.7)
+        specifier: 4.1.0
+        version: 4.1.0(@axe-core/playwright@4.14.1(playwright-core@1.66.1))(@cfworker/json-schema@4.1.4)(@playwright/test@1.66.1)(playwright-core@1.66.1)(supports-color@7.2.0)(zod@4.6.7)
       postcss:
         specifier: 8.5.35
         version: 8.5.35
@@ -699,8 +699,8 @@ importers:
         specifier: 1.66.1
         version: 1.66.1
       playwright-smart-reporter:
-        specifier: 4.0.1
-        version: 4.0.1(@axe-core/playwright@4.14.1(playwright-core@1.66.1))(@cfworker/json-schema@4.1.4)(@playwright/test@1.66.1)(playwright-core@1.66.1)(supports-color@7.2.0)(zod@4.6.7)
+        specifier: 4.1.0
+        version: 4.1.0(@axe-core/playwright@4.14.1(playwright-core@1.66.1))(@cfworker/json-schema@4.1.4)(@playwright/test@1.66.1)(playwright-core@1.66.1)(supports-color@7.2.0)(zod@4.6.7)
       postcss:
         specifier: 8.5.35
         version: 8.5.35
@@ -1230,8 +1230,8 @@ importers:
         specifier: 10.8.1
         version: 10.8.1(jiti@2.7.0)(supports-color@7.2.0)
       testcontainers:
-        specifier: 12.2.3
-        version: 12.2.3(bare-buffer@3.7.4)(supports-color@7.2.0)
+        specifier: 12.2.4
+        version: 12.2.4(bare-buffer@3.7.4)(supports-color@7.2.0)
       tsup:
         specifier: 9.0.0
         version: 9.0.0(@swc/core@1.16.21(@swc/helpers@0.5.24))(jiti@2.7.0)(postcss@8.5.25)(tsx@4.23.16)(typescript@7.1.2)(yaml@2.9.1)
@@ -8732,8 +8732,8 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright-smart-reporter@4.0.1:
-    resolution: {integrity: sha512-2VA5h+QcqydwPZXaUipSi6p1pga9Go8VWAfCUoEd/fXt7R5xvEI8jPDyMCeMRF20/o2q6G0G6pFktBwpKwf/UA==}
+  playwright-smart-reporter@4.1.0:
+    resolution: {integrity: sha512-B00p7wvu/Bw4U2mN7ntpvF2UfXw2TGGxQDEI39pzm+QSTqr2buihbMX1tLZK3gCP8tk/i7pC+kdthBnxxK2zdg==}
     hasBin: true
     peerDependencies:
       '@axe-core/playwright': '>=4.0.0'
@@ -9614,8 +9614,8 @@ packages:
   teex@1.0.1:
     resolution: {integrity: sha512-eYE6iEI62Ni1H8oIa7KlDU6uQBtqr4Eajni3wX7rpfXD8ysFx8z0+dri+KWEPWpBsxXfxu58x/0jvTVT1ekOSg==}
 
-  testcontainers@12.2.3:
-    resolution: {integrity: sha512-Ajh9tYyO7NAV8b56YawJp5O8xW9YQ34oPyhe1z5IkR4XbWalwDB6MzjGyDNsGnk2cywDOp4VTES0WLjCZ1RA9w==}
+  testcontainers@12.2.4:
+    resolution: {integrity: sha512-rBurXxYGoE/WGaUKy1oPG3g2pmbQ2ompWxmJN/gOJV1enXi8m24mFoI1N+1PEqqYPx2vZgiCcteaiM7oxTvvKQ==}
     engines: {node: '>= 22.22'}
 
   text-decoder@1.2.7:
@@ -18054,12 +18054,14 @@ snapshots:
 
   playwright-core@1.66.1: {}
 
-  playwright-smart-reporter@4.0.1(@axe-core/playwright@4.14.1(playwright-core@1.66.1))(@cfworker/json-schema@4.1.4)(@playwright/test@1.66.1)(playwright-core@1.66.1)(supports-color@7.2.0)(zod@4.6.7):
+  playwright-smart-reporter@4.1.0(@axe-core/playwright@4.14.1(playwright-core@1.66.1))(@cfworker/json-schema@4.1.4)(@playwright/test@1.66.1)(playwright-core@1.66.1)(supports-color@7.2.0)(zod@4.6.7):
     dependencies:
       '@bcoe/v8-coverage': 1.0.2
+      '@jridgewell/trace-mapping': 0.3.31
       '@modelcontextprotocol/sdk': 1.32.0(@cfworker/json-schema@4.1.4)(supports-color@7.2.0)(zod@4.6.7)
       '@playwright/test': 1.66.1
       adm-zip: 0.6.1
+      cross-spawn: 7.1.2
       pdfkit: 0.16.0
       v8-to-istanbul: 9.3.0
     optionalDependencies:
@@ -19232,7 +19234,7 @@ snapshots:
       - bare-abort-controller
       - react-native-b4a
 
-  testcontainers@12.2.3(bare-buffer@3.7.4)(supports-color@7.2.0):
+  testcontainers@12.2.4(bare-buffer@3.7.4)(supports-color@7.2.0):
     dependencies:
       '@balena/dockerignore': 1.0.2
       '@types/dockerode': 4.0.2
